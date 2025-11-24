@@ -422,9 +422,7 @@ function searchFeaturesAndAnnotations($search_term, $is_quoted_search, $dbFile, 
         if ($capped) {
             // We got 2501+ results, so we know it's "2500+"
             $results = array_slice($all_results, 0, $max_display);
-            $warning = "Your search returned 2,500+ results. " .
-                      "Displaying first 2,500. Please refine by adding more terms or using 'source:' filter. " .
-                      "Example: kinase source:GO";
+            $warning = "2,500+ results found. Use Advanced Filter or add more search terms to refine.";
         } else {
             // We got fewer than 2501, so all results are displayed
             $results = $all_results;
