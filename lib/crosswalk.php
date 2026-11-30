@@ -459,7 +459,54 @@ function moop_crosswalk_search_hint(string $organism, string $keywords): array {
     $term = trim(trim($keywords), '"\'');
     if (!isset(moop_crosswalk_sources()[$organism]) || strlen($term) < 3 || strlen($term) > 100
         || preg_match('/\s/', $term)) return [];
-    return moop_crosswalk_gene_links($organism, [$term])[mb_strtolower($term)]['show'] ?? [];
+    $show = moop_crosswalk_gene_links($organism, [$term])[mb_strtolower($term)]['show'] ?? [];
+    // Each gene's name beside its id (2026-11-30): a bare RefSeq number tells a biologist nothing,
+    // and an id that maps to two genes (a merged model in an old draft) is plain only with names.
+    $names = moop_crosswalk_gene_names($organism, $show);
+    foreach ($show as &$g) $g['name'] = $names[$g['hub'] . "\t" . $g['id']] ?? '';
+    unset($g);
+    return $show;
+}
+
+/**
+ * Names of crosswalk genes in their gene set on this site: ["hub\tid" => name], name = the gene's
+ * description without its naming tag, else its symbol. Genes outside this site (external hubs) and any
+ * read failure simply get no name -- a hint without names is still right.
+ */
+function moop_crosswalk_gene_names(string $organism, array $genes): array {
+    $hubs = moop_crosswalk_sources()[$organism]['hubs'] ?? [];
+    $want = [];
+    foreach ($genes as $g) {
+        $h  = $hubs[$g['hub']] ?? [];
+        $gs = (string) ($h['gene_set'] ?? '');
+        if ($gs !== '' && empty($g['external'])) $want[(string) ($h['assembly'] ?? '') . "\t" . $gs][] = (string) $g['id'];
+    }
+    if (!$want) return [];
+    require_once __DIR__ . '/functions_database.php';
+    require_once __DIR__ . '/functions_display.php';
+    $out = [];
+    try {
+        $db = getDbConnection(organism_db_path($organism));
+        foreach ($want as $key => $ids) {
+            [$asm, $gs] = explode("\t", $key, 2);
+            $ids = array_slice(array_values(array_unique($ids)), 0, 50);
+            $st  = $db->prepare('SELECT f.feature_uniquename, f.feature_name, f.feature_description FROM feature f
+                                 JOIN gene_set s ON s.gene_set_id = f.gene_set_id JOIN genome g ON g.genome_id = s.genome_id
+                                 WHERE s.gene_set_name = ? AND g.genome_accession = ?
+                                   AND f.feature_uniquename IN (' . implode(',', array_fill(0, count($ids), '?')) . ')');
+            $st->execute(array_merge([$gs, $asm], $ids));
+            foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+                $name = trim(moop_strip_naming_tag((string) $r['feature_description']));
+                if ($name === '') $name = trim((string) $r['feature_name']);
+                foreach ($hubs as $hub => $h) {
+                    if ((string) ($h['gene_set'] ?? '') === $gs && (string) ($h['assembly'] ?? '') === $asm) $out[$hub . "\t" . $r['feature_uniquename']] = $name;
+                }
+            }
+        }
+    } catch (Throwable $e) {
+        return $out;
+    }
+    return $out;
 }
 
 // ============================================================================

@@ -56,18 +56,28 @@
             const searchOn = !document.querySelector('[data-no-search="1"]');
             // ...unless the ID Translator maps it (an ID from a source this site does not load, e.g. a
             // GenBank accession): name the gene it is, first (api/feature_search.php 'crosswalk').
+            // One block per organism: a heading, one line per gene (id + name), the translator once
+            // (2026-11-30; it was a full sentence per gene, repeating the id, organism and link).
             const cw = results.crosswalk || [];
-            const cwHtml = cw.map(c => {
-                const ext = c.external ? ' target="_blank" rel="noopener"' : target;
-                return `<div class="mt-2">${moopTm('%1$s is not loaded here; it maps to %2$s',
-                            `<strong>${escapeHtml(q)}</strong>`,
-                            `<a href="${escapeHtml(c.url)}"${ext} class="fw-semibold font-monospace">${escapeHtml(c.id)}</a>`
-                            + (c.external ? ' <i class="fa fa-external-link-alt link-icon"></i>' : ''))}
-                          <span class="text-muted">(<em>${escapeHtml(c.organism.replace(/_/g, ' '))}</em>)</span>
-                          · <a href="${escapeHtml(c.translator)}"${target}>${moopTh('Open in the ID Translator')}</a></div>`;
+            const byOrg = {};
+            cw.forEach(c => (byOrg[c.organism] = byOrg[c.organism] || []).push(c));
+            const cwHtml = Object.keys(byOrg).map(org => {
+                const genes = byOrg[org];
+                const rows = genes.map(c => {
+                    const ext = c.external ? ' target="_blank" rel="noopener"' : target;
+                    return `<div class="d-flex gap-2 ms-2"><a href="${escapeHtml(c.url)}"${ext} class="fw-semibold font-monospace text-nowrap">${escapeHtml(c.id)}</a>`
+                        + (c.external ? ' <i class="fa fa-external-link-alt link-icon"></i>' : '')
+                        + (c.name ? `<span class="text-muted text-truncate" title="${escapeHtml(c.name)}">${escapeHtml(c.name)}</span>` : '')
+                        + '</div>';
+                }).join('');
+                const orgHtml = `<em>${escapeHtml(org.replace(/_/g, ' '))}</em>`;
+                return `<div class="mt-2">`
+                    + (genes.length === 1 ? moopTm('Other ID for this gene (%s):', orgHtml) : moopTm('Other ID for these genes (%s):', orgHtml))
+                    + rows
+                    + `<div class="ms-2"><a href="${escapeHtml(genes[0].translator)}"${target}>${moopTh('ID Translator →')}</a></div></div>`;
             }).join('');
-            wrap.innerHTML = (cwHtml ? `<div class="small">${cwHtml}</div>` : '')
-                + '<div class="small mt-2 text-muted">' + moopTh('No gene, transcript or protein has that exact ID.') + ' '
+            if (cwHtml) { wrap.innerHTML = `<div class="small">${cwHtml}</div>`; return; }
+            wrap.innerHTML = '<div class="small mt-2 text-muted">' + moopTh('No gene, transcript or protein has that exact ID.') + ' '
                 + (q && searchOn ? `<a href="${site}/tools/search.php?q=${encodeURIComponent(q)}">${moopTh('Search annotations for “%s” →', q)}</a>` : '')
                 + '</div>';
             return;

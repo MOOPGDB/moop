@@ -618,16 +618,18 @@ class AnnotationSearch {
         // "X was not found, but it maps to gene Y" -- one line per organism whose crosswalk knew the word.
         let crosswalkHtml = '';
         if (this.crosswalkHits.length > 0) {
-            const word = `<strong>${escapeHtml(this.currentKeywords || '')}</strong>`;
+            // Same shape as the ID box (feature-search.js): a heading per organism, one line per gene
+            // with its name (2026-11-30).
             crosswalkHtml = '<div class="alert alert-info mb-3">';
             this.crosswalkHits.forEach((item, idx) => {
-                const genes = item.genes.map(g => `<a href="${escapeHtml(g.url)}"${g.external ? ' target="_blank" rel="noopener"' : ''}>${escapeHtml(g.id)}</a>`
-                    + (g.external ? ' <i class="fa fa-external-link-alt small" aria-hidden="true"></i>' : '')).join(', ');
                 const org = `<em>${escapeHtml((item.genus + ' ' + item.species).trim())}</em>`;
-                if (idx > 0) crosswalkHtml += '<br>';
-                crosswalkHtml += '<i class="fa fa-exchange-alt me-1" aria-hidden="true"></i>'
-                    + (item.genes.length === 1 ? moopTm('%1$s was not found, but in %2$s it maps to the gene %3$s.', word, org, genes)
-                                               : moopTm('%1$s was not found, but in %2$s it maps to the genes %3$s.', word, org, genes));
+                const rows = item.genes.map(g => `<div class="ms-4"><a href="${escapeHtml(g.url)}"${g.external ? ' target="_blank" rel="noopener"' : ''} class="fw-semibold font-monospace">${escapeHtml(g.id)}</a>`
+                    + (g.external ? ' <i class="fa fa-external-link-alt small" aria-hidden="true"></i>' : '')
+                    + (g.name ? ` <span class="text-muted ms-2">${escapeHtml(g.name)}</span>` : '') + '</div>').join('');
+                crosswalkHtml += `<div${idx > 0 ? ' class="mt-2"' : ''}><i class="fa fa-exchange-alt me-1" aria-hidden="true"></i>`
+                    + (item.genes.length === 1 ? moopTm('%1$s is another ID for this gene (%2$s):', `<strong>${escapeHtml(this.currentKeywords || '')}</strong>`, org)
+                                               : moopTm('%1$s is another ID for these genes (%2$s):', `<strong>${escapeHtml(this.currentKeywords || '')}</strong>`, org))
+                    + rows + '</div>';
             });
             crosswalkHtml += '</div>';
         }

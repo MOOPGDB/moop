@@ -217,7 +217,7 @@ if (empty($results)) {
         foreach (moop_crosswalk_search_hint($org, $q) as $l) {
             $gs = (string) ($hubs_cfg[$org]['hubs'][$l['hub']]['gene_set'] ?? '');
             if (!$l['external'] && !isset($visible_gs[$org . '|' . $gs])) continue;
-            $crosswalk[] = ['organism' => $org, 'id' => $l['id'], 'url' => $l['url'], 'external' => $l['external'],
+            $crosswalk[] = ['organism' => $org, 'id' => $l['id'], 'name' => $l['name'] ?? '', 'url' => $l['url'], 'external' => $l['external'],
                             'translator' => moop_url('tools/crosswalk.php') . '?' . http_build_query(['organism' => $org, 'ids' => $q])];
         }
     }
