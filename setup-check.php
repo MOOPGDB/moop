@@ -863,6 +863,40 @@ if ($server_flavor === 'unknown') {
     }
 }
 
+// ── /favicon.ico for a site at its own domain's root ───────────────────────
+//
+// Pages name their icon (<link rel="icon">), but many clients ask for /favicon.ico blindly -- the
+// Claude desktop app did ~3,700 times a day across this host's 3 sites (2026-11-30). With no rule
+// in the site's server block that falls to error_page 404 and runs tools/not_found.php each time.
+// Only a site at its domain's root owns that address; under /moop/ it is the host's, not ours.
+if ($sc_prefix === '' && function_exists('curl_init')) {
+    $fav_public = rtrim(trim((string) ($config['public_url'] ?? '')), '/');
+    $fav_icon   = '/' . trim((string) ($config['images_dir'] ?? 'images'), '/') . '/'
+                . basename((string) ($config['favicon_filename'] ?? 'favicon.ico'));
+    $fav_rule   = "location = /favicon.ico { rewrite ^ $fav_icon last; }";
+    if ($fav_public === '' || !preg_match('#^https?://[^/]+$#', $fav_public)) {
+        warn('/favicon.ico not tested (no public_url set for this site)',
+             "The site's server block should have, next to its robots.txt line:\n         $fav_rule");
+    } else {
+        // intent: ask the real address, as a visitor would; a 3xx counts as not served.
+        $ch = curl_init("$fav_public/favicon.ico");
+        curl_setopt_array($ch, [CURLOPT_NOBODY => true, CURLOPT_TIMEOUT => 10, CURLOPT_FOLLOWLOCATION => false]);
+        curl_exec($ch);
+        $fav_code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        $fav_type = (string) curl_getinfo($ch, CURLINFO_CONTENT_TYPE);
+        curl_close($ch);
+        if ($fav_code === 200 && stripos($fav_type, 'image/') === 0) {
+            pass("/favicon.ico is served ($fav_type)");
+        } elseif ($fav_code === 0) {
+            warn("/favicon.ico not tested (no answer from $fav_public)", "Expected in the server block: $fav_rule");
+        } else {
+            warn("/favicon.ico is not served (HTTP $fav_code) -- every request for it runs the PHP Not found page",
+                 "Add to this site's nginx server block, next to its robots.txt line:\n" .
+                 "         $fav_rule\n         then: sudo nginx -t && sudo systemctl reload nginx");
+        }
+    }
+}
+
 // ── Section 5c2: Git Permission Hooks ───────────────────────────────────────
 //
 // Git creates files honouring the umask, which on a serving host yields 640 owned by the

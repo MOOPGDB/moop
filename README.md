@@ -166,6 +166,14 @@ This machine itself stays on plain http, because the System Monitor calls `http:
 If you use a tracks server, it must allow `https://your-name` (CORS) before tracks load at
 that name.
 
+**A site at its own address** (`https://your-name/`, `link_prefix` `/`, rather than under
+`/moop/`) has its own nginx server block, and two addresses there belong to the site: give it
+`location = /robots.txt` (`php scripts/build_robots.php <site folder>` makes the file) and
+`location = /favicon.ico { rewrite ^ /images/favicon.ico last; }` (the path is the icon chosen in
+Site Configuration). Without the second, every client that asks for `/favicon.ico` runs the PHP
+Not found page. The full checklist is `notes/MOVE_SITE_TO_OWN_ADDRESS.md`; `setup-check.php`
+tests `/favicon.ico` at the site's `public_url`.
+
 **11. Log in** at `https://your-name/moop/` (or `http://your-host/moop/` before step 10) with
 the admin account you just created.
 

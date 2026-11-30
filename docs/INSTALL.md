@@ -386,6 +386,13 @@ for the System Monitor. It backs up nginx.conf and restores it if `nginx -t` fai
 sudo scripts/install_https_redirect.sh your-name     # nginx only; safe to re-run
 ```
 
+A site served at its own address (`link_prefix` `/`) has its own server block. Next to its
+`location = /robots.txt`, add `location = /favicon.ico { rewrite ^ /images/<icon> last; }` with
+the icon file from Site Configuration, or every request for `/favicon.ico` runs the PHP Not
+found page (about 3,700 a day across three sites here, 2026-11-30). `setup-check.php` warns when
+`/favicon.ico` at the site's `public_url` is not an image. Full list:
+`notes/MOVE_SITE_TO_OWN_ADDRESS.md`.
+
 ---
 
 ## Cache on the big disk
