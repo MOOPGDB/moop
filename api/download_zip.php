@@ -113,10 +113,21 @@ if (empty($valid_relative_paths)) {
     exit($msg);
 }
 
-// Build the tar command. Run from organism_data so paths are relative.
-// -z = gzip, -f - = write to stdout, each file as a relative path arg.
+// Access is decided. Release the session lock BEFORE streaming: a download can run for minutes,
+// and while this request held the lock every other page the visitor opened waited for it
+// (2026-11-29: a visitor's next click sat 47 s and finished the instant their download did).
+if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
+
+// Build the tar command. Run from organism_data so paths are relative; -f - = write to stdout.
+// Compression: pigz on 4 threads when installed -- the same gzip output (same size, any gunzip
+// reads it) about 4x faster. Plain gzip -6 spent 45 s of CPU on one 250 MB genome before the
+// first byte of it could go out; pigz -p 4 took 11 s (measured 2026-11-30). Capped at 4 threads
+// so one download cannot take the whole machine. No pigz -> tar's own gzip, as before.
+require_once __DIR__ . '/../lib/functions_system.php';
+$pigz = moop_find_executable('pigz');
+$compress = $pigz !== '' ? '-I ' . escapeshellarg($pigz . ' -p 4') : '-z';
 $rel_paths_escaped = array_map('escapeshellarg', $valid_relative_paths);
-$cmd = 'tar -czf - -C ' . escapeshellarg($real_data_dir) . ' '
+$cmd = 'tar ' . $compress . ' -cf - -C ' . escapeshellarg($real_data_dir) . ' '
      . implode(' ', $rel_paths_escaped);
 
 // Determine archive filename
