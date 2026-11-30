@@ -3175,8 +3175,24 @@ $_g = moop_metrics_visitors([
     $_vr(6, 'api/v1/gene.php', 'GET', 200, '20.1.1.1') + ['agent' => 'Claude-User/1.0', 'ms' => 5, 'peak_mb' => 2],
     $_vr(7, 'login.php', 'GET', 200, '20.1.1.2'),
 ])['gate'];
-ok($_g === ['people' => 1, 'search' => 1, 'agents' => 1, 'turned_away' => 2, 'challenge' => 1, 'other' => 1],
+ok($_g === ['people' => 1, 'search' => 1, 'agents' => 1, 'turned_away' => 2, 'challenge' => 1, 'other' => 1, 'form_bots' => 0],
    'every request is counted once: let in (people, search engines, agent API) or turned away (check, unsolved challenge)');
+// Form bots (2026-11-30): passed the check, opened only the message form, sent nothing -> not people.
+$_fb = moop_metrics_visitors([
+    $_vr(1, 'tools/feedback.php', 'GET', 302, '3.3.3.3', 'PUBLIC', '', 'turned_away'),
+    $_vr(2, 'verify-human.php', 'POST', 302, '3.3.3.3', 'PUBLIC', '', ''),
+    $_nav(3, 'tools/feedback.php', '3.3.3.3', 'f1'),                               // the bot: form only
+    $_nav(4, 'tools/feedback.php', '3.3.3.4', 'f2'),                               // a person who sent it
+    $_vr(5, 'tools/feedback.php', 'POST', 200, '3.3.3.4', 'PUBLIC', '', 'human') + ['sid' => 'f2', 'nav' => '1'],
+    $_nav(6, 'tools/feedback.php', '3.3.3.5', 'f3'),                               // a person who looked around
+    $_nav(7, 'tools/organism.php', '3.3.3.5', 'f3', 'Danio_rerio'),
+]);
+ok(!isset($_fb['people']['3.3.3.3']) && isset($_fb['people']['3.3.3.4']) && isset($_fb['people']['3.3.3.5'])
+   && $_fb['form_bot_ips'] === ['3.3.3.3'], 'an address that only opened the message form is a form bot; one that sent it or browsed is a person');
+ok($_fb['gate']['form_bots'] === 2 && $_fb['gate']['people'] === 4
+   && !in_array('3.3.3.3', array_column($_fb['visits'], 'who'), true),
+   "a form bot's requests move from people to form_bots (each counted once) and it has no visits");
+ok(moop_metrics_visitors_merge([$_fb, $_fb])['form_bot_ips'] === ['3.3.3.3'], 'across days, a form-bot address counts once');
 $_ag = moop_metrics_visitors(array_map(fn($i) => $_vr(60 * 1000 + $i, 'api/v1/gene.php', 'GET', 200, '20.1.1.1') + ['agent' => 'ChatGPT-User/1.0', 'ms' => 10, 'peak_mb' => 2],
                                        range(1, 5)))['agents'];
 ok(($_ag['by_agent']['ChatGPT']['requests'] ?? 0) === 5 && ($_ag['by_endpoint']['gene']['burst'] ?? 0) === 5 && ($_ag['by_endpoint']['gene']['outside'] ?? 0) === 5,

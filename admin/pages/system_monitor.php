@@ -97,9 +97,9 @@ $cls_words = ['page' => 'Pages', 'api' => 'AJAX / API', 'jbrowse' => 'Genome bro
     <div class="alert <?= $flash[0] === 'ok' ? 'alert-success' : 'alert-danger' ?>"><?= $h($flash[1]) ?></div>
   <?php endif; ?>
   <?php
-    $g = ($visitors['gate'] ?? []) + ['people' => 0, 'search' => 0, 'agents' => 0, 'turned_away' => 0, 'challenge' => 0, 'other' => 0];
+    $g = ($visitors['gate'] ?? []) + ['people' => 0, 'search' => 0, 'agents' => 0, 'turned_away' => 0, 'challenge' => 0, 'other' => 0, 'form_bots' => 0];
     $s429 = (int) ($traffic['s429'] ?? 0);
-    $let_in = $g['people'] + $g['search'] + $g['agents'] + $g['other'];
+    $let_in = $g['people'] + $g['search'] + $g['agents'] + $g['other'] + $g['form_bots'];
     $refused = $g['turned_away'] + $g['challenge'] + $s429;
     $all_req = $let_in + $refused;
     $mix = ['public' => 0, 'COLLABORATOR' => 0, 'ADMIN' => 0, 'internal' => 0];
@@ -657,6 +657,7 @@ $cls_words = ['page' => 'Pages', 'api' => 'AJAX / API', 'jbrowse' => 'Genome bro
         <?= $tile($g['people'], 'By people', 'public, collaborators, admins, institute') ?>
         <?= $tile($g['search'], 'Search engines', 'Google, Bing, DuckDuckGo — verified') ?>
         <?= $tile($g['agents'], 'Agent API', 'AI assistants and scripts (api/v1)') ?>
+        <?php if ($g['form_bots']): ?><?= $tile($g['form_bots'], 'Message-form bots', 'passed the check, opened only the message form (' . number_format(count($visitors['form_bot_ips'] ?? [])) . ' addresses) — not counted as people') ?><?php endif; ?>
         <?php if ($g['other']): ?><?= $tile($g['other'], 'Anonymous, unchecked', 'the login page, and everything before the human check went on (19–20 Nov)') ?><?php endif; ?>
       </div>
       <h6 class="mb-2">Turned away</h6>

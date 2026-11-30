@@ -143,8 +143,11 @@ function moop_human_check_enforce(): void {
  * Ask Cloudflare whether a widget token is genuine.
  * Returns 'pass', 'fail' (Cloudflare answered no), or 'unreachable' (no real answer — network
  * error, non-200, unparseable). Only 'unreachable' may fail open.
+ *
+ * $action: when given, the token must come from a widget rendered with that action (the message
+ * form uses 'feedback'), so a token from another page's check cannot be replayed into it.
  */
-function moop_human_check_siteverify(string $secret, string $token, string $remote_ip): string {
+function moop_human_check_siteverify(string $secret, string $token, string $remote_ip, string $action = ''): string {
     $ch = curl_init(HUMAN_CHECK_SITEVERIFY);
     curl_setopt_array($ch, [
         CURLOPT_RETURNTRANSFER => true,
@@ -164,5 +167,6 @@ function moop_human_check_siteverify(string $secret, string $token, string $remo
         error_log("human_check: siteverify unreachable (curl $err, http $code)");
         return 'unreachable';
     }
-    return $result['success'] === true ? 'pass' : 'fail';
+    if ($result['success'] !== true) return 'fail';
+    return ($action === '' || ($result['action'] ?? '') === $action) ? 'pass' : 'fail';
 }

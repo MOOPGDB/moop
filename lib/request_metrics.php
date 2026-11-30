@@ -448,7 +448,14 @@ function moop_metrics_usage_merge(array $days): array {
  *   user     -- logged in (keyed by user name; located by their latest address)
  *   internal -- the institute network (IP_IN_RANGE, auto-login)
  * Verified search crawlers are counted separately, by engine. Everything else -- scrapers that
- * never pass the check -- is not a visitor and is left out. This server's own checks
+ * never pass the check -- is not a visitor and is left out.
+ *
+ * FORM BOTS (2026-11-30): an anonymous address whose only page, past the human check, was the
+ * message form opened and never sent (GET tools/feedback.php) is not counted as a person: in the
+ * week to 11-30 that was 235 addresses on planosphere, one visit each, one browser signature, no
+ * referrer -- a bot that gets past Turnstile -- and it made the visitor counts several times too
+ * high. Its requests move from gate 'people' to gate 'form_bots'; its addresses are 'form_bot_ips'.
+ * Someone who sends a message, or opens any other page, is a person as before. This server's own checks
  * (127.0.0.1, ::1) are left out too.
  *
  * Returns ['people' => [key => [kind, ip, user, requests, orgs => [organism => n], first, last,
@@ -463,8 +470,10 @@ function moop_metrics_visitors(iterable $rows): array {
     $passed = [];   // legacy rule: address => true once it POSTed verify-human.php
     $trail = [];    // browser (sid, else person) => [[ts, label, org, person key], ...] page loads
     $refs = [];     // referring site => [n, people => [key => true], pages => [ref => n], landed => [label => n]]
-    $gate = ['people' => 0, 'search' => 0, 'agents' => 0, 'turned_away' => 0, 'challenge' => 0, 'other' => 0];
+    $gate = ['people' => 0, 'search' => 0, 'agents' => 0, 'turned_away' => 0, 'challenge' => 0, 'other' => 0, 'form_bots' => 0];
     $away_ips = [];
+    $form_only = [];   // anonymous person key => still true while every page was GET tools/feedback.php
+    $human_rows = [];  // anonymous person key => requests counted in $gate['people']
     foreach ($rows as $r) {
         if (!$r || $r['ip'] === '127.0.0.1' || $r['ip'] === '::1') continue;
         $is_api = strpos($r['script'], 'api/v1/') === 0 || $r['script'] === 'llms.php';
@@ -500,6 +509,14 @@ function moop_metrics_visitors(iterable $rows): array {
         } else {
             continue;
         }
+        if ($kind === 'human') {
+            $human_rows[$key] = ($human_rows[$key] ?? 0) + 1;
+            // intent: the challenge page and failed requests say nothing about what the visitor wanted.
+            if ($r['script'] !== 'verify-human.php' && $r['status'] < 400) {
+                $form_only[$key] = ($form_only[$key] ?? true)
+                    && $r['script'] === 'tools/feedback.php' && $r['method'] === 'GET';
+            }
+        }
         // A real person met a server error: the monitor shows these in red (scrapers' errors are noise).
         if ($r['status'] >= 500) {
             $errors[] = ['ts' => $r['ts'], 'script' => $r['script'], 'status' => $r['status'], 'who' => $key, 'kind' => $kind,
@@ -528,9 +545,25 @@ function moop_metrics_visitors(iterable $rows): array {
                 [round($r['ts'], 1), moop_metrics_page_label($r['script']), explode(',', $r['org'])[0], $key];
         }
     }
+    // Form bots out of the people, their visits and the 'people' gate count (see the doc comment).
+    $form_bot_ips = [];
+    foreach ($form_only as $key => $only) {
+        if (!$only || !isset($people[$key])) continue;
+        $form_bot_ips[] = $people[$key]['ip'];
+        unset($people[$key]);
+        $gate['people'] -= $human_rows[$key] ?? 0;
+        $gate['form_bots'] += $human_rows[$key] ?? 0;
+    }
+    if ($form_bot_ips) {
+        foreach ($trail as $b => $pages) {
+            $trail[$b] = array_values(array_filter($pages, fn($pg) => isset($people[$pg[3]])));
+            if (!$trail[$b]) unset($trail[$b]);
+        }
+    }
     return ['people' => moop_metrics_visitors_locate($people), 'crawlers' => $crawlers,
             'visits' => moop_metrics_split_visits($trail, $people), 'errors' => $errors, 'agents' => $agents,
-            'gate' => $gate, 'away_ips' => array_keys($away_ips), 'referrers' => $refs];
+            'gate' => $gate, 'away_ips' => array_keys($away_ips), 'referrers' => $refs,
+            'form_bot_ips' => $form_bot_ips];
 }
 
 const MOOP_METRICS_VISIT_GAP = 1800;   // 30 minutes without a page = the visit ended (the usual web-analytics rule)
@@ -722,7 +755,9 @@ function moop_metrics_visitors_merge(array $list): array {
     $out = ['people' => [], 'crawlers' => [], 'visits' => [], 'errors' => [], 'agents' => [], 'gate' => []];
     $agents = [];
     $away = [];
+    $form_bots = [];
     foreach ($list as $v) {
+        foreach (($v['form_bot_ips'] ?? []) as $ip) $form_bots[$ip] = true;
         $out['visits'] = array_merge($out['visits'], $v['visits'] ?? []);
         $out['errors'] = array_merge($out['errors'], $v['errors'] ?? []);
         $agents[] = $v['agents'] ?? [];
@@ -755,6 +790,7 @@ function moop_metrics_visitors_merge(array $list): array {
     }
     $out['agents'] = moop_metrics_agents_merge($agents);
     $out['away_ips'] = array_keys($away);
+    $out['form_bot_ips'] = array_keys($form_bots);
     usort($out['visits'], fn($a, $b) => $b['start'] <=> $a['start']);
     usort($out['errors'], fn($a, $b) => $b['ts'] <=> $a['ts']);
     return $out;
@@ -815,9 +851,9 @@ function moop_metrics_build_daily(?int $now = null, ?string $dir = null): int {
     foreach (glob("$dir/requests-*.tsv") ?: [] as $log) {
         if (!preg_match('/requests-(\d{4}-\d{2}-\d{2})\.tsv$/', $log, $m) || $m[1] >= $today) continue;
         $out = "$dir/daily-{$m[1]}.json";
-        // v2 (2026-11-23) added 'visitors', v3 visits/errors/agents, v4 gate + person level; older summaries are rebuilt once, while their log is kept.
+        // v2 (2026-11-23) added 'visitors', v3 visits/errors/agents, v4 gate + person level, v6 form bots (2026-11-30); older summaries are rebuilt once, while their log is kept.
         if (is_file($out) && filemtime($out) >= filemtime($log)
-            && (json_decode((string) file_get_contents($out), true)['v'] ?? 1) >= 5) continue;
+            && (json_decode((string) file_get_contents($out), true)['v'] ?? 1) >= 6) continue;
         $rows = function () use ($log) {
             $fh = fopen($log, 'r');
             while ($fh && ($line = fgets($fh)) !== false) {
@@ -829,7 +865,7 @@ function moop_metrics_build_daily(?int $now = null, ?string $dir = null): int {
         $summary['usage'] = moop_metrics_usage($rows());
         $summary['visitors'] = moop_metrics_visitors($rows());
         unset($summary['visitors']['agents']['_burst']);
-        $summary['v'] = 5;
+        $summary['v'] = 6;
         $summary['date'] = $m[1];
         $summary['skipped'] = moop_metrics_skipped($m[1], $dir);
         $tmp = tempnam($dir, '.daily.');

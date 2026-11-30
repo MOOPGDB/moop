@@ -14,6 +14,12 @@ include_once __DIR__ . '/../includes/layout.php';
 require_once __DIR__ . '/../lib/feedback.php';
 
 $siteTitle = $config->getString('siteTitle');
+// A fresh Turnstile check when the message is SENT (2026-11-30), on top of the once-a-visit check:
+// a bot that got past that one opened this form from 235 addresses in a week. Same widget and keys
+// as verify-human.php, tagged action 'feedback' so another page's token cannot stand in for it.
+// Off when Turnstile is off; signed-in and institute visitors are never checked.
+$ts = moop_human_check_config();
+$form_check = $ts !== null && !is_logged_in();
 $state = 'form';            // form | sent | error | cap | limit
 $errors = [];
 $values = ['kind' => in_array($_GET['kind'] ?? '', MOOP_FEEDBACK_KINDS, true) ? $_GET['kind'] : 'question',
@@ -31,6 +37,12 @@ if (($_SERVER['REQUEST_METHOD'] ?? '') === 'POST') {
         $state = 'sent';    // the honeypot: a bot filled the hidden field. Say "sent", save nothing.
     } elseif (!$errors && $_SESSION['feedback_sent']['n'] >= 5) {
         $state = 'limit';
+    } elseif (!$errors && $form_check
+              && (($token = (string) ($_POST['cf-turnstile-response'] ?? '')) === ''
+                  || moop_human_check_siteverify($ts['secret_key'], $token, $_SERVER['REMOTE_ADDR'] ?? '', 'feedback') === 'fail')) {
+        // intent: 'unreachable' (Cloudflare could not be asked) lets the message through, as the
+        // page check does -- the honeypot and the hourly and daily caps still apply.
+        $errors = ['human'];
     } elseif (!$errors) {
         $r = moop_feedback_add($msg, ['user' => get_username(), 'level' => get_access_level()]);
         if ($r === 'ok') { $state = 'sent'; $_SESSION['feedback_sent']['n']++; }
@@ -48,4 +60,6 @@ echo render_display_page(__DIR__ . '/pages/feedback.php', [
     'values'      => $values,
     'admin_email' => $admin_email,
     'siteTitle'   => $siteTitle,
+    'turnstile_key' => $form_check ? $ts['site_key'] : '',
+    'page_script' => $form_check ? [moop_url_base() . '/js/feedback.js'] : [],
 ], t_plain('Send us a message') . ' - ' . $siteTitle);

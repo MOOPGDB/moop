@@ -3,7 +3,7 @@
  * SEND US A MESSAGE - Content File (controller: tools/feedback.php)
  *
  * Variables: $state (form|sent|error|cap|limit), $errors (list of field keys), $values (kind, message,
- * name, email, from), $admin_email, $siteTitle.
+ * name, email, from), $admin_email, $siteTitle, $turnstile_key ('' = no check on this form).
  */
 $v = fn($k) => htmlspecialchars((string) ($values[$k] ?? ''), ENT_QUOTES);
 $has = fn($k) => in_array($k, $errors, true);
@@ -36,6 +36,8 @@ $kinds = [
     <div class="alert alert-warning" role="alert"><?= t_markup('We have received a very large number of messages today. Please email us instead at %s.', $mail) ?></div>
   <?php elseif ($state === 'limit'): ?>
     <div class="alert alert-warning" role="alert"><?= t('You have sent several messages in the last hour. Please wait a while before sending another.') ?></div>
+  <?php elseif ($has('human')): ?>
+    <div class="alert alert-warning" role="alert"><?= t('The check below did not finish. Your message is still here — wait for the tick, then press Send again.') ?></div>
   <?php elseif ($has('token')): ?>
     <div class="alert alert-warning" role="alert"><?= t('Your session timed out while you were writing. Your message is still below — please press Send again.') ?></div>
   <?php endif; ?>
@@ -79,11 +81,29 @@ $kinds = [
         </div>
       </div>
 
-      <?php if (($values['from'] ?? '') !== ''): ?>
-      <p class="small text-muted mb-3"><?= t('We will also see the page you came from:') ?> <code><?= $v('from') ?></code></p>
+      <?php
+        // Where they came from, said the way a visitor would recognise it: a bare "/" (the home page
+        // of a site at its own address) read as nothing to most people (Sofia, 2026-11-30).
+        $from = (string) ($values['from'] ?? '');
+        $from_path = parse_url($from, PHP_URL_PATH) ?? '';
+        $from_home = in_array(rtrim($from_path, '/'), [moop_url_base(), moop_url_base() . '/index.php'], true)
+                     && parse_url($from, PHP_URL_QUERY) === null;
+        // intent: scheme + host only; $from is already a path on this site, prefix included.
+        $origin = preg_replace('#^(https?://[^/]+).*$#', '$1', moop_public_url());
+      ?>
+      <?php if ($from !== '' && $from_home): ?>
+      <p class="small text-muted mb-3"><?= t('We will also see that you came from the home page.') ?></p>
+      <?php elseif ($from !== ''): ?>
+      <p class="small text-muted mb-3"><?= t('We will also see the page you came from:') ?>
+        <a class="text-break" href="<?= htmlspecialchars($origin . $from) ?>"><?= htmlspecialchars($origin . $from) ?></a></p>
       <?php endif; ?>
 
-      <button type="submit" class="btn btn-moop-teal text-white"><i class="fa fa-paper-plane me-1"></i><?= t('Send') ?></button>
+      <?php if (($turnstile_key ?? '') !== ''): ?>
+      <?php /* Filled in by js/feedback.js; Send waits for it. Cloudflare usually passes a person without a click. */ ?>
+      <div id="fb-human-check" class="mb-2" data-sitekey="<?= htmlspecialchars($turnstile_key) ?>"></div>
+      <div id="fb-human-status" class="alert alert-warning py-2 small d-none" role="status"></div>
+      <?php endif; ?>
+      <button type="submit" class="btn btn-moop-teal text-white" id="fb-send"><i class="fa fa-paper-plane me-1"></i><?= t('Send') ?></button>
     </div>
   </form>
   <p class="small text-muted mt-3"><?= t_markup('Prefer email? Write to %s.', $mail) ?></p>
