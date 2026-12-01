@@ -979,6 +979,18 @@ function moopmartFastaPreflight(array $genes, string $assembly_dir, string $gs_p
  *   annotation_columns, ann_incl_id, ann_incl_desc
  * }
  */
+/**
+ * One row per GENE instead of one per transcript: the visitor unticked BOTH mRNA ID and Protein ID
+ * and chose no annotation columns (annotations belong to a transcript). Then every transcript row
+ * of a gene would be identical. One rule for the preview and the download (Sofia, 2026-12-01).
+ * No feature_columns[] at all = every column (the gene set page's Gene table) = transcript rows.
+ */
+function moopmartGeneRowsOnly(array $post): bool {
+    $cols = array_values(array_filter((array) ($post['feature_columns'] ?? [])));
+    if (!$cols || in_array('mrna_id', $cols, true) || in_array('protein_id', $cols, true)) return false;
+    return !array_filter((array) ($post['annotation_columns'] ?? []));
+}
+
 function moopmartParsePreviewRequest(array $post): array {
     // Raw input IDs (resolved per-organism downstream)
     $raw_input_ids = array_values(array_filter(array_map('trim', (array)($post['feature_ids'] ?? []))));
@@ -1038,6 +1050,7 @@ function moopmartParsePreviewRequest(array $post): array {
         'ann_incl_desc'        => $ann_incl_desc,
         'ann_incl_src'         => $ann_incl_src,
         'ann_format'           => $ann_format,
+        'gene_rows_only'       => moopmartGeneRowsOnly($post),
     ];
 }
 
@@ -1058,7 +1071,7 @@ function moopmartParsePreviewRequest(array $post): array {
  * @return array ['gene_count' => int, 'rows' => array, 'genes' => list<string>]  rows = one entry per mRNA;
  *               genes = every matched gene's uniquename, in match order (not capped)
  */
-function moopmartCollectOrganismRows(string $org, array $org_sources, array $filters, array $coord_filter, array $raw_input_ids, string $global_filter_reason, string $organism_data, ?int $row_cap = null): array {
+function moopmartCollectOrganismRows(string $org, array $org_sources, array $filters, array $coord_filter, array $raw_input_ids, string $global_filter_reason, string $organism_data, ?int $row_cap = null, bool $gene_rows_only = false): array {
     $empty = ['gene_count' => 0, 'row_count' => 0, 'rows' => []];
 
     $db = "$organism_data/$org/organism.sqlite";
@@ -1115,7 +1128,7 @@ function moopmartCollectOrganismRows(string $org, array $org_sources, array $fil
         $child_counts = moopmartCountChildRows(array_column($matched, 'feature_id'), $db);
         foreach ($matched as $f) {
             $gene_count++;
-            $row_count += max($child_counts[(int)$f['feature_id']] ?? 0, 1);
+            $row_count += $gene_rows_only ? 1 : max($child_counts[(int)$f['feature_id']] ?? 0, 1);
             $genes[]    = $f['uniquename'];
             if ($row_cap === null || count($keep) < $row_cap) $keep[] = $f;
         }
@@ -1138,7 +1151,7 @@ function moopmartCollectOrganismRows(string $org, array $org_sources, array $fil
     unset($f);
 
     // Every gene yields at least one row, so the first $row_cap genes always supply $row_cap rows.
-    $mrna_rows = moopmartExpandToMrnaRows($keep, $db);
+    $mrna_rows = $gene_rows_only ? $keep : moopmartExpandToMrnaRows($keep, $db);
     if ($row_cap !== null && count($mrna_rows) > $row_cap) {
         $mrna_rows = array_slice($mrna_rows, 0, $row_cap);
     }

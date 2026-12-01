@@ -88,6 +88,9 @@ if (preg_match('/^[A-Za-z][A-Za-z0-9_.:-]{0,63}$/', $_acc)) $prefill_annotation[
 $_src = (string) ($_GET['annotation_source'] ?? '');
 if ($_src !== '' && in_array($_src, $annotation_source_names, true)) $prefill_annotation['src'] = $_src;
 unset($_acc, $_src);
+// A link made by "Copy link to this search" (Step 4) carries the whole search and shared=1. The
+// page fills itself in from it (js/modules/moopmart.js, applySharedLink) and says so at the top.
+$shared_link = !empty($_GET['shared']);
 // ...and tick annotation types for the TSV's annotation columns: ?annotation_columns[]=Gene Ontology
 // (a GO term page sends its genes WITH their GO terms). Only types this page lists.
 $prefill_ann_types = array_values(array_intersect(array_map('strval', (array) ($_GET['annotation_columns'] ?? [])),
@@ -123,6 +126,7 @@ echo render_display_page(
         'prefill_annotation'       => $prefill_annotation,
         'prefill_ann_types'        => $prefill_ann_types,
         'prefill_ann_sources'      => $prefill_ann_sources,
+        'shared_link'              => $shared_link,
         'annotation_source_names'  => $annotation_source_names,
         'siteTitle'               => $siteTitle,
         // scope-selector BEFORE moopmart.js: moopmart.js calls initScopeSelector().

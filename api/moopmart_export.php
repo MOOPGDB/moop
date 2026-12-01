@@ -216,8 +216,11 @@ if ($output_format === 'tsv') {
 
     // Build header row
     $feature_headers = array_map(fn($k) => $feat_col_map[$k][0], $active_feat);
+    // No annotation columns asked for = no annotation headers -- as the preview shows it. They used
+    // to come out as three empty columns on every row (2026-12-01).
+    $ann_sub_headers = [];
     if ($ann_format === 'long') {
-        $ann_sub_headers = [];
+        if (!$source_cols) $ann_incl_src = $ann_incl_id = $ann_incl_desc = false;
         if ($ann_incl_src)  $ann_sub_headers[] = 'annotation_source';
         if ($ann_incl_id)   $ann_sub_headers[] = 'annotation_id';
         if ($ann_incl_desc) $ann_sub_headers[] = 'annotation_description';
@@ -252,7 +255,8 @@ if ($output_format === 'tsv') {
             if ($out === null) $beginOutput();
 
             // Expand gene rows to one row per mRNA before streaming
-            $expanded   = moopmartExpandToMrnaRows($chunk, $db_path);
+            // (one row per gene instead when mRNA + protein are unticked and no annotations: moopmartGeneRowsOnly)
+            $expanded   = $req['gene_rows_only'] ? $chunk : moopmartExpandToMrnaRows($chunk, $db_path);
             $chunk_anns = moopmartGetAnnotationsForGenes(array_column($chunk, 'feature_id'), $db_path, $source_cols);
             if (in_array(MOOPMART_ANATOMY_SOURCE, $source_cols, true)) {
                 $chunk_anns = moopmartAddAnatomyAnnotations($chunk_anns, $chunk, $db_path, $org);

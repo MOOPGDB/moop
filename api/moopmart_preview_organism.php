@@ -57,7 +57,8 @@ $organism_data = $config->getPath('organism_data');
 
 $res = moopmartCollectOrganismRows(
     $organism, $org_sources, $req['filters'], $req['coord_filter'],
-    $req['raw_input_ids'], $req['global_filter_reason'], $organism_data, MOOPMART_PREVIEW_ROW_CAP
+    $req['raw_input_ids'], $req['global_filter_reason'], $organism_data, MOOPMART_PREVIEW_ROW_CAP,
+    $req['gene_rows_only']
 );
 
 $built = moopmartBuildPreviewRows($res['rows'], $req['annotation_columns'], $req['ann_incl_id'], $req['ann_incl_desc'],
@@ -66,6 +67,7 @@ $built = moopmartBuildPreviewRows($res['rows'], $req['annotation_columns'], $req
 echo json_encode([
     'organism'        => $organism,
     'gene_count'      => $res['gene_count'],
+    'gene_rows_only'  => $req['gene_rows_only'],
     'count'           => $res['row_count'],
     'rows'            => $built['rows'],
     'ann_col_headers' => $built['ann_col_headers'],

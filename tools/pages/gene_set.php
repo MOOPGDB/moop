@@ -156,7 +156,11 @@
               </div>
 
               <?php
-              $has_downloads = !empty($fasta_files) || $has_gff || $genome_file;
+              // Gene table (Sofia, 2026-12-01): every gene of this gene set with its IDs, name, description and
+              // location -- what a MOOPmart download holds -- as a TSV from the MOOPmart exporter, the same POST
+              // the KEGG "Genes" download uses.
+              $gene_list_download = moop_tool_on('moopmart');
+              $has_downloads = !empty($fasta_files) || $has_gff || $genome_file || $gene_list_download;
               ?>
               <?php if ($has_downloads): ?>
               <?php /* Divider + heading + content, the shape the organism and assembly pages
@@ -168,7 +172,8 @@
                   <?= t('Downloads') . "\n" ?>
                   <?= field_help(
                       'Sequence and annotation files for this gene set. Protein, mRNA and CDS '
-                      . 'are FASTA; GFF3 carries the gene models and their coordinates.',
+                      . 'are FASTA; GFF3 carries the gene models and their coordinates. Gene table '
+                      . 'lists every gene and transcript with its IDs, name, description and location.',
                       'Downloads'
                   ) ?>
                 </h6>
@@ -190,6 +195,19 @@
                    download>
                   <i class="fa fa-download me-1"></i><?= t('GFF3') . "\n" ?>
                 </a>
+                <?php endif; ?>
+                <?php if ($gene_list_download): ?>
+                <form method="post" action="<?= htmlspecialchars(moop_url('api/moopmart_export.php')) ?>" class="d-inline">
+                  <?= csrf_input_field() ?>
+                  <input type="hidden" name="sources[]" value="<?= htmlspecialchars($organism_name . '|' . $genome_accession . '|' . $gene_set_name) ?>">
+                  <input type="hidden" name="output_format" value="tsv">
+                  <?php /* No feature_columns[] = every MOOPmart column, one row per transcript. */ ?>
+                  <button type="submit" class="btn btn-sm fw-semibold text-white"
+                          style="border-radius: 16px; background-color: #6f42c1; border-color: #6f42c1;"
+                          title="<?= t('Every gene in this gene set, one row per transcript: gene, mRNA and protein IDs, name, description and location (TSV)') ?>">
+                    <i class="fa fa-download me-1"></i><?= t('Gene table') . "\n" ?>
+                  </button>
+                </form>
                 <?php endif; ?>
                 <?php if ($genome_file):
                     $gColor = getColorClassOrStyle($genome_file['info']['color'] ?? '');

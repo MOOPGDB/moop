@@ -551,6 +551,211 @@
     }
 
     // -------------------------------------------------------
+    // Share link — "Copy link to this search" (Step 4) and filling the page from one
+    // -------------------------------------------------------
+    // The whole search goes into ordinary URL parameters, so a link stays readable and works on
+    // whatever address the site has. Only what differs from the page as first loaded is written
+    // (columns, format...), plus the organisms, which are always part of a search.
+
+    let scopeSel       = null;   // initScopeSelector()'s handle: refresh() after ticking boxes
+    let pristineStep3  = null;   // Step 3 as first loaded, so a link carries only the changes
+
+    const colOrder   = id => Array.from(document.querySelectorAll(`#${id} .mm-col-item`)).map(i => (i.classList.contains('selected') ? '' : '-') + i.dataset.col);
+    const radioValue = name => document.querySelector(`input[name="${name}"]:checked`)?.value || '';
+
+    function readStep3() {
+        return {
+            columns:    colOrder('mm-feat-col-list').join(','),
+            info:       colOrder('mm-ann-col-list').join(','),
+            format:     outputFormat(),
+            layout:     annLayout(),
+            fasta_type: radioValue('mm-fasta-type'),
+            flank:      document.getElementById('mm-flank-bp')?.value || '',
+        };
+    }
+
+    function buildShareUrl() {
+        const p = new URLSearchParams();
+        p.append('shared', '1');
+
+        // Step 1: whole organisms by name; an organism ticked only in part by its gene sets.
+        const partial = new Set(partialGeneSets().map(k => k.split('/')[0]));
+        getSelectedOrganisms().filter(o => !partial.has(o)).forEach(o => p.append('organisms[]', o));
+        partialGeneSets().forEach(k => p.append('gene_sets[]', k));
+
+        // Step 2
+        const ids = parseIds(document.getElementById('mm-feature-ids')?.value || '');
+        if (ids.length) p.append('ids', ids.join(','));
+        const name = document.getElementById('mm-gene-name')?.value?.trim();
+        if (name) p.append('gene_name', name);
+        const desc = document.getElementById('mm-gene-description')?.value?.trim();
+        if (desc) p.append('gene_description', desc);
+        document.querySelectorAll('.mm-ann-criterion').forEach(row => {
+            const type = row.querySelector('.mm-ann-type-select')?.value || '';
+            const src  = row.querySelector('.mm-ann-src-select')?.value || '';
+            const acc  = row.querySelector('.mm-ann-accession')?.value?.trim() || '';
+            const kw   = row.querySelector('.mm-ann-keyword')?.value?.trim() || '';
+            if (!(type || src || acc || kw)) return;
+            p.append('ann_type[]', type);
+            p.append('ann_source[]', src);
+            p.append('ann_acc[]', acc);
+            p.append('ann_kw[]', kw);
+            p.append('ann_sub[]', row.querySelector('.mm-ann-sub')?.checked ? '1' : '0');
+        });
+        ['chr', 'start', 'end'].forEach(k => {
+            const v = document.getElementById('mm-coord-' + k)?.value?.trim();
+            if (v) p.append(k, v);
+        });
+
+        // Step 3: only what was changed; the annotation columns whenever any are ticked.
+        const now = readStep3();
+        Object.keys(now).forEach(k => { if (now[k] !== pristineStep3[k]) p.append(k, now[k]); });
+        inScopeSources().filter(c => c.checked).forEach(c => p.append('annotation_column_sources[]', c.value));
+
+        return window.location.origin + window.location.pathname + '?' + p.toString();
+    }
+
+    function shareSearch() {
+        const box = document.getElementById('mm-share-result');
+        const msg = document.getElementById('mm-share-msg');
+        const out = document.getElementById('mm-share-url');
+        if (!box || !msg || !out) return;
+        box.classList.remove('d-none');
+        if (!getSelectedSources().length) {
+            msg.className = 'mb-1 text-warning';
+            msg.textContent = moopT('Select at least one organism in Step 1 first.');
+            out.classList.add('d-none');
+            return;
+        }
+        const url = buildShareUrl();
+        out.classList.remove('d-none');
+        out.value = url;
+        out.select();
+        // Some servers refuse an address over 8,000 characters; a long ID list is the usual cause.
+        const tooLong = url.length > 7500;
+        const done = copied => {
+            msg.className = 'mb-1 ' + (tooLong ? 'text-danger' : (copied ? 'text-success' : ''));
+            msg.textContent = (copied ? moopT('Link copied. Paste it into an email or message.')
+                                      : moopT('Copy the link below.'))
+                + ' ' + moopT('People see only the data they have access to.')
+                + (tooLong ? ' ' + moopT('This link is very long (many gene IDs) and may not open. Send the IDs as a file instead.') : '');
+        };
+        // The clipboard API needs https; on a plain-http address the selected box is the fallback.
+        if (navigator.clipboard && window.isSecureContext) {
+            navigator.clipboard.writeText(url).then(() => done(true), () => done(false));
+        } else {
+            let ok = false;
+            try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+            done(ok);
+        }
+    }
+
+    // Open a collapsed section (Step 2's filters, Step 3) so filled-in values are seen.
+    function showSection(id) {
+        const el = document.getElementById(id);
+        if (el && window.bootstrap) bootstrap.Collapse.getOrCreateInstance(el, { toggle: false }).show();
+    }
+
+    function setRadio(name, value) {
+        const r = Array.from(document.querySelectorAll(`input[name="${name}"]`)).find(x => x.value === value);
+        if (r && !r.checked) { r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); }
+    }
+
+    // Column list from "gene_id,-chr,..." (a leading "-" = not selected): that order, that selection.
+    // Columns the link does not name keep their place after the named ones.
+    function applyColOrder(id, spec) {
+        const list = document.getElementById(id);
+        if (!list || !spec) return;
+        const items = new Map(Array.from(list.querySelectorAll('.mm-col-item')).map(i => [i.dataset.col, i]));
+        spec.split(',').forEach(tok => {
+            const off = tok.startsWith('-');
+            const item = items.get(off ? tok.slice(1) : tok);
+            if (!item) return;
+            item.classList.toggle('selected', !off);
+            list.appendChild(item);
+            items.delete(item.dataset.col);
+        });
+        items.forEach(item => list.appendChild(item));
+    }
+
+    function applySharedLink() {
+        const p = new URLSearchParams(window.location.search);
+        if (p.get('shared') !== '1') return;
+
+        // Step 1: exactly the organisms and gene sets in the link that this visitor can open.
+        const orgs = p.getAll('organisms[]');
+        const gss  = p.getAll('gene_sets[]');
+        if (orgs.length || gss.length) {
+            const boxes = Array.from(document.querySelectorAll('.scope-gs-cb'));
+            const have  = new Set(boxes.map(cb => cb.dataset.org));
+            const haveGs = new Set(boxes.map(cb => `${cb.dataset.org}/${cb.dataset.asm}/${cb.dataset.gs}`));
+            boxes.forEach(cb => {
+                const on = orgs.includes(cb.dataset.org) || gss.includes(`${cb.dataset.org}/${cb.dataset.asm}/${cb.dataset.gs}`);
+                cb.checked = on;
+                cb.closest('.scope-row')?.classList.toggle('selected', on);
+            });
+            const missing = orgs.filter(o => !have.has(o)).length + gss.filter(k => !haveGs.has(k)).length;
+            const note = document.getElementById('mm-shared-missing');
+            if (missing && note) {
+                note.textContent = nT(missing,
+                    '%d organism or gene set in this link is not available to you. It may need you to log in.',
+                    '%d organisms or gene sets in this link are not available to you. They may need you to log in.', missing);
+                note.classList.remove('d-none');
+            }
+            scopeSel?.refresh();   // panel, counts, Step 3 availability, location gate
+        }
+
+        // Step 2
+        const setVal = (id, v, section) => {
+            const el = document.getElementById(id);
+            if (el && v) { el.value = v; showSection(section); }
+        };
+        setVal('mm-feature-ids', (p.get('ids') || '').split(',').filter(Boolean).join('\n'), 'mm-ids-body');
+        setVal('mm-gene-name', p.get('gene_name'), 'mm-name-body');
+        setVal('mm-gene-description', p.get('gene_description'), 'mm-desc-body');
+
+        const types = p.getAll('ann_type[]'), srcs = p.getAll('ann_source[]'), accs = p.getAll('ann_acc[]'),
+              kws = p.getAll('ann_kw[]'), subs = p.getAll('ann_sub[]');
+        const n = Math.max(types.length, srcs.length, accs.length, kws.length);
+        if (n) {
+            const container = document.getElementById('mm-ann-criteria');
+            // The first row may hold a GO/KEGG pre-fill; a shared link replaces it.
+            container.querySelectorAll('.mm-ann-criterion').forEach((row, i) => { if (i > 0) row.remove(); });
+            for (let i = 1; i < n; i++) document.getElementById('mm-add-criterion')?.click();
+            container.querySelectorAll('.mm-ann-criterion').forEach((row, i) => {
+                const typeSel = row.querySelector('.mm-ann-type-select');
+                if (typeSel) { typeSel.value = types[i] || ''; rebuildSourceSelect(row); }
+                const srcSel = row.querySelector('.mm-ann-src-select');
+                if (srcSel) srcSel.value = srcs[i] || '';
+                row.querySelector('.mm-ann-accession').value = accs[i] || '';
+                row.querySelector('.mm-ann-keyword').value   = kws[i] || '';
+                row.querySelector('.mm-ann-sub').checked     = subs[i] === '1';
+            });
+            showSection('mm-ann-filter-body');
+        }
+
+        // Location: values first, then the gate (one assembly) decides whether they stay usable.
+        ['chr', 'start', 'end'].forEach(k => setVal('mm-coord-' + k, p.get(k), 'mm-loc-body'));
+        updateCoordState();
+
+        // Step 3
+        let step3 = false;
+        if (p.has('format'))     { setRadio('mm-format', p.get('format'));   step3 = true; }
+        if (p.has('layout'))     { setRadio('mm-layout', p.get('layout'));   step3 = true; }
+        if (p.has('fasta_type')) { setRadio('mm-fasta-type', p.get('fasta_type')); step3 = true; }
+        if (p.has('flank'))      { const f = document.getElementById('mm-flank-bp'); if (f) f.value = p.get('flank'); step3 = true; }
+        if (p.has('columns'))    { applyColOrder('mm-feat-col-list', p.get('columns')); step3 = true; }
+        if (p.has('info'))       { applyColOrder('mm-ann-col-list',  p.get('info'));    step3 = true; }
+        renumberBothColLists();
+        const annCols = p.getAll('annotation_column_sources[]');
+        document.querySelectorAll('.mm-ann-col').forEach(c => { c.checked = annCols.includes(c.value); });
+        document.querySelectorAll('.mm-ann-type-cb').forEach(c => syncAnnTypeCb(c.dataset.type));
+        updateAnnSummary();
+        applyAnnVisibility();
+        if (step3 || annCols.length) showSection('mm-design-body');
+    }
+
+    // -------------------------------------------------------
     // Payload builders
     // -------------------------------------------------------
 
@@ -722,6 +927,7 @@
         resetResultsTable();
         const accRows = [];
         let totalRows = 0, totalGenes = 0, completed = 0, failed = 0, annHeaders = null;
+        let geneRowsOnly = false;
 
         // id -> how many organisms failed to resolve it. An id absent from one organism may
         // exist in the next, so nothing is reported until the run finishes and the count
@@ -748,8 +954,8 @@
                 : '';
             if (totalRows > 0) {
                 result.textContent =
-                    nT(totalGenes, '%s gene', '%s genes', totalGenes.toLocaleString()) + ' → '
-                    + nT(totalRows, '%s transcript row', '%s transcript rows', totalRows.toLocaleString())
+                    nT(totalGenes, '%s gene', '%s genes', totalGenes.toLocaleString())
+                    + (geneRowsOnly ? '' : ' → ' + nT(totalRows, '%s transcript row', '%s transcript rows', totalRows.toLocaleString()))
                     + (done ? '' : ' · ' + nT(total, '%1$d/%2$d organism…', '%1$d/%2$d organisms…', completed, total))
                     + failNote + missNote;
                 result.className = 'small ' + ((failed || missNote) ? 'text-warning' : 'text-success');
@@ -766,6 +972,7 @@
 
         const onData = (data) => {
             totalGenes += data.gene_count ?? 0;
+            if (data.gene_rows_only) geneRowsOnly = true;   // mRNA + protein unticked: one row per gene
             totalRows  += data.count ?? 0;
             for (const id of (data.unresolved_ids || [])) {
                 unresolvedTally.set(id, (unresolvedTally.get(id) || 0) + 1);
@@ -1100,7 +1307,7 @@
     document.addEventListener('DOMContentLoaded', function () {
         // Pre-selects from the page the visitor came from (?organism= / ?assembly= /
         // ?gene_set= / ?group= / ?organisms[]=), then reports every change to onScopeChange.
-        initScopeSelector({
+        scopeSel = initScopeSelector({
             context:  typeof scopeContext !== 'undefined' ? scopeContext : null,
             onChange: onScopeChange,
         });
@@ -1111,6 +1318,9 @@
         initFormatToggle();
         initAnnSources();
         onScopeChange();   // Step 3 counts etc. for the pre-selection, now the steps exist
+        pristineStep3 = readStep3();   // before a shared link changes anything
+        applySharedLink();
+        document.getElementById('mm-share-btn')?.addEventListener('click', shareSearch);
 
         // Field-level help is now field_help(), initialised once globally by
         // js/modules/field-help.js, and the how-to help is help_modal() which needs no

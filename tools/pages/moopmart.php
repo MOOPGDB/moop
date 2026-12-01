@@ -22,17 +22,24 @@
     <div class="tool-page-blurb"><?= t('Build a table of genes and add annotations such as GO terms, orthologs, KEGG pathways or protein domains — or download their sequences.') ?></div>
   </div>
 
-  <?php if (($prefill_annotation['acc'] ?? '') !== ''): ?>
+  <?php if (!empty($shared_link) || ($prefill_annotation['acc'] ?? '') !== ''): ?>
   <?php /* A link filled this page in (KEGG "Genes", a GO term page): say so, and what to do next -- the
            Preview button is far down the page, below steps 1-3 (Sofia, 2026-11-25). In the page, not a
            browser pop-up, which browsers block. */ ?>
   <div class="alert alert-dismissible d-flex align-items-start gap-2 mb-4 mm-prefill-note" role="status" id="mm-prefill-note">
     <i class="fa fa-info-circle mt-1" aria-hidden="true"></i>
     <div>
+      <?php if (!empty($shared_link)): ?>
+      <?= t('This search was filled in from the link you followed.') ?>
+      <?php else: ?>
       <?= t_markup('This page was filled in from the link you followed: genes with %s, with their annotation columns ticked.',
                    '<strong>' . htmlspecialchars($prefill_annotation['acc']) . '</strong>'
                    . (($prefill_annotation['src'] ?? '') !== '' ? ' (' . htmlspecialchars(moop_annotation_source_label($prefill_annotation['src'])) . ')' : '')) ?>
+      <?php endif; ?>
       <?= t('Change anything you like below, then press Preview to check the genes, and Download to get the file.') ?>
+      <?php /* Filled by moopmart.js when some organisms or gene sets in a shared link are not open to
+               this visitor (restricted data, not logged in) -- so a shorter list is not a mystery. */ ?>
+      <div id="mm-shared-missing" class="mt-1 d-none"></div>
       <div class="mt-2"><button type="button" class="btn btn-sm mm-prefill-btn" id="mm-prefill-go"><i class="fa fa-eye me-1" aria-hidden="true"></i><?= t('Go to Preview') ?></button></div>
     </div>
     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="<?= t('Close') ?>"></button>
@@ -720,8 +727,21 @@
         <button type="button" class="btn mm-dl-primary flex-grow-1" id="mm-dl-btn">
           <i class="fa fa-download me-1"></i> <span id="mm-dl-label"><?= t('Download TSV') ?></span>
         </button>
+        <?php /* Copy link to this search (Sofia, 2026-12-01): one link that holds the whole search, so it
+                 can be sent to someone who then presses Preview and Download. Built in moopmart.js. Its
+                 explanation is an (i), not a hover: a hover never shows on a phone. */ ?>
+        <span class="d-inline-flex align-items-center gap-1">
+          <button type="button" class="btn mm-dl-secondary" id="mm-share-btn">
+            <i class="fa fa-link me-1" aria-hidden="true"></i> <?= t('Copy link to this search') . "\n" ?>
+          </button>
+          <?= field_help('Copies a link that holds this whole search. Send it to someone: it opens MOOPmart with the search filled in, ready for them to press Preview and Download. They see only the data they have access to.', 'Copy link to this search') ?>
+        </span>
       </div>
       <div id="mm-count-result" class="small text-muted"></div>
+      <div id="mm-share-result" class="small mt-2 d-none" role="status">
+        <div id="mm-share-msg" class="mb-1"></div>
+        <input type="text" id="mm-share-url" class="form-control form-control-sm moop-input" readonly aria-label="<?= t('Link to this search') ?>">
+      </div>
       <?php /* What a FASTA export leaves out, and why (filled by moopmart.js from fasta_check).
                These used to be "# WARNING" lines at the end of the file itself, which some
                tools reject; the file is now pure FASTA and the reasons live here. */ ?>
