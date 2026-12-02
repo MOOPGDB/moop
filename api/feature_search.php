@@ -25,7 +25,7 @@ require_once __DIR__ . '/../lib/database_queries.php';
 
 header('Content-Type: application/json');
 
-$q = trim($_GET['q'] ?? '');
+$q = moop_clean_typed_text($_GET['q'] ?? '');   // invisible pasted characters (lib/functions_validation.php)
 if ($q === '') {
     echo json_encode(['error' => 'Query required']);
     exit;

@@ -2509,6 +2509,15 @@ ok(moop_parse_source_names('UniProt,Ensembl Danio rerio ') === ['UniProt', 'Ense
 ini_set('error_log', $_old === false ? '' : $_old);
 
 // ----------------------------------------------------------------------------
+group('search: invisible characters pasted with an ID are dropped (moop_clean_typed_text)');
+// An outside visitor's "SMED300007704" + zero-width spaces found nothing (2026-12-02).
+ok(sanitize_search_input("SMED300007704\u{200B}  \u{200B}") === 'SMED300007704', 'zero-width spaces around an ID are removed');
+ok(sanitize_search_input("\u{FEFF}wnt1\u{00A0}notum") === 'wnt1 notum', 'byte-order mark dropped; a non-breaking space becomes a plain space');
+ok(moop_clean_typed_text("so\u{00AD}x2\u{2060}") === 'sox2', 'soft hyphen and word joiner go');
+ok(moop_clean_typed_text("id1\nid2\tid3") === "id1\nid2\tid3", 'newlines and tabs survive (the ID translator splits on them)');
+ok(moop_clean_typed_text("bad\xFF utf8 ") === "bad\xFF utf8", 'invalid UTF-8 is trimmed, not turned into an empty string');
+
+// ----------------------------------------------------------------------------
 group('organism page gene set comparison: assembly stats from a .fai, formatted sizes');
 require_once "$BASE/lib/gene_set_summary.php";
 $_fai = tempnam(sys_get_temp_dir(), 'fai');

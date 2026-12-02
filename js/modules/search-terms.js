@@ -68,8 +68,18 @@ const MOOP_MIN_TERM_LENGTH = 2;
  * Split input the same way the FTS expression builder does: on whitespace, keeping only
  * terms that contain a letter or a digit. Quoted input is ONE phrase, not a term list.
  */
+/**
+ * Drop invisible format characters (zero-width space/joiners, byte-order mark, soft hyphen --
+ * Unicode Cf) and turn other Unicode spaces (non-breaking, thin...) into a plain space, then
+ * trim. IDs pasted from a PDF carry these. Same rule as moop_clean_typed_text() in
+ * lib/functions_validation.php, which the server applies to everything it is sent.
+ */
+function moopCleanTypedText(input) {
+    return String(input || '').replace(/\p{Cf}+/gu, '').replace(/\p{Z}/gu, ' ').trim();
+}
+
 function moopSearchTerms(input) {
-    const trimmed = String(input || '').trim();
+    const trimmed = moopCleanTypedText(input);
     if (trimmed === '') return [];
 
     // "zinc finger" is a single phrase query; its length is the phrase's length.

@@ -14,7 +14,25 @@
  * @param string $input - Raw search input from user
  * @return string - Sanitized search string safe for database queries
  */
+/**
+ * Clean text a person typed or PASTED into a search/ID box: drop invisible format characters
+ * (zero-width space/joiners, byte-order mark, soft hyphen, word joiner, direction marks --
+ * Unicode category Cf) and turn other Unicode spaces (non-breaking, thin, ideographic) into
+ * a plain space, then trim. IDs copied from a PDF or web page often carry these: on
+ * 2026-12-02 an outside visitor's "SMED300007704" (with a zero-width space after it) found
+ * nothing. Invalid UTF-8 is returned trimmed but otherwise untouched (a /u regex would
+ * return null on it). The same rule in JavaScript: moopCleanTypedText() (js/modules/search-terms.js).
+ */
+function moop_clean_typed_text($input): string {
+    $input = (string) $input;
+    $clean = preg_replace(['/\p{Cf}+/u', '/[\p{Z}]/u'], ['', ' '], $input);
+    return trim($clean === null ? $input : $clean);
+}
+
 function sanitize_search_input($input, $quoted_search = false) {
+    // Invisible characters from copy-paste, odd Unicode spaces (see moop_clean_typed_text)
+    $input = moop_clean_typed_text($input);
+
     // Remove null bytes and control characters
     $input = preg_replace('/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/', '', $input);
     

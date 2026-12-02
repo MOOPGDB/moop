@@ -38,7 +38,7 @@ for (const rel of MODULES) {
     vm.runInContext(fs.readFileSync(path.join(ROOT, rel), 'utf8'), sandbox, { filename: rel });
 }
 const {
-    moopSearchTerms, moopSearchInputIsUsable, moopHighlightableTerms,
+    moopSearchTerms, moopSearchInputIsUsable, moopHighlightableTerms, moopCleanTypedText,
     moopTermHighlight, highlightSearchTerms, moopRowHighlightText, moopStripNamingTag,
     resultAssemblyLabel, moopT, moopTh, moopTm, moopMatchedInNote, moopRowsToTsv,
 } = sandbox;
@@ -82,6 +82,9 @@ eq(moopSearchTerms('histone deacetylase 1'), ['histone', 'deacetylase', '1'], 's
 eq(moopSearchTerms('  spaced   out  '), ['spaced', 'out'], 'collapses repeated whitespace');
 eq(moopSearchTerms('"zinc finger"'), ['zinc finger'], 'a quoted phrase is ONE term, not two');
 eq(moopSearchTerms('""'), [], 'an empty phrase yields no terms');
+eq(moopSearchTerms('SMED300007704​  ​'), ['SMED300007704'], 'a zero-width space pasted with an ID is dropped (outside visitor, 2026-12-02)');
+eq(moopSearchTerms('﻿wnt1 notum'), ['wnt1', 'notum'], 'byte-order mark dropped; a non-breaking space separates terms');
+eq(moopCleanTypedText('so­x2⁠'), 'sox2', 'soft hyphen and word joiner are invisible, so they go');
 eq(moopSearchTerms(''), [], 'empty input yields no terms');
 eq(moopSearchTerms('--- +++'), [], 'punctuation-only tokens are dropped');
 eq(moopSearchTerms('HDAC -'), ['HDAC'], 'keeps real terms, drops punctuation-only ones');

@@ -22,7 +22,7 @@ foreach (array_keys(moop_crosswalk_sources()) as $o) {
 $organism = in_array($_GET['organism'] ?? '', $organisms, true) ? (string) $_GET['organism'] : ($organisms[0] ?? '');
 
 $sources  = $organism ? moop_crosswalk_source_list($organism) : [];
-$ids_text = trim((string) ($_GET['ids'] ?? ''));
+$ids_text = moop_clean_typed_text($_GET['ids'] ?? '');   // invisible pasted characters; keeps newlines
 $into     = array_values(array_intersect(array_map('strval', (array) ($_GET['into'] ?? [])), array_keys($sources)));
 $typed    = array_slice(preg_split('/[\s,;]+/', $ids_text, -1, PREG_SPLIT_NO_EMPTY), 0, MOOP_CROSSWALK_MAX_IDS + 1);
 $too_many = count($typed) > MOOP_CROSSWALK_MAX_IDS;
