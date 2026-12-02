@@ -46,8 +46,25 @@ if (!isset($sequence_types[$type])) {
     die('Error: Invalid sequence type.');
 }
 
+// Folder names: plain names only. The directory actually read is genome_directory when given
+// (an assembly's files may sit under its name or its accession), so ACCESS IS CHECKED ON THAT
+// DIRECTORY and on the gene set. Until 2026-12-02 only (organism, assembly) was checked while the
+// path came from genome_directory and gene_set: an anonymous visitor could name a public assembly
+// and set genome_directory=../Other/PrivateAssembly, or ask for a private gene set under a
+// public assembly (is_public_assembly() is true if ANY of its gene sets is public).
+foreach ([$organism, $assembly] as $_n) {
+    if (!moop_plain_name($_n)) { http_response_code(400); die('Error: Invalid organism or assembly.'); }
+}
+if (($genome_directory !== '' && !moop_plain_name($genome_directory)) || ($gene_set !== '' && !moop_plain_name($gene_set))) {
+    http_response_code(400);
+    die('Error: Invalid assembly directory or gene set.');
+}
+$dir_assembly = $genome_directory !== '' ? $genome_directory : $assembly;
+$allowed = has_assembly_access($organism, $assembly) && has_assembly_access($organism, $dir_assembly)
+        && ($gene_set === '' || has_gene_set_access($organism, $dir_assembly, $gene_set));
+
 // Check access
-if (!has_assembly_access($organism, $assembly)) {
+if (!$allowed) {
     if (!is_logged_in()) {
         header("Location: " . moop_url_base() . "/login.php");
     } else {

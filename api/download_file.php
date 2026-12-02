@@ -42,10 +42,13 @@ if ($organism === '' || $assembly === '' || $filename === '') {
     exit('Missing required parameters.');
 }
 
-// Reject path separators or traversal in gene_set
-if ($gene_set !== '' && (strpos($gene_set, '/') !== false || strpos($gene_set, '\\') !== false || strpos($gene_set, '..') !== false)) {
+// Organism, assembly and gene set are FOLDER names: plain names only. Until 2026-12-02 only
+// gene_set and filename were checked, and has_assembly_access() says yes to ANY names for admins
+// and institute (IP-range) visitors, so organism=..&assembly=config&filename=secrets.php served
+// the site's secrets file to anyone on the institute network. moop_plain_name(): config_init.php.
+if (!moop_plain_name($organism) || !moop_plain_name($assembly) || ($gene_set !== '' && !moop_plain_name($gene_set))) {
     http_response_code(400);
-    exit('Invalid gene_set.');
+    exit('Invalid organism, assembly or gene set.');
 }
 
 // Reject any path separator or traversal attempt in filename
@@ -82,6 +85,12 @@ $base_dir = realpath("$organism_data/$subdir");
 if ($base_dir === false || !is_dir($base_dir)) {
     http_response_code(404);
     exit('Assembly directory not found.');
+}
+// And the folder itself must be inside the organism data tree (a symlink must not lead out).
+$real_data = realpath($organism_data);
+if ($real_data === false || strpos($base_dir, $real_data . DIRECTORY_SEPARATOR) !== 0) {
+    http_response_code(400);
+    exit('Invalid path.');
 }
 
 $file_path = realpath("$base_dir/$filename");

@@ -56,9 +56,10 @@ foreach ($files_param as $idx => $entry) {
         continue;
     }
 
-    // No path separators or traversal in gene_set or filename
-    if ($gene_set !== '' && (strpbrk($gene_set, '/\\') !== false || strpos($gene_set, '..') !== false)) {
-        $errors[] = "Entry $idx: invalid gene_set.";
+    // Folder names: plain names only (see api/download_file.php -- organism/assembly were
+    // unchecked until 2026-12-02 and could climb out of the data tree for admins/IP-range visitors).
+    if (!moop_plain_name($organism) || !moop_plain_name($assembly) || ($gene_set !== '' && !moop_plain_name($gene_set))) {
+        $errors[] = "Entry $idx: invalid organism, assembly or gene set.";
         continue;
     }
     if (strpbrk($filename, '/\\') !== false || strpos($filename, '..') !== false) {
@@ -88,6 +89,10 @@ foreach ($files_param as $idx => $entry) {
     $base_dir = realpath("$real_data_dir/$subdir");
     if (!$base_dir) {
         $errors[] = "Entry $idx: directory not found.";
+        continue;
+    }
+    if (strpos($base_dir, $real_data_dir . DIRECTORY_SEPARATOR) !== 0) {
+        $errors[] = "Entry $idx: invalid path.";
         continue;
     }
 

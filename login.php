@@ -36,8 +36,13 @@ $raw_return = $_GET['return'] ?? $_POST['return_url'] ?? '';
 $return_url = '';
 if ($raw_return !== '') {
     $parsed = parse_url($raw_return);
-    $same_host = isset($parsed['host']) && $parsed['host'] === $_SERVER['HTTP_HOST'];
-    $relative  = !isset($parsed['host']) && str_starts_with($raw_return, '/');
+    $same_host = isset($parsed['host']) && $parsed['host'] === $_SERVER['HTTP_HOST']
+                 && in_array(strtolower($parsed['scheme'] ?? ''), ['http', 'https'], true);
+    // A path on this site -- but not "//host" or "/\host", which browsers read as ANOTHER site
+    // (an open redirect after login until 2026-12-02), and no backslashes or control characters.
+    $relative  = !isset($parsed['host']) && str_starts_with($raw_return, '/')
+                 && !in_array($raw_return[1] ?? '', ['/', '\\'], true)
+                 && strpos($raw_return, '\\') === false && !preg_match('/[\x00-\x1f\x7f]/', $raw_return);
     if ($same_host || $relative) {
         $return_url = $raw_return;
     }

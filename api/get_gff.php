@@ -56,6 +56,26 @@ if (!file_exists($gff_file) || filesize($gff_file) === 0) {
     exit;
 }
 
+// The id must be a feature of this organism. Without an index the reader falls back to
+// `grep -F <id>` over genes.gff, so an id like "ID" or "=" matched every line and pulled a whole
+// 100+ MB file into a 128 MB PHP worker (a 500, and a cheap way to tie up workers; 2026-12-02).
+// The viewer only ever asks for genes on the gene page, which come from this database.
+try {
+    $dbh = new PDO('sqlite:' . "$organism_data/$organism_name/organism.sqlite", null, null,
+                   [PDO::SQLITE_ATTR_OPEN_FLAGS => PDO::SQLITE_OPEN_READONLY, PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION]);
+    $q = $dbh->prepare('SELECT 1 FROM feature WHERE feature_uniquename = ? LIMIT 1');
+    $q->execute([$uniquename]);
+    $known = (bool) $q->fetchColumn();
+    $dbh = null;
+} catch (Throwable $e) {
+    $known = false;
+}
+if (!$known) {
+    http_response_code(404);
+    echo "# Error: no such gene in this organism\n";
+    exit;
+}
+
 // --- The gene and everything under it: the ONE gene-model reader (lib/gff_gene_model.php) ---
 // Ids are matched by whole value (ID, ID after one source prefix, or a RefSeq GeneID), parents by
 // Parent= or geneID=. This file used to run its own three greps of the whole GFF, matching with

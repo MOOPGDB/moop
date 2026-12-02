@@ -166,7 +166,7 @@ function blast_stderr_summary(string $stderr): string {
  * The form offers fixed choices; this is for a typed custom E-value and for crafted posts.
  * Allowed matrices and tasks are the ones BLAST+ accepts (read off `blastp -help` / `blastn -help`).
  */
-function blast_option_problem(array $options): ?string {
+function blast_option_problem(array $options, string $program = ''): ?string {
     $evalue = trim((string)($options['evalue'] ?? '1e-3'));
     if (!is_numeric($evalue) || (float)$evalue <= 0) {
         return t_plain('The E-value must be a positive number, such as 1e-5 or 0.001.');
@@ -180,6 +180,23 @@ function blast_option_problem(array $options): ?string {
               'blastx', 'blastx-fast', 'tblastn', 'tblastn-fast'];
     if ($task !== '' && !in_array($task, $tasks, true)) {
         return t_plain('Unknown BLAST task.');
+    }
+    // Ranges BLAST itself enforces (found by the 2026-12-02 input audit): the form allowed word
+    // size 1, which blastn refuses, and any percent identity or threshold.
+    $ws = (int) ($options['word_size'] ?? 0);
+    if ($ws > 0) {
+        if ($program === 'blastn' && $ws < 4) return t_plain('For nucleotide searches the word size must be 4 or more.');
+        if (in_array($program, ['blastp', 'blastx', 'tblastn', 'tblastx'], true) && ($ws < 2 || $ws > 7)) {
+            return t_plain('For protein searches the word size must be between 2 and 7.');
+        }
+    }
+    $pi = trim((string) ($options['perc_identity'] ?? ''));
+    if ($pi !== '' && (!is_numeric($pi) || (float) $pi < 0 || (float) $pi > 100)) {
+        return t_plain('Percent identity must be a number from 0 to 100.');
+    }
+    $th = trim((string) ($options['threshold'] ?? ''));
+    if ($th !== '' && (!is_numeric($th) || (float) $th < 0)) {
+        return t_plain('The threshold must be a number of 0 or more.');
     }
     return null;
 }
@@ -232,7 +249,7 @@ function runBlastSearch($query_seq, $blast_db, $program, $options = []) {
     // exited 1, and the page then told the visitor "a problem on our side" and logged a server
     // error. On 2026-11-29 and 12-01 that was a command-injection probe (`id`, ;id, $(id) in the
     // E-value box). A wrong value is the visitor's to fix: say what is allowed, log nothing.
-    $bad = blast_option_problem($options);
+    $bad = blast_option_problem($options, (string) $program);
     if ($bad !== null) {
         $result['error'] = $bad;
         return $result;

@@ -5651,6 +5651,13 @@ foreach (['1e-10`id`', '1e-10;id', '1e-3$(id)', '', '0', '-1', 'abc'] as $_ev) {
 }
 ok(is_string(blast_option_problem(['evalue' => '1', 'matrix' => 'BLOSUM62;id'])), 'an unknown matrix is refused');
 ok(is_string(blast_option_problem(['evalue' => '1', 'task' => 'megablast$(id)'])), 'an unknown task is refused');
+ok(is_string(blast_option_problem(['evalue' => '1', 'word_size' => 2], 'blastn')) && blast_option_problem(['evalue' => '1', 'word_size' => 11], 'blastn') === null,
+   'blastn word size below 4 is refused; 11 passes');
+ok(is_string(blast_option_problem(['evalue' => '1', 'word_size' => 9], 'blastp')) && blast_option_problem(['evalue' => '1', 'word_size' => 3], 'blastp') === null,
+   'protein word size outside 2-7 is refused; 3 passes');
+ok(is_string(blast_option_problem(['evalue' => '1', 'perc_identity' => '150'])) && is_string(blast_option_problem(['evalue' => '1', 'threshold' => '-1']))
+   && blast_option_problem(['evalue' => '1', 'perc_identity' => '90', 'threshold' => '11']) === null,
+   'percent identity outside 0-100 and a negative threshold are refused');
 $_r = runBlastSearch('>q\nACGT', '/nonexistent/db', 'blastn', ['evalue' => '1e-3$(id)']);
 ok($_r['success'] === false && $_r['stderr'] === '' && strpos($_r['error'], 'E-value') !== false,
    'runBlastSearch() answers a bad E-value itself (no stderr, so it is shown, not logged as a server fault)');
@@ -5661,6 +5668,45 @@ ok(blast_stderr_summary($_usage) === "Error: Cannot convert string 'x' to double
    'the logged stderr keeps the Error: lines, not the usage dump');
 ok(blast_stderr_summary("BLAST Database error: No alias or index file found") === "BLAST Database error: No alias or index file found",
    'stderr without a usage dump is kept as is');
+
+// ----------------------------------------------------------------------------
+group('All sites page: what each site needs, and who may see it (lib/site_fleet.php)');
+require_once "$BASE/lib/site_fleet.php";
+$_now = 1800000000;
+$_run = fn($ago, $ok = true) => ['id' => 'x', 'scope' => 'all', 'started_at' => $_now - $ago - 5, 'finished_at' => $_now - $ago,
+                                  'outcome' => 'ok', 'tasks' => [['name' => 't', 'ok' => $ok, 'error' => $ok ? null : 'boom']]];
+$_clean = ['housekeeping_runs' => [$_run(600)], 'perm_summary' => ['finding_count' => 0, 'high' => 0],
+           'env_warnings' => [], 'jbrowse_index_summary' => ['need' => 0, 'broken' => 0],
+           'site_data_backup' => ['status' => 'ok', 'git' => ['uncommitted' => 0]],
+           'ontologies' => ['ontologies' => ['GO' => ['state' => 'not_built'], 'PLANA' => ['state' => 'current']]]];
+ok(moop_fleet_alerts($_clean, ['requested_at' => $_now - 600], $_now) === [], 'a healthy site has no alerts (an ontology never built is normal, not a problem)');
+$_types = fn($st, $ex = []) => array_column(moop_fleet_alerts($st, $ex + ['requested_at' => $_now - 600], $_now), 'type');
+ok($_types($_clean, ['messages' => 2, 'errors' => 1]) === ['messages', 'errors'], 'new messages and logged problems are listed');
+ok($_types(['housekeeping_runs' => [$_run(3 * 86400)]] + $_clean, ['requested_at' => $_now - 3 * 86400]) === ['stale'],
+   'a site whose checks last ran 3 days ago says so (nobody opened it), and is not called broken');
+ok($_types(['perm_summary' => ['finding_count' => 3, 'high' => 1]] + $_clean) === ['permissions'], 'permission findings are listed');
+ok($_types(['jbrowse_index_summary' => ['need' => 2, 'broken' => 0]] + $_clean) === ['jbrowse'], 'gene sets whose browser tracks need rebuilding are listed');
+ok($_types(['site_data_backup' => ['status' => 'ok', 'git' => ['uncommitted' => 4]]] + $_clean) === ['backup'], 'uncommitted site-data changes are listed');
+ok($_types(['ontologies' => ['ontologies' => ['GO' => ['state' => 'failed']]]] + $_clean) === ['ontologies'], 'a failed ontology build is listed');
+ok($_types(['library_advisories' => ['packages' => [['vulns' => ['X']], ['vulns' => []]]]] + $_clean) === ['libraries'], 'a library with a known vulnerability is listed');
+$_a = moop_fleet_alerts($_clean, ['messages' => 1], $_now);
+ok($_a[0]['page'] === 'admin/manage_feedback.php' && $_a[0]['label'] === '1 new message', 'each alert links to the page that deals with it');
+// Who sees a site: admin in THAT site's users file.
+$_uf = tempnam(sys_get_temp_dir(), 'fleetu');
+file_put_contents($_uf, json_encode(['sofia' => ['role' => 'admin'], 'pat' => ['role' => 'collaborator']]));
+ok(moop_fleet_is_admin_there($_uf, 'sofia') === true, 'an admin there sees the site');
+ok(moop_fleet_is_admin_there($_uf, 'pat') === false && moop_fleet_is_admin_there($_uf, 'nobody') === false,
+   'a collaborator there, or someone with no account there, does not');
+ok(moop_fleet_is_admin_there('/nonexistent/users.json', 'sofia') === false, 'an unreadable users file shows nothing');
+@unlink($_uf);
+$_d = sys_get_temp_dir() . '/fleet_site_' . getmypid() . '/demo';
+@mkdir("$_d/config", 0700, true);
+file_put_contents("$_d/config/config_editable.json", json_encode(['public_url' => 'https://demo.example.org/', 'link_prefix' => '/', 'siteTitle' => 'Demo']));
+$_i = moop_fleet_site_info($_d);
+ok($_i['base_url'] === 'https://demo.example.org' && $_i['title'] === 'Demo'
+   && $_i['users_file'] === dirname(dirname($_d)) . '/demo-private/users.json',
+   'another site\'s address, title and users file come from its own settings (site_config.php defaults otherwise)');
+@unlink("$_d/config/config_editable.json"); @rmdir("$_d/config"); @rmdir($_d); @rmdir(dirname($_d));
 
 // ----------------------------------------------------------------------------
 echo "\n" . str_repeat('-', 60) . "\n";
