@@ -37,6 +37,7 @@
  *                                                  anything under these goes to ANOTHER site: a fixed
  *                                                  https address (checked before old_prefixes)
  *   "ontology_terms": { "path": "ontology", "target": "/tools/ontology_term.php?id=" },
+ *                                                  (or a fixed https://other-site/... address ending in "=")
  *                                                  /ontology/PLANA_0002063 -> target + PLANA:0002063. The
  *                                                  ONLY rule that copies part of the request, and only a
  *                                                  term id: 2-10 capital letters, "_", 4-8 digits
@@ -65,6 +66,13 @@ $check = function (string $target, string $where) {
     }
     return $target;
 };
+// A fixed https address on ANOTHER site: plain host, plain characters, nothing from the request.
+$check_elsewhere = function (string $target, string $where) {
+    if (!preg_match('#^https://[a-z0-9-]+(\.[a-z0-9-]+)+/[A-Za-z0-9._~/?&=%+-]*$#', $target)) {
+        fwrite(STDERR, "refused target for $where: " . json_encode($target) . "\n"); exit(1);
+    }
+    return $target;
+};
 $with_lang = fn(string $target, string $lang) =>
     $lang === $first ? $target : $target . (strpos($target, '?') === false ? '?' : '&') . "$param=$lang";
 $esc = fn(string $path) => preg_quote($path, '#');
@@ -78,7 +86,10 @@ $add = function (string $regex, string $target) use (&$lines) { $lines[] = sprin
 if (!empty($t['ontology_terms'])) {
     $ot = $t['ontology_terms'];
     $opath = (string) ($ot['path'] ?? 'ontology');
-    $otarget = $check((string) ($ot['target'] ?? ''), 'ontology_terms');
+    // A path here, or a fixed https address when the term pages live on another site
+    // (Planosphere's old /ontology/ links -> SIMRbase, where the term pages are; 2026-12-02).
+    $otarget = (string) ($ot['target'] ?? '');
+    $otarget = strpos($otarget, 'https://') === 0 ? $check_elsewhere($otarget, 'ontology_terms') : $check($otarget, 'ontology_terms');
     if (!preg_match('#^[a-z0-9_-]+$#i', $opath) || substr($otarget, -1) !== '=') {
         fwrite(STDERR, "ontology_terms needs a plain path and a target ending in '='\n"); exit(1);
     }
@@ -113,9 +124,7 @@ foreach (($t['prefixes'] ?? []) as $pre => $target) {
 // Still a fixed string: an https address with a plain host, never anything from the request.
 foreach (($t['elsewhere'] ?? []) as $pre => $target) {
     if (!preg_match('#^[a-z0-9_-]+(/[a-z0-9_-]+)*$#i', $pre)) { fwrite(STDERR, "bad elsewhere prefix: $pre\n"); exit(1); }
-    if (!preg_match('#^https://[a-z0-9-]+(\.[a-z0-9-]+)+/[A-Za-z0-9._~/?&=%+-]*$#', $target)) {
-        fwrite(STDERR, "refused target for elsewhere $pre: " . json_encode($target) . "\n"); exit(1);
-    }
+    $check_elsewhere($target, "elsewhere $pre");
     $lines[] = sprintf('    %-52s %s;', '"~^/' . $esc($pre) . '(/|$)"', $target);
     foreach ($langs as $l) $lines[] = sprintf('    %-52s %s;', "\"~^/$l/" . $esc($pre) . '(/|$)"', $target);
 }

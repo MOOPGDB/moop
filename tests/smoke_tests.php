@@ -2509,6 +2509,29 @@ ok(moop_parse_source_names('UniProt,Ensembl Danio rerio ') === ['UniProt', 'Ense
 ini_set('error_log', $_old === false ? '' : $_old);
 
 // ----------------------------------------------------------------------------
+group('old-address redirects: ontology term links may go to another site (build_legacy_redirects.php)');
+// Planosphere's term pages are switched off; its old /ontology/PLANA_x links go to SIMRbase (2026-12-02).
+$_lr = sys_get_temp_dir() . '/moop_lr_' . getmypid();
+@mkdir("$_lr/site/metadata", 0700, true); @mkdir("$_lr/out", 0700, true);
+$_lr_run = function (array $table) use ($_lr, $BASE) {
+    file_put_contents("$_lr/site/metadata/legacy_redirects.json", json_encode($table));
+    exec(PHP_BINARY . ' ' . escapeshellarg("$BASE/scripts/build_legacy_redirects.php") . ' '
+        . escapeshellarg("$_lr/site") . ' ' . escapeshellarg("$_lr/out") . ' 2>/dev/null', $_o, $code);
+    return [$code, (string) @file_get_contents("$_lr/out/legacy-map.conf")];
+};
+[$_c, $_m] = $_lr_run(['home' => '/', 'ontology_terms' => ['path' => 'ontology', 'target' => 'https://simrbase.stowers.org/tools/ontology_term.php?id=']]);
+ok($_c === 0 && strpos($_m, 'https://simrbase.stowers.org/tools/ontology_term.php?id=$ont_prefix:$ont_num;') !== false,
+   'an https target on another site is accepted and gets the term id appended');
+[$_c] = $_lr_run(['home' => '/', 'ontology_terms' => ['path' => 'ontology', 'target' => '/tools/ontology_term.php?id=']]);
+ok($_c === 0, 'a path on this site is still accepted');
+[$_c] = $_lr_run(['home' => '/', 'ontology_terms' => ['path' => 'ontology', 'target' => 'http://simrbase.stowers.org/x?id=']]);
+ok($_c !== 0, 'plain http is refused');
+[$_c] = $_lr_run(['home' => '/', 'ontology_terms' => ['path' => 'ontology', 'target' => 'https://evil.example/x?id=$host']]);
+ok($_c !== 0, 'a target with nginx variables or odd characters is refused');
+array_map('unlink', glob("$_lr/out/*") ?: []); @unlink("$_lr/site/metadata/legacy_redirects.json");
+@rmdir("$_lr/out"); @rmdir("$_lr/site/metadata"); @rmdir("$_lr/site"); @rmdir($_lr);
+
+// ----------------------------------------------------------------------------
 group('search: invisible characters pasted with an ID are dropped (moop_clean_typed_text)');
 // An outside visitor's "SMED300007704" + zero-width spaces found nothing (2026-12-02).
 ok(sanitize_search_input("SMED300007704\u{200B}  \u{200B}") === 'SMED300007704', 'zero-width spaces around an ID are removed');
