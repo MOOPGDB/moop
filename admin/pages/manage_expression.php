@@ -24,7 +24,9 @@ $dis = $write_error !== '' ? ' disabled' : '';
   <p class="text-muted small">
     Saved in <code><?= $h($ov_file) ?></code>, next to the other web-side changes to experiments. The data shipped
     from the compute box is never changed, so a new copy of an experiment keeps its place here.
-    Who may see an experiment is set separately, on its access rule; a featured experiment a visitor may not see is simply not shown to them.
+    <strong>Who can see each experiment</strong> is shown here but changed in one place,
+    <a href="access_overview.php#kind=kind%3Aexpression">Access Overview</a>, with everything else on the site.
+    A featured experiment a visitor may not see is simply not shown to them.
   </p>
 
   <?php if (!$tool_on): ?>
@@ -89,7 +91,11 @@ $dis = $write_error !== '' ? ' disabled' : '';
               </td>
               <td class="text-end small"><?= $e['groups'] ?> <span class="text-muted">(<?= $e['samples'] ?> samples)</span></td>
               <td class="small"><?= $h($e['unit']) ?></td>
-              <td class="small"><?= $h($e['access']) ?></td>
+              <td class="small">
+                <?php if ($e['restricted']): ?><i class="fa fa-lock text-warning me-1" title="Not everyone"></i><?php else: ?><i class="fa fa-lock-open text-muted me-1" title="Everyone"></i><?php endif; ?>
+                <span title="<?= $h($e['why']) ?>"><?= $h($e['access']) ?></span>
+                <a class="d-block" href="access_overview.php#<?= $h(http_build_query(['kind' => 'kind:expression', 'org' => $gs['organism'], 'q' => $e['label']], '', '&', PHP_QUERY_RFC3986)) ?>">Change <i class="fa fa-arrow-right small"></i></a>
+              </td>
             </tr>
           <?php endforeach; ?>
           </tbody>

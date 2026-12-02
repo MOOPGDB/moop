@@ -17,6 +17,7 @@ include_once __DIR__ . '/../includes/layout.php';
 require_once __DIR__ . '/../lib/expression_functions.php';
 require_once __DIR__ . '/../lib/access_rules.php';
 require_once __DIR__ . '/../lib/functions_access.php';
+require_once __DIR__ . '/../lib/access_overview.php';
 
 $ov_file   = moop_expression_overrides_file();
 $overrides = moop_expression_load_overrides($ov_file);   // null = the file exists but cannot be read
@@ -25,6 +26,14 @@ if ($overrides === null) {
     $write_error = "$ov_file cannot be read, so nothing can be saved until it is fixed (and gene pages show no expression meanwhile).";
 } elseif (file_exists($ov_file) ? !is_writable($ov_file) : !is_writable(dirname($ov_file))) {
     $write_error = (file_exists($ov_file) ? $ov_file : dirname($ov_file)) . ' is not writable by the web server.';
+}
+
+// Who can see each experiment: the Access Overview's own rows (experiment rule narrowed by its gene
+// set's audience), so this page and that one can never disagree. Changed only there -- one home.
+$ao_ctx = moop_access_overview_context();
+$who_by_key = [];
+foreach (moop_access_overview_expression($ao_ctx) as $row) {
+    if (!empty($row['edit']['key'])) $who_by_key[$row['edit']['key']] = $row;
 }
 
 // Every gene set with expression bundles -- admins see all of them, readable or not.
@@ -55,8 +64,11 @@ foreach (glob("$organism_data/*/*/*/expression", GLOB_ONLYDIR) ?: [] as $dir) {
             'groups'   => count(array_unique(array_column($e['samples'], 'group_name'))),
             'samples'  => count($e['samples']),
             'featured' => $e['featured'],
-            'access'   => moop_access_rule_label(moop_analysis_rule('expression:' . $prefix . $e['slug'],
+            'access'   => $who_by_key['expression:' . $prefix . $e['slug']]['who']
+                          ?? moop_access_rule_label(moop_analysis_rule('expression:' . $prefix . $e['slug'],
                               moop_access_level_to_setting($e['access_level']))),
+            'restricted' => (bool) ($who_by_key['expression:' . $prefix . $e['slug']]['restricted'] ?? true),
+            'why'      => (string) ($who_by_key['expression:' . $prefix . $e['slug']]['why'] ?? ''),
         ], $exps),
         'skipped'  => $skipped,
         'example'  => $example,
