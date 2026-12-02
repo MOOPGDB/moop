@@ -100,7 +100,11 @@ $session_track_id = '';
 // Comma-separated: a linkout may add more than one session track — e.g. the
 // primer tool sends the boxes and the arc, which must be different tracks
 // because a track shows one display at a time.
-if (!empty($_GET['sessionTrackId']) && preg_match('/^[a-zA-Z0-9_,]+$/', $_GET['sessionTrackId']))
+// Dots and hyphens are allowed: track ids built from accessions and gene-set names carry them
+// ("..._GCA_033964005.1_NV2_genes", "..._SIMR_2025-01-24_genes"). Without them the WHOLE list was
+// dropped silently and the browser opened with none of the asked-for tracks (found 2026-12-02).
+// The value only reaches the page through json_encode(), and JBrowse ignores an id it does not know.
+if (!empty($_GET['sessionTrackId']) && preg_match('/^[a-zA-Z0-9_.,-]+$/', $_GET['sessionTrackId']))
     $session_track_id = $_GET['sessionTrackId'];
 
 // Build per-assembly metadata: gene tracks + first gene loc (or first scaffold fallback).
