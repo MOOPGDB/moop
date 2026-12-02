@@ -3250,6 +3250,10 @@ ok($_op['gate']['one_page'] === 3 && $_op['gate']['turned_away'] === 2 && !in_ar
    "a one-page visitor's requests move from people to one_page (the check's POST included), a refused request stays turned away, and it has no visits");
 $_op2 = moop_metrics_visitors([$_nav(20, 'index.php', '4.4.4.1', 'b3'), $_nav(21, 'tools/organism.php', '4.4.4.1', 'b3')]);
 ok(moop_metrics_visitors_merge([$_op, $_op2])['one_page_ips'] === [], 'an address that browsed on another day is a person, not a one-page visitor');
+ok(moop_metrics_visitors([$_nav(31, 'index.php', '172.16.51.42', 'i1')])['one_page_ips'] === [],
+   'a private (institute) address is never a one-page visitor, even on a site without auto-login ranges');
+$_pl = moop_metrics_ip_places(['172.16.1.1', '10.0.0.1', '192.168.1.1', '172.16.2.2'], 1);
+ok(count($_pl['rows']) === 1 && $_pl['rows'][0][1] === 4 && $_pl['more'] === 0, 'where-from counts addresses by country');
 ok(moop_metrics_visitors([$_nav(30, 'tools/feedback.php', '4.4.4.9', 'f9')])['one_page_ips'] === [],
    'the message-form rule is checked first: a form bot is not also a one-page visitor');
 $_ag = moop_metrics_visitors(array_map(fn($i) => $_vr(60 * 1000 + $i, 'api/v1/gene.php', 'GET', 200, '20.1.1.1') + ['agent' => 'ChatGPT-User/1.0', 'ms' => 10, 'peak_mb' => 2],

@@ -470,8 +470,8 @@ function moop_metrics_usage_merge(array $days): array {
  * rejected: real people send Chrome/158 too, and a bot changes its name for free. A real person who
  * opens one page and leaves lands here too, which is why it is its own tile, not "bots". Anything
  * more -- a second request of any kind (a search, JBrowse loading its config, an error), or a
- * referring site -- keeps them a person. Gate 'one_page'; addresses 'one_page_ips'. The message-form
- * rule above is checked first.
+ * referring site -- keeps them a person, and so does a private (institute) address. Gate 'one_page';
+ * addresses 'one_page_ips'. The message-form rule above is checked first.
  *
  * Returns ['people' => [key => [kind, ip, user, requests, orgs => [organism => n], first, last,
  *          cc, country, region]], 'crawlers' => [engine => [requests, addresses => [ip => n]]]].
@@ -589,7 +589,8 @@ function moop_metrics_visitors(iterable $rows): array {
     // One page, nothing after (see the doc comment): every session one request, a page load, no referrer.
     $one_page_ips = [];
     foreach ($sessions as $key => $by_sid) {
-        if (!isset($people[$key])) continue;
+        // Our own network is staff, not a bot farm (planosphere/cuttingclass have no auto-login ranges).
+        if (!isset($people[$key]) || moop_geoip_is_private_or_self($people[$key]['ip'])) continue;
         foreach ($by_sid as $s) if ($s[0] !== 1 || !$s[1] || $s[2]) continue 2;
         $one_page_ips[] = $people[$key]['ip'];
         unset($people[$key]);
@@ -790,6 +791,31 @@ function moop_metrics_visitors_locate(array $people): array {
     }
     unset($p);
     return $people;
+}
+
+/**
+ * Where a list of addresses is from, by country (local DB-IP lookup; nothing leaves the host).
+ * Returns ['rows' => [[country, n, top region, its n], ...] most first, up to $top, 'more' => addresses
+ * in the other countries, 'more_countries' => how many]. Used for the one-page tile (2026-12-02).
+ */
+function moop_metrics_ip_places(array $ips, int $top = 4): array {
+    require_once __DIR__ . '/geoip.php';
+    $c = [];
+    foreach ($ips as $ip) {
+        $g = moop_geoip_lookup((string) $ip) ?? ['country' => 'Unknown', 'region' => ''];
+        $k = $g['country'] !== '' ? $g['country'] : 'Unknown';
+        $c[$k]['n'] = ($c[$k]['n'] ?? 0) + 1;
+        if ($g['region'] !== '') $c[$k]['r'][$g['region']] = ($c[$k]['r'][$g['region']] ?? 0) + 1;
+    }
+    uasort($c, fn($a, $b) => $b['n'] <=> $a['n']);
+    $rows = [];
+    foreach (array_slice($c, 0, $top, true) as $k => $x) {
+        $r = $x['r'] ?? [];
+        arsort($r);
+        $rows[] = [$k, $x['n'], (string) (array_key_first($r) ?? ''), (int) (reset($r) ?: 0)];
+    }
+    $rest = array_slice($c, $top, null, true);
+    return ['rows' => $rows, 'more' => array_sum(array_column($rest, 'n')), 'more_countries' => count($rest)];
 }
 
 /** Combine several moop_metrics_visitors() results (days). A person on several days counts once. */

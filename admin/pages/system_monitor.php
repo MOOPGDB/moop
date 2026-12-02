@@ -661,6 +661,13 @@ $cls_words = ['page' => 'Pages', 'api' => 'AJAX / API', 'jbrowse' => 'Genome bro
         <?php if ($g['one_page']): ?><?= $tile($g['one_page'], 'One page, nothing after', 'passed the check, then one page and no other request, from no other site (' . number_format(count($visitors['one_page_ips'] ?? [])) . ' addresses) — mostly bots that solve the check; someone who glanced once lands here too. Not counted as people') ?><?php endif; ?>
         <?php if ($g['other']): ?><?= $tile($g['other'], 'Anonymous, unchecked', 'the login page, and everything before the human check went on (19–20 Nov)') ?><?php endif; ?>
       </div>
+      <?php if (!empty($visitors['one_page_ips'])): $op = moop_metrics_ip_places($visitors['one_page_ips']); ?>
+      <p class="small text-muted mb-3"><strong>One page, nothing after — where from:</strong>
+        <?= implode(' · ', array_map(fn($r) => $h($r[0]) . ' ' . number_format($r[1])
+                . ($r[2] !== '' && $r[3] > 1 ? ' (' . $h($r[2]) . ' ' . number_format($r[3]) . ')' : ''), $op['rows'])) ?>
+        <?php if ($op['more']): ?> · <?= number_format($op['more']) ?> more from <?= number_format($op['more_countries']) ?> <?= $op['more_countries'] === 1 ? 'country' : 'countries' ?><?php endif; ?>
+        <span class="d-block">Addresses, not requests. Many from one region at once is a sign of a bot farm.</span></p>
+      <?php endif; ?>
       <h6 class="mb-2">Turned away</h6>
       <div class="row g-2 mb-3">
         <?= $tile($g['turned_away'], 'By the human check', 'from ' . number_format(count($visitors['away_ips'] ?? [])) . ' addresses') ?>
