@@ -266,7 +266,7 @@ if (!empty($search_query) && !empty($blast_db) && !empty($selected_source)) {
                     if ($failure['log']) {
                         logError('BLAST run failed', 'blast', [
                             'error'    => $blast_result['error'] ?? '',
-                            'stderr'   => $blast_result['stderr'] ?? '',
+                            'stderr'   => blast_stderr_summary((string)($blast_result['stderr'] ?? '')),
                             'program'  => $blast_program,
                             'database' => $selected_db_obj['path'],
                         ]);

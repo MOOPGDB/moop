@@ -55,7 +55,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     $lockout = check_login_lockout($username, $visitor_ip);
     if ($lockout['locked']) {
         $error = $lockout['message'];
-    } elseif (isset($users[$username]) && password_verify($password, $users[$username]["password"])) {
+    } elseif (moop_login_password_ok($users, (string) $username, (string) $password)) {
         // Successful login: clear failure counters and regenerate session
         reset_login_failures($username, $visitor_ip);
         session_regenerate_id(true);

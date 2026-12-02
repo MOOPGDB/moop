@@ -1029,12 +1029,16 @@ function moop_build_permission_items($config, array $ctx): array {
             'description' => 'Application log files for debugging and monitoring',
             'type' => 'directory',
             'paths' => [$site_path . '/logs'],
-            'required_perms' => '2775',
+            // 2770 + sensitive since 2026-12-02: error.log and login_attempts.json name visitors'
+            // addresses and usernames. Before, a world-readable file here was never flagged
+            // (login_attempts.json sat at 644 on all 3 sites until 2026-11-25).
+            'required_perms' => '2770',
             'required_owner' => $moop_owner,
             'required_group' => $web_group,
             'reason' => 'SGID (Set-Group-ID) bit ensures new log files automatically get ' . $web_group . ' as group',
             'why_write' => 'Web server writes error and debug logs here',
             'sgid_bit' => true,
+            'sensitive' => true,
         ],
 
         // Images Directory - Write for Uploads

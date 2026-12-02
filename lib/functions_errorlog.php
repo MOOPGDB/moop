@@ -30,6 +30,10 @@ function logError($error_message, $context = '', $additional_info = []) {
     
     if ($log_file) {
         error_log($log_line, 3, $log_file);
+        // Entries name addresses and usernames: never world-readable. php-fpm's umask made a new
+        // log 644; logs/ is a 'sensitive' path since 2026-12-02. 660, not 640, so a command-line
+        // run (smr, group apache) can still append. Only the owner can chmod -- hence the @.
+        if ((@fileperms($log_file) & 0007) !== 0) @chmod($log_file, 0660);
     }
 }
 

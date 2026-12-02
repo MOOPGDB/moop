@@ -34,7 +34,7 @@ if (!function_exists('moop_record_deprecation')) {
         }
         if (!is_dir($dir)) {
             @mkdir($dir, 02775, true);
-            @chmod($dir, 02775);   // umask would leave 0750 when the CLI creates it, and php-fpm could not enter
+            @chmod($dir, 02770);   // umask would leave 0750 when the CLI creates it, and php-fpm could not enter; no world access (logs/ is sensitive)
         }
         $root = dirname(__DIR__) . '/';
         @file_put_contents($path, json_encode([
@@ -45,7 +45,7 @@ if (!function_exists('moop_record_deprecation')) {
             'first_seen' => date('c'),
             'page'       => $_SERVER['REQUEST_URI'] ?? '(cli)',
         ]));
-        @chmod($path, 0664);
+        @chmod($path, 0660);
         return true;   // handled; PHP's own handler would not have shown it either
     }
 

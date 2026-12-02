@@ -143,9 +143,45 @@ function blast_failure_for_display(array $result, bool $is_admin): array {
     $message = t_plain('BLAST could not run against this database. This is a problem on our side, '
                      . 'not with your sequence, and it has been logged.');
     if ($is_admin) {
-        $message .= "\n\nDetails (shown to admins only): " . $error . "\n" . $stderr;
+        $message .= "\n\nDetails (shown to admins only): " . $error . "\n" . blast_stderr_summary($stderr);
     }
     return ['message' => $message, 'log' => true];
+}
+
+/**
+ * BLAST's stderr without its usage text. On an argument error BLAST prints ~2,000 characters of
+ * USAGE and puts the one line that matters ("Error: Argument "evalue". ...") at the very end, so
+ * the error log showed a wall of options and the reason sat off-screen (2026-12-02). Keeps the
+ * distinct "Error:" lines when there is a usage dump; anything else is returned unchanged.
+ */
+function blast_stderr_summary(string $stderr): string {
+    if (strpos($stderr, 'USAGE') === false) return $stderr;
+    preg_match_all('/^(?:BLAST [a-z\/]+ error|Error):.*$/m', $stderr, $m);
+    $lines = array_values(array_unique(array_map('trim', $m[0])));
+    return $lines ? implode("\n", $lines) : $stderr;
+}
+
+/**
+ * What is wrong with the free-text BLAST options, in words for the visitor -- or null if nothing.
+ * The form offers fixed choices; this is for a typed custom E-value and for crafted posts.
+ * Allowed matrices and tasks are the ones BLAST+ accepts (read off `blastp -help` / `blastn -help`).
+ */
+function blast_option_problem(array $options): ?string {
+    $evalue = trim((string)($options['evalue'] ?? '1e-3'));
+    if (!is_numeric($evalue) || (float)$evalue <= 0) {
+        return t_plain('The E-value must be a positive number, such as 1e-5 or 0.001.');
+    }
+    $matrix = (string)($options['matrix'] ?? 'BLOSUM62');
+    if ($matrix !== '' && !in_array($matrix, ['BLOSUM45', 'BLOSUM50', 'BLOSUM62', 'BLOSUM80', 'BLOSUM90', 'PAM30', 'PAM70', 'PAM250'], true)) {
+        return t_plain('Unknown scoring matrix. Choose one from the list.');
+    }
+    $task = (string)($options['task'] ?? '');
+    $tasks = ['blastn', 'blastn-short', 'megablast', 'dc-megablast', 'blastp', 'blastp-short', 'blastp-fast',
+              'blastx', 'blastx-fast', 'tblastn', 'tblastn-fast'];
+    if ($task !== '' && !in_array($task, $tasks, true)) {
+        return t_plain('Unknown BLAST task.');
+    }
+    return null;
 }
 
 /**
@@ -188,6 +224,17 @@ function runBlastSearch($query_seq, $blast_db, $program, $options = []) {
     // Validate inputs
     if (empty($query_seq) || empty($blast_db) || empty($program)) {
         $result['error'] = 'Missing required parameters for BLAST search';
+        return $result;
+    }
+
+    // Check the free-text options BEFORE BLAST sees them. Everything is shell-quoted below, so a
+    // bad value never reaches a shell -- but it did reach BLAST, which printed its usage text and
+    // exited 1, and the page then told the visitor "a problem on our side" and logged a server
+    // error. On 2026-11-29 and 12-01 that was a command-injection probe (`id`, ;id, $(id) in the
+    // E-value box). A wrong value is the visitor's to fix: say what is allowed, log nothing.
+    $bad = blast_option_problem($options);
+    if ($bad !== null) {
+        $result['error'] = $bad;
         return $result;
     }
     

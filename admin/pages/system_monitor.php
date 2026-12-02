@@ -97,7 +97,7 @@ $cls_words = ['page' => 'Pages', 'api' => 'AJAX / API', 'jbrowse' => 'Genome bro
     <div class="alert <?= $flash[0] === 'ok' ? 'alert-success' : 'alert-danger' ?>"><?= $h($flash[1]) ?></div>
   <?php endif; ?>
   <?php
-    $g = ($visitors['gate'] ?? []) + ['people' => 0, 'search' => 0, 'agents' => 0, 'turned_away' => 0, 'challenge' => 0, 'other' => 0, 'form_bots' => 0];
+    $g = ($visitors['gate'] ?? []) + ['people' => 0, 'search' => 0, 'agents' => 0, 'turned_away' => 0, 'challenge' => 0, 'not_found' => 0, 'other' => 0, 'form_bots' => 0];
     $s429 = (int) ($traffic['s429'] ?? 0);
     $let_in = $g['people'] + $g['search'] + $g['agents'] + $g['other'] + $g['form_bots'];
     $refused = $g['turned_away'] + $g['challenge'] + $s429;
@@ -666,6 +666,12 @@ $cls_words = ['page' => 'Pages', 'api' => 'AJAX / API', 'jbrowse' => 'Genome bro
         <?= $tile($g['challenge'], 'Challenge never solved', '“are you human” page shown') ?>
         <?= $tile($s429, 'Rate limits', 'refused by the web server before MOOP') ?>
       </div>
+      <?php if ($g['not_found']): ?>
+      <h6 class="mb-2">Not counted above</h6>
+      <div class="row g-2 mb-3">
+        <?= $tile($g['not_found'], 'Not found page', 'outside the human check on purpose, so old addresses from papers still reach a page — not in the percentage') ?>
+      </div>
+      <?php endif; ?>
 
     </div>
   </div>

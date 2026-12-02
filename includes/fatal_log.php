@@ -44,6 +44,7 @@ if (!function_exists('moop_log_fatal')) {
         $line = @json_encode($entry);
         if ($line === false) return;
         @error_log($line . "\n", 3, $log_file);
+        if ((@fileperms($log_file) & 0007) !== 0) @chmod($log_file, 0660);   // never world-readable (logError() says why)
     }
 
     /**

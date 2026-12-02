@@ -200,3 +200,21 @@ function reset_login_failures($username, $ip) {
 
     save_login_attempts($attempts);
 }
+
+/**
+ * Does this username + password match an account? Always runs exactly ONE bcrypt check, so the
+ * answer takes the same time whether or not the username exists. Before 2026-12-02 login.php
+ * called password_verify() only for a known username: an unknown one answered ~50 ms faster,
+ * which let anyone list the site's usernames by timing failed logins.
+ *
+ * The dummy hash is of a random password nobody knows, at bcrypt cost 10 -- the cost every
+ * stored hash uses (PASSWORD_DEFAULT / PASSWORD_BCRYPT). If the stored cost is ever raised,
+ * regenerate this at the same cost or the timing differs again.
+ */
+function moop_login_password_ok(array $users, string $username, string $password): bool {
+    $dummy = '$2y$10$X68j5Y/gJEpq3IuZK5scn.3Ry0g0uYYPZbjROLoU3R8tkAZ6XJEKW';
+    $hash  = $users[$username]['password'] ?? null;
+    $known = is_string($hash) && $hash !== '';
+    $ok    = password_verify($password, $known ? $hash : $dummy);
+    return $known && $ok;
+}

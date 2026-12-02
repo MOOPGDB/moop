@@ -3206,9 +3206,10 @@ $_g = moop_metrics_visitors([
     $_vr(5, 'index.php', 'GET', 200, '66.249.66.1', 'PUBLIC', '', 'google'),
     $_vr(6, 'api/v1/gene.php', 'GET', 200, '20.1.1.1') + ['agent' => 'Claude-User/1.0', 'ms' => 5, 'peak_mb' => 2],
     $_vr(7, 'login.php', 'GET', 200, '20.1.1.2'),
+    $_vr(8, 'tools/not_found.php', 'GET', 404, '20.1.1.3'),                     // old address from a paper
 ])['gate'];
-ok($_g === ['people' => 1, 'search' => 1, 'agents' => 1, 'turned_away' => 2, 'challenge' => 1, 'other' => 1, 'form_bots' => 0],
-   'every request is counted once: let in (people, search engines, agent API) or turned away (check, unsolved challenge)');
+ok($_g === ['people' => 1, 'search' => 1, 'agents' => 1, 'turned_away' => 2, 'challenge' => 1, 'not_found' => 1, 'other' => 1, 'form_bots' => 0],
+   'every request is counted once: let in (people, search engines, agent API), turned away (check, unsolved challenge), or the Not found page on its own');
 // Form bots (2026-11-30): passed the check, opened only the message form, sent nothing -> not people.
 $_fb = moop_metrics_visitors([
     $_vr(1, 'tools/feedback.php', 'GET', 302, '3.3.3.3', 'PUBLIC', '', 'turned_away'),
@@ -5626,6 +5627,40 @@ ok(saveJsonFile(sys_get_temp_dir() . '/no_such_dir_' . getmypid() . '/x.json', [
 ini_set('error_log', (string) $_old_log);
 ok(saveJsonFile($_sj, ['a' => 1]) > 0 && json_decode(file_get_contents($_sj), true) === ['a' => 1], 'a good save writes and returns the byte count');
 @unlink($_sj);
+
+// ----------------------------------------------------------------------------
+group('login: an unknown username costs the same bcrypt check as a known one (moop_login_password_ok)');
+require_once "$BASE/lib/functions_login_protection.php";
+$_users = ['alice' => ['password' => password_hash('right horse', PASSWORD_DEFAULT)], 'blank' => ['password' => '']];
+ok(moop_login_password_ok($_users, 'alice', 'right horse') === true, 'the right password logs in');
+ok(moop_login_password_ok($_users, 'alice', 'wrong') === false, 'a wrong password does not');
+ok(moop_login_password_ok($_users, 'nobody', 'right horse') === false, 'an unknown username does not');
+ok(moop_login_password_ok($_users, 'blank', '') === false, 'an account with no stored hash never logs in');
+// Timing: the old code skipped password_verify() for an unknown name (~0 ms vs ~50 ms).
+$_t = function ($u) use ($_users) { $a = []; for ($i = 0; $i < 3; $i++) { $s = hrtime(true); moop_login_password_ok($_users, $u, 'x'); $a[] = hrtime(true) - $s; } sort($a); return $a[1]; };
+$_known = $_t('alice'); $_unknown = $_t('nobody');
+ok($_unknown > $_known * 0.5, sprintf('unknown name takes about as long as a known one (%.1f ms vs %.1f ms)', $_unknown / 1e6, $_known / 1e6));
+
+// ----------------------------------------------------------------------------
+group('BLAST: a bad typed option is the visitor\'s to fix, checked before BLAST runs');
+require_once "$BASE/lib/blast_functions.php";
+ok(blast_option_problem(['evalue' => '1e-5', 'matrix' => 'BLOSUM62', 'task' => '']) === null, 'normal options pass');
+ok(blast_option_problem(['evalue' => '0.001', 'task' => 'blastn-short']) === null, 'a decimal E-value and blastn-short pass');
+foreach (['1e-10`id`', '1e-10;id', '1e-3$(id)', '', '0', '-1', 'abc'] as $_ev) {
+    ok(is_string(blast_option_problem(['evalue' => $_ev])), "E-value " . json_encode($_ev) . " is refused with a message");
+}
+ok(is_string(blast_option_problem(['evalue' => '1', 'matrix' => 'BLOSUM62;id'])), 'an unknown matrix is refused');
+ok(is_string(blast_option_problem(['evalue' => '1', 'task' => 'megablast$(id)'])), 'an unknown task is refused');
+$_r = runBlastSearch('>q\nACGT', '/nonexistent/db', 'blastn', ['evalue' => '1e-3$(id)']);
+ok($_r['success'] === false && $_r['stderr'] === '' && strpos($_r['error'], 'E-value') !== false,
+   'runBlastSearch() answers a bad E-value itself (no stderr, so it is shown, not logged as a server fault)');
+$_f = blast_failure_for_display($_r, false);
+ok($_f['log'] === false, 'and the page does not log it');
+$_usage = "USAGE\n  blastp [-h] [-help]\n  lots of options\n\nError: Cannot convert string 'x' to double\nError: Argument \"evalue\". Argument cannot be converted\n";
+ok(blast_stderr_summary($_usage) === "Error: Cannot convert string 'x' to double\nError: Argument \"evalue\". Argument cannot be converted",
+   'the logged stderr keeps the Error: lines, not the usage dump');
+ok(blast_stderr_summary("BLAST Database error: No alias or index file found") === "BLAST Database error: No alias or index file found",
+   'stderr without a usage dump is kept as is');
 
 // ----------------------------------------------------------------------------
 echo "\n" . str_repeat('-', 60) . "\n";

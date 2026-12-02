@@ -159,7 +159,11 @@ function moop_metrics_record(): void {
                      && stripos($_SERVER['HTTP_ACCEPT'] ?? '', 'text/html') !== false ? '1' : '',
         'ref'     => moop_metrics_referrer((string) ($_SERVER['HTTP_REFERER'] ?? ''), (string) ($_SERVER['HTTP_HOST'] ?? '')),
     ] + moop_metrics_context($_GET + $_POST));
+    $new = !is_file($file);
     @file_put_contents($file, $line, FILE_APPEND);
+    // The log names users and addresses: no access for other local users (2026-12-02; it was
+    // 644 in a 2775 folder). Once a day, on the day's first line -- not on every request.
+    if ($new) { @chmod($file, 0640); @chmod($dir, 02770); }
 }
 
 /** Another site's page that linked here, as "host/path" (no query, no scheme); '' for this site or none. */
@@ -470,7 +474,7 @@ function moop_metrics_visitors(iterable $rows): array {
     $passed = [];   // legacy rule: address => true once it POSTed verify-human.php
     $trail = [];    // browser (sid, else person) => [[ts, label, org, person key], ...] page loads
     $refs = [];     // referring site => [n, people => [key => true], pages => [ref => n], landed => [label => n]]
-    $gate = ['people' => 0, 'search' => 0, 'agents' => 0, 'turned_away' => 0, 'challenge' => 0, 'other' => 0, 'form_bots' => 0];
+    $gate = ['people' => 0, 'search' => 0, 'agents' => 0, 'turned_away' => 0, 'challenge' => 0, 'not_found' => 0, 'other' => 0, 'form_bots' => 0];
     $away_ips = [];
     $form_only = [];   // anonymous person key => still true while every page was GET tools/feedback.php
     $human_rows = [];  // anonymous person key => requests counted in $gate['people']
@@ -492,6 +496,11 @@ function moop_metrics_visitors(iterable $rows): array {
         }
         elseif ($r['script'] === 'verify-human.php') $gate['challenge']++;
         elseif ($is_api) $gate['agents']++;
+        // The Not found page sits outside the human check on purpose (old addresses from papers
+        // must still reach a page), so it is neither let in nor turned away: its own tile, and
+        // out of the "turned away" percentage, which it used to pull down (Cutting Class 77-82%
+        // on 11-24/25 vs ~97% without it).
+        elseif ($r['script'] === 'tools/not_found.php') $gate['not_found']++;
         else $gate['other']++;
         if (in_array($v, ['google', 'bing', 'duckduckgo'], true)) {
             $c = &$crawlers[$v];
@@ -851,9 +860,9 @@ function moop_metrics_build_daily(?int $now = null, ?string $dir = null): int {
     foreach (glob("$dir/requests-*.tsv") ?: [] as $log) {
         if (!preg_match('/requests-(\d{4}-\d{2}-\d{2})\.tsv$/', $log, $m) || $m[1] >= $today) continue;
         $out = "$dir/daily-{$m[1]}.json";
-        // v2 (2026-11-23) added 'visitors', v3 visits/errors/agents, v4 gate + person level, v6 form bots (2026-11-30); older summaries are rebuilt once, while their log is kept.
+        // v2 (2026-11-23) added 'visitors', v3 visits/errors/agents, v4 gate + person level, v6 form bots (2026-11-30), v7 gate 'not_found' (2026-12-02); older summaries are rebuilt once, while their log is kept.
         if (is_file($out) && filemtime($out) >= filemtime($log)
-            && (json_decode((string) file_get_contents($out), true)['v'] ?? 1) >= 6) continue;
+            && (json_decode((string) file_get_contents($out), true)['v'] ?? 1) >= 7) continue;
         $rows = function () use ($log) {
             $fh = fopen($log, 'r');
             while ($fh && ($line = fgets($fh)) !== false) {
@@ -865,12 +874,12 @@ function moop_metrics_build_daily(?int $now = null, ?string $dir = null): int {
         $summary['usage'] = moop_metrics_usage($rows());
         $summary['visitors'] = moop_metrics_visitors($rows());
         unset($summary['visitors']['agents']['_burst']);
-        $summary['v'] = 6;
+        $summary['v'] = 7;
         $summary['date'] = $m[1];
         $summary['skipped'] = moop_metrics_skipped($m[1], $dir);
         $tmp = tempnam($dir, '.daily.');
         if ($tmp && file_put_contents($tmp, json_encode($summary)) !== false && rename($tmp, $out)) {
-            @chmod($out, 0644);
+            @chmod($out, 0640);   // names users and addresses, like the log it summarises
             $built++;
         } elseif ($tmp) {
             @unlink($tmp);
