@@ -91,11 +91,18 @@ $filtered = $filter_kind !== '' || $filter_search !== '';
                   <dt class="col-sm-2">Page</dt><dd class="col-sm-10"><code class="text-break"><?= $h($e['page'] ?? '') ?: '—' ?></code></dd>
                   <dt class="col-sm-2">User</dt><dd class="col-sm-10"><?= $h($e['user'] ?? '') ?: '—' ?></dd>
                   <dt class="col-sm-2">Address</dt><dd class="col-sm-10"><?= $h($e['ip'] ?? '') ?: '—' ?></dd>
-                  <?php if (!empty($e['details'])):
-                      $json = json_encode($e['details'], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE); ?>
-                    <dt class="col-sm-2">Details</dt>
-                    <dd class="col-sm-10"><pre class="bg-light p-2 rounded small mb-0" style="max-height:20rem; overflow:auto;"><?= $h(strlen($json) > 8000 ? substr($json, 0, 8000) . "\n… (" . number_format(strlen($json)) . ' characters in all)' : $json) ?></pre></dd>
-                  <?php endif; ?>
+                  <?php
+                  // One row per detail, text shown as TEXT. These were one json_encode() blob, which
+                  // turns a program's stderr (real line breaks) into a single 2,000-character "\n"
+                  // line -- a <pre> never wraps it, so the table cell stretched far off to the right.
+                  // pre-wrap keeps the real lines AND wraps a long one; only arrays/objects stay JSON.
+                  foreach ((is_array($e['details'] ?? null) ? $e['details'] : []) as $_dk => $_dv):
+                      $_txt = is_string($_dv) ? $_dv
+                            : json_encode($_dv, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+                      if (strlen($_txt) > 8000) $_txt = substr($_txt, 0, 8000) . "\n… (" . number_format(strlen($_txt)) . ' characters in all)'; ?>
+                    <dt class="col-sm-2 text-break"><?= $h(ucfirst(str_replace('_', ' ', (string) $_dk))) ?></dt>
+                    <dd class="col-sm-10"><?php if (is_string($_dv) && strpos($_dv, "\n") === false && strlen($_dv) <= 200): ?><code class="text-break"><?= $h($_txt) ?></code><?php else: ?><pre class="bg-light p-2 rounded small mb-0 adm-log-text"><?= $h($_txt) ?></pre><?php endif; ?></dd>
+                  <?php endforeach; ?>
                 </dl>
               </details>
             </td>

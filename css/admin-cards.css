@@ -170,3 +170,13 @@
     mask: var(--moop-icon) center / contain no-repeat;
 }
 .moop-icon-planarian { --moop-icon: url(../images/pages/planarian-icon.png); }
+
+/* Long text in an admin log (Error Logs "Details": a program's stderr). Keeps the real line
+   breaks, wraps a line longer than the column instead of stretching its table cell, and
+   scrolls when tall. */
+.adm-log-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 20rem;
+  overflow: auto;
+}

@@ -756,26 +756,27 @@
 
 
   <!-- The admin tools: moop_admin_tools() (lib/admin_tools.php), the same list as the Quick
-       Links sidebar, so a tool added there appears in both. These were hand-written cards in
-       three idioms -- some with a header bar, some without, button colours mixed within a group. -->
+       Links sidebar, so a tool added there appears in both. One row per tool in the SAME
+       treatment as the System Status rows above (adm-card + adm-head, adm-group-label per
+       group): the whole row is the link, the description sits where a status row's badges
+       sit. They were big cards with a button each in three colours (green / blue / cyan) --
+       a hard jump in format from the status rows, and the colours meant nothing. -->
   <?php require_once __DIR__ . '/../../lib/admin_tools.php'; ?>
+  <h3 class="mt-5 mb-3"><i class="fa fa-wrench"></i> Manage the site</h3>
   <?php foreach (moop_admin_tools() as $_grp): ?>
-  <div class="mt-5">
-    <h3 class="mb-3"><i class="fa fa-<?= htmlspecialchars($_grp['icon']) ?>"></i> <?= htmlspecialchars($_grp['heading']) ?></h3>
-    <div class="row">
-      <?php foreach ($_grp['tools'] as $_tool): ?>
-      <div class="col-md-6 mb-3">
-        <div class="card h-100">
-          <div class="card-body">
-            <h5 class="card-title"><i class="fa fa-<?= htmlspecialchars($_tool['icon']) ?>"></i> <?= htmlspecialchars($_tool['title']) ?></h5>
-            <p class="card-text"><?= htmlspecialchars($_tool['desc']) ?></p>
-            <a href="<?= htmlspecialchars($_tool['file']) ?>" class="btn <?= $_grp['btn'] ?>"><?= htmlspecialchars($_tool['cta']) ?></a>
-          </div>
-        </div>
-      </div>
-      <?php endforeach; ?>
+  <div class="adm-group-label"><?= htmlspecialchars($_grp['heading']) ?></div>
+  <?php foreach ($_grp['tools'] as $_tool): ?>
+  <div class="card adm-card mb-2">
+    <div class="card-header adm-head d-flex align-items-center gap-3 position-relative">
+      <h5 class="mb-0 text-nowrap">
+        <a href="<?= htmlspecialchars($_tool['file']) ?>" class="stretched-link text-reset text-decoration-none fw-semibold">
+          <i class="fa fa-<?= htmlspecialchars($_tool['icon']) ?> me-1"></i> <?= htmlspecialchars($_tool['title']) ?></a>
+      </h5>
+      <span class="small text-muted flex-grow-1 d-none d-md-inline"><?= htmlspecialchars($_tool['desc']) ?></span>
+      <i class="fa fa-chevron-right text-muted ms-auto"></i>
     </div>
   </div>
+  <?php endforeach; ?>
   <?php endforeach; ?>
 </div>
 
