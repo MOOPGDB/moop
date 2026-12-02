@@ -3208,7 +3208,7 @@ $_g = moop_metrics_visitors([
     $_vr(7, 'login.php', 'GET', 200, '20.1.1.2'),
     $_vr(8, 'tools/not_found.php', 'GET', 404, '20.1.1.3'),                     // old address from a paper
 ])['gate'];
-ok($_g === ['people' => 1, 'search' => 1, 'agents' => 1, 'turned_away' => 2, 'challenge' => 1, 'not_found' => 1, 'other' => 1, 'form_bots' => 0],
+ok($_g === ['people' => 1, 'search' => 1, 'agents' => 1, 'turned_away' => 2, 'challenge' => 1, 'not_found' => 1, 'other' => 1, 'form_bots' => 0, 'one_page' => 0],
    'every request is counted once: let in (people, search engines, agent API), turned away (check, unsolved challenge), or the Not found page on its own');
 // Form bots (2026-11-30): passed the check, opened only the message form, sent nothing -> not people.
 $_fb = moop_metrics_visitors([
@@ -3226,6 +3226,32 @@ ok($_fb['gate']['form_bots'] === 2 && $_fb['gate']['people'] === 4
    && !in_array('3.3.3.3', array_column($_fb['visits'], 'who'), true),
    "a form bot's requests move from people to form_bots (each counted once) and it has no visits");
 ok(moop_metrics_visitors_merge([$_fb, $_fb])['form_bot_ips'] === ['3.3.3.3'], 'across days, a form-bot address counts once');
+// One page, nothing after (2026-12-02): passed the check, then one page load and no other request, no referrer.
+$_op = moop_metrics_visitors([
+    $_vr(1, 'index.php', 'GET', 302, '4.4.4.1', 'PUBLIC', '', 'turned_away'),     // the bot's 4 requests
+    $_vr(2, 'verify-human.php', 'GET', 200, '4.4.4.1'),
+    $_vr(3, 'verify-human.php', 'POST', 302, '4.4.4.1', 'PUBLIC', '', 'human') + ['sid' => 'b1', 'nav' => ''],
+    $_nav(4, 'tools/ontology_term.php', '4.4.4.1', 'b1'),
+    $_vr(5, 'index.php', 'GET', 302, '4.4.4.1', 'PUBLIC', '', 'turned_away') + ['sid' => 'b2', 'nav' => '1'],  // refused again first
+    $_nav(5, 'index.php', '4.4.4.1', 'b2'),                                         // same address, new session, again one page
+    $_nav(6, 'jbrowse2.php', '4.4.4.2', 'p1'),                                      // a person: JBrowse then loads its config
+    $_vr(7, 'api/jbrowse2/config.php', 'GET', 200, '4.4.4.2', 'PUBLIC', '', 'human') + ['sid' => 'p1', 'nav' => ''],
+    $_nav(8, 'tools/ontology_term.php', '4.4.4.3', 'p2') + ['ref' => 'google.com'],    // a person: came from a search
+    $_nav(9, 'index.php', '4.4.4.4', 'p3'),                                         // a person: two sessions, one browsed
+    $_nav(10, 'index.php', '4.4.4.4', 'p4'),
+    $_nav(11, 'tools/organism.php', '4.4.4.4', 'p4', 'Danio_rerio'),
+    $_nav(12, 'tools/parent.php', '4.4.4.5', 'p5'),                                 // a person: the page then an error
+    $_vr(13, 'tools/parent.php', 'GET', 500, '4.4.4.5', 'PUBLIC', '', 'human') + ['sid' => 'p5', 'nav' => '1'],
+]);
+ok($_op['one_page_ips'] === ['4.4.4.1'] && !isset($_op['people']['4.4.4.1'])
+   && count(array_intersect(['4.4.4.2', '4.4.4.3', '4.4.4.4', '4.4.4.5'], array_keys($_op['people']))) === 4,
+   'one page and nothing after, in every session, is not a person; any second request, a referrer, or one browsing session is');
+ok($_op['gate']['one_page'] === 3 && $_op['gate']['turned_away'] === 2 && !in_array('4.4.4.1', array_column($_op['visits'], 'who'), true),
+   "a one-page visitor's requests move from people to one_page (the check's POST included), a refused request stays turned away, and it has no visits");
+$_op2 = moop_metrics_visitors([$_nav(20, 'index.php', '4.4.4.1', 'b3'), $_nav(21, 'tools/organism.php', '4.4.4.1', 'b3')]);
+ok(moop_metrics_visitors_merge([$_op, $_op2])['one_page_ips'] === [], 'an address that browsed on another day is a person, not a one-page visitor');
+ok(moop_metrics_visitors([$_nav(30, 'tools/feedback.php', '4.4.4.9', 'f9')])['one_page_ips'] === [],
+   'the message-form rule is checked first: a form bot is not also a one-page visitor');
 $_ag = moop_metrics_visitors(array_map(fn($i) => $_vr(60 * 1000 + $i, 'api/v1/gene.php', 'GET', 200, '20.1.1.1') + ['agent' => 'ChatGPT-User/1.0', 'ms' => 10, 'peak_mb' => 2],
                                        range(1, 5)))['agents'];
 ok(($_ag['by_agent']['ChatGPT']['requests'] ?? 0) === 5 && ($_ag['by_endpoint']['gene']['burst'] ?? 0) === 5 && ($_ag['by_endpoint']['gene']['outside'] ?? 0) === 5,

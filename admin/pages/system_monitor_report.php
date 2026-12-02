@@ -18,9 +18,9 @@ $period_from = date('j M Y', time() - ['24h' => 86400, '7d' => 7 * 86400, '30d' 
 $period_to = date('j M Y, H:i');
 $people = $visitors['people'] ?? [];
 $kinds = array_count_values(array_column($people, 'kind'));
-$g = ($visitors['gate'] ?? []) + ['people' => 0, 'search' => 0, 'agents' => 0, 'turned_away' => 0, 'challenge' => 0, 'other' => 0, 'form_bots' => 0];
+$g = ($visitors['gate'] ?? []) + ['people' => 0, 'search' => 0, 'agents' => 0, 'turned_away' => 0, 'challenge' => 0, 'other' => 0, 'form_bots' => 0, 'one_page' => 0];
 $s429 = (int) ($traffic['s429'] ?? 0);
-$let_in = $g['people'] + $g['search'] + $g['agents'] + $g['other'] + $g['form_bots'];
+$let_in = $g['people'] + $g['search'] + $g['agents'] + $g['other'] + $g['form_bots'] + $g['one_page'];
 $refused = $g['turned_away'] + $g['challenge'] + $s429;
 $pct = fn($a, $b) => $b ? round(100 * $a / $b) . '%' : '—';
 $org = fn($o) => '<i>' . $h(str_replace('_', ' ', $o)) . '</i>';
@@ -102,6 +102,7 @@ $title = ($report === 'it' ? 'Server report' : 'Usage report') . ' — ' . $site
   <tr><td>Let in — verified search engines (Google, Bing, DuckDuckGo; pages only)</td><td class="r"><?= $n($g['search']) ?></td></tr>
   <tr><td>Let in — agent API (AI assistants and scripts)</td><td class="r"><?= $n($g['agents']) ?></td></tr>
   <tr><td>Let in — message-form bots (passed the human check, opened only the message form; not counted as people)</td><td class="r"><?= $n($g['form_bots']) ?></td></tr>
+  <tr><td>Let in — one page, nothing after (passed the human check, then one page and no other request; mostly bots that solve the check; not counted as people)</td><td class="r"><?= $n($g['one_page']) ?></td></tr>
   <tr><td>Let in — anonymous, unchecked (login page; before the human check went on)</td><td class="r"><?= $n($g['other']) ?></td></tr>
   <tr><td>Refused — by the human check (Cloudflare Turnstile)</td><td class="r"><?= $n($g['turned_away']) ?></td></tr>
   <tr><td>Refused — challenge shown, never solved</td><td class="r"><?= $n($g['challenge']) ?></td></tr>
