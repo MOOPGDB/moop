@@ -658,6 +658,10 @@
                         </tr>
                     <?php
                 };
+                // Featured experiments (Admin -> Featured expression experiments) come first and are the
+                // ones shown; with none featured, the first five (2026-12-02).
+                $__n_feat = count(array_filter($__ex['experiments'], fn($__e) => !empty($__e['featured'])));
+                if ($__n_feat) $__first = $__n_feat;
                 $__shown = array_slice($__ex['experiments'], 0, $__first);
                 $__more  = array_slice($__ex['experiments'], $__first);
                 ?>

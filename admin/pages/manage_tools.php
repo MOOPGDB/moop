@@ -76,6 +76,8 @@ $n_off = count(array_filter($enabled, fn($on) => !$on));
                   <a href="manage_primer_maker.php" class="small d-inline-block mt-1"><i class="fa fa-sliders-h me-1"></i>Choose its cards (PCR types)</a>
                 <?php elseif ($id === 'crosswalk'): ?>
                   <a href="manage_crosswalk.php" class="small d-inline-block mt-1"><i class="fa fa-sliders-h me-1"></i>Source names, groups and links</a>
+                <?php elseif ($id === 'expression'): ?>
+                  <a href="manage_expression.php" class="small d-inline-block mt-1"><i class="fa fa-sliders-h me-1"></i>Featured experiments on gene pages</a>
                 <?php endif; ?>
               </td>
               <td class="small"><?= htmlspecialchars($where($tool['pages'] ?? 'all')) ?></td>

@@ -472,6 +472,7 @@ function moop_expression_summarize(array $experiments, array $values): array
             'top_mean'  => $call['top_mean'],
             'threshold' => $call['threshold'],
             'unit'      => $e['unit'] ?? 'TPM',
+            'featured'  => !empty($e['featured']),
         ];
     }
     return $out;
@@ -573,6 +574,60 @@ function moop_expression_load_overrides(string $file): ?array
 // that still carries access_level makes its experiment admins-only until it is moved (never wider).
 const MOOP_EXPRESSION_OVERRIDABLE = ['label', 'detect_threshold', 'summary', 'citation', 'unit'];
 
+/**
+ * Display choices kept in the same overrides file but never part of experiment.json (2026-12-02):
+ * 'featured' = position (1, 2, 3...) among the experiments shown first on gene pages; absent = not
+ * featured. Set on Admin -> Featured expression experiments (admin/manage_expression.php). A site
+ * choice, so it lives web-side: a re-shipped bundle cannot undo it, and a bundle cannot set it.
+ */
+const MOOP_EXPRESSION_DISPLAY_FIELDS = ['featured'];
+
+/** Where the overrides file lives (site metadata, part of the site-data backup). */
+function moop_expression_overrides_file(): string
+{
+    return rtrim(ConfigManager::getInstance()->getPath('metadata_path'), '/') . '/expression_overrides.json';
+}
+
+/** An override entry's featured position, or 0 when it is not featured. */
+function moop_expression_featured_rank($override): int
+{
+    $n = is_array($override) ? ($override['featured'] ?? 0) : 0;
+    return is_int($n) || (is_string($n) && ctype_digit($n)) ? max(0, (int)$n) : 0;
+}
+
+/**
+ * Set which experiments of ONE gene set are featured, and in what order, keeping every other
+ * override field. $slugs_in_order: the featured experiments, first shown first; every other
+ * experiment of that gene set ($all_slugs) loses 'featured'. Reads the file it writes (never a
+ * cache), refuses to touch a file it cannot read, writes atomically.
+ *
+ * @return array{ok: bool, error: ?string}
+ */
+function moop_expression_featured_save(string $file, string $key_prefix, array $all_slugs, array $slugs_in_order): array
+{
+    $data = [];
+    if (file_exists($file)) {
+        $data = json_decode((string)@file_get_contents($file), true);
+        if (!is_array($data)) return ['ok' => false, 'error' => "$file cannot be read, so it was not changed."];
+    }
+    $rank = array_flip(array_values(array_unique($slugs_in_order)));
+    foreach ($all_slugs as $slug) {
+        $key = $key_prefix . $slug;
+        $entry = is_array($data[$key] ?? null) ? $data[$key] : [];
+        if (isset($rank[$slug])) $entry['featured'] = $rank[$slug] + 1; else unset($entry['featured']);
+        if ($entry) $data[$key] = $entry; else unset($data[$key]);
+    }
+    ksort($data);
+    $json = json_encode((object)$data, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
+    $tmp  = dirname($file) . '/.expression_overrides.' . getmypid() . '.tmp';
+    if ($json === false || @file_put_contents($tmp, $json . "\n") === false || !@rename($tmp, $file)) {
+        @unlink($tmp);
+        return ['ok' => false, 'error' => "Could not write $file -- the web server cannot write there."];
+    }
+    @chmod($file, 0664);
+    return ['ok' => true, 'error' => null];
+}
+
 function moop_expression_apply_override(array $meta, array $override): array
 {
     foreach (MOOP_EXPRESSION_OVERRIDABLE as $k) {
@@ -599,7 +654,7 @@ function moop_expression_override_problems(array $overrides, string $key_prefix,
         if (!isset($exists[$slug])) $problems[] = "override for '$key' — no such experiment (left over after a reload?)";
         if (!is_array($ov)) { $problems[] = "override for '$key' is not an object"; continue; }
         foreach (array_keys($ov) as $field) {
-            if (!in_array($field, MOOP_EXPRESSION_OVERRIDABLE, true)) {
+            if (!in_array($field, MOOP_EXPRESSION_OVERRIDABLE, true) && !in_array($field, MOOP_EXPRESSION_DISPLAY_FIELDS, true)) {
                 $problems[] = "override for '$key' sets '$field', which cannot be overridden (allowed: " . implode(', ', MOOP_EXPRESSION_OVERRIDABLE) . ')';
             }
         }
@@ -616,11 +671,16 @@ function moop_expression_override_problems(array $overrides, string $key_prefix,
  * Each needs experiment.json (with a label), samples.tsv and tpm.tsv whose header lists exactly the
  * samples in samples.tsv. Overrides for "{$key_prefix}{slug}" replace experiment.json fields.
  *
+ * ORDER: featured experiments first, by their position, then the rest in folder-name order (2026-12-02).
+ * Every reader -- gene page, Expression tool, API -- gets the same order from here.
+ *
  * @param array|null $overrides from moop_expression_load_overrides(); null = fail closed
- * @return array<int, array> index => ['slug','label','access_level','detect_threshold','meta','samples','tpm_file','tpm_columns']
+ * @param array|null $skipped   filled with slug => why, for experiments that could not be read (admin page)
+ * @return array<int, array> index => ['slug','label','access_level','detect_threshold','meta','samples','tpm_file','tpm_columns','featured']
  */
-function moop_expression_bundle_experiments(string $dir, string $key_prefix, ?array $overrides): array
+function moop_expression_bundle_experiments(string $dir, string $key_prefix, ?array $overrides, ?array &$skipped = null): array
 {
+    $skipped = [];
     require_once __DIR__ . '/access_rules.php';
     if ($overrides === null || !is_dir($dir)) return [];
 
@@ -668,11 +728,15 @@ function moop_expression_bundle_experiments(string $dir, string $key_prefix, ?ar
                 'tpm_file'         => $tpm,
                 // tpm.tsv column for each sample, in samples.tsv (display) order
                 'tpm_columns'      => array_map(fn($x) => $col_of[$x['name']] + 1, $samples),
+                'featured'         => moop_expression_featured_rank($ov),
             ];
         } catch (RuntimeException $e) {
             error_log("expression: skipping $d — " . $e->getMessage());
+            $skipped[$slug] = $e->getMessage();
         }
     }
+    // Featured first, by position; the rest keep folder order (usort is stable since PHP 8.0).
+    usort($out, fn($a, $b) => ($a['featured'] ?: PHP_INT_MAX) <=> ($b['featured'] ?: PHP_INT_MAX));
     return $out;
 }
 

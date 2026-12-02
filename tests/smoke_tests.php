@@ -2138,6 +2138,40 @@ ok($_bx('ADMIN', null) === [], 'override: an unreadable overrides file shows NOT
 file_put_contents("$_xd/ov_bad.json", '{"not json');
 ok(moop_expression_load_overrides("$_xd/ov_bad.json") === null && moop_expression_load_overrides("$_xd/none.json") === [],
    'override: a corrupt file loads as null (fail closed); a missing file is simply no overrides');
+// Featured experiments (2026-12-02): shown first on gene pages, in the admin's order; set web-side only.
+$_fe = $_bx('COLLABORATOR', [$_p . 'f_mixedcase' => ['featured' => 1], $_p . 'b_secret' => ['featured' => 2, 'label' => 'Renamed']]);
+ok(array_column($_fe, 'slug') === ['f_mixedcase', 'b_secret', 'a_dev'] && array_column($_fe, 'featured') === [1, 2, 0],
+   'featured: featured experiments come first, by position; the rest keep folder order');
+ok(array_column($_bx('PUBLIC', [$_p . 'b_secret' => ['featured' => 1]]), 'slug') === ['a_dev', 'f_mixedcase'],
+   'featured: a featured experiment the visitor may not see is still not shown');
+ok($_bx('PUBLIC', [$_p . 'a_dev' => ['featured' => 'x']])[0]['featured'] === 0, 'featured: a position that is not a whole number is ignored');
+$_mk('h_bundle_feat', ['experiment.json' => '{"label":"Self-featured","access_level":"PUBLIC","featured":1}',
+    'samples.tsv' => "sample_id\tgroup\nS1\tx\n", 'tpm.tsv' => "gene_id\tS1\ng1\t5\n"]);
+$_skip = null;
+$_keep = $_SESSION ?? []; $_SESSION = ['access_level' => 'ADMIN', 'access' => [], 'username' => 'admin'];
+$_hb = moop_expression_bundle_experiments($_root, $_p, [], $_skip);
+$_SESSION = $_keep;
+ok(array_column($_hb, 'slug')[0] === 'a_dev' && array_sum(array_column($_hb, 'featured')) === 0,
+   'featured: a bundle cannot feature itself (experiment.json "featured" is ignored) -- it is a site choice');
+ok(isset($_skip['c_broken'], $_skip['d_nolabel'], $_skip['e_half']) && !isset($_skip['a_dev']),
+   'featured: the experiments the site cannot read are reported, with the reason, for the admin page');
+$_sum = moop_expression_summarize($_fe, []);
+ok(array_column($_sum['experiments'], 'featured') === [true, true, false], 'featured: the gene page summary carries the flag');
+$_ovf = "$_xd/ov_feat.json";
+file_put_contents($_ovf, json_encode([$_p . 'a_dev' => ['label' => 'Kept', 'featured' => 3], 'Other/A/G/x' => ['featured' => 1]]));
+$_sv = moop_expression_featured_save($_ovf, $_p, ['a_dev', 'b_secret', 'f_mixedcase'], ['f_mixedcase', 'a_dev']);
+$_sd = json_decode(file_get_contents($_ovf), true);
+ok($_sv['ok'] && $_sd[$_p . 'f_mixedcase'] === ['featured' => 1] && $_sd[$_p . 'a_dev'] === ['label' => 'Kept', 'featured' => 2]
+   && !isset($_sd[$_p . 'b_secret']) && $_sd['Other/A/G/x'] === ['featured' => 1],
+   'featured save: positions follow the given order, other fields and other gene sets are kept, nothing empty is written');
+moop_expression_featured_save($_ovf, $_p, ['a_dev', 'b_secret', 'f_mixedcase'], []);
+ok(json_decode(file_get_contents($_ovf), true) === [$_p . 'a_dev' => ['label' => 'Kept'], 'Other/A/G/x' => ['featured' => 1]],
+   'featured save: un-featuring removes only the position');
+file_put_contents($_ovf, '{"broken');
+ok(!moop_expression_featured_save($_ovf, $_p, ['a_dev'], ['a_dev'])['ok'] && file_get_contents($_ovf) === '{"broken',
+   'featured save: an unreadable file is refused and left exactly as it was');
+ok(moop_expression_override_problems([$_p . 'a_dev' => ['featured' => 1]], $_p, ['a_dev']) === [],
+   'featured: the checker does not report "featured" as an unknown override field');
 $_pr = moop_expression_override_problems([$_p . 'gone' => [], $_p . 'a_dev' => ['colour' => 'red'], 'Other/X/Y/z' => []], $_p, ['a_dev']);
 ok(count($_pr) === 2 && strpos($_pr[0], 'no such experiment') !== false && strpos($_pr[1], "'colour'") !== false,
    'override: the checker reports a leftover entry and a field that cannot be overridden; other gene sets are not its business');
