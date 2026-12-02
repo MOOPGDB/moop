@@ -27,6 +27,18 @@ $rows = function (array $list) use ($prefix): string {
     return $h . '</ul>';
 };
 ?>
+<?php if (!$term && !empty($legacy)): ?>
+<div class="container py-4">
+  <div class="alert alert-light border">
+    <h1 class="h5"><?= t('This page has moved') ?></h1>
+    <p><?= t('This link is from the old Planosphere site. Ontology terms are now in Anatomy & Gene Function.') ?></p>
+    <p class="mb-0">
+      <?php if ($legacy['url'] !== ''): ?><a class="btn btn-sm btn-primary me-2" href="<?= htmlspecialchars($legacy['url']) ?>"><?= t('Open %s', $legacy['id']) ?></a><?php endif; ?>
+      <a class="btn btn-sm btn-outline-secondary" href="<?= htmlspecialchars($legacy['browser']) ?>"><?= t('Open Anatomy & Gene Function') ?></a>
+    </p>
+  </div>
+</div>
+<?php return; endif; ?>
 <?php if (!$term): ?>
 <div class="container py-4">
   <div class="alert alert-light border">

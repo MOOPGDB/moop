@@ -18,9 +18,18 @@ $prefix     = strtoupper((string) ($_GET['o'] ?? ''));
 $id         = moop_ontology_normalise_id((string) ($_GET['id'] ?? ''));
 $term       = isset($ontologies[$prefix]) && $id !== '' ? moop_ob_term($prefix, $id) : null;
 if (!$term) {
+    // An OLD address (old Planosphere /ontology/PLANA_0000001, redirected by nginx to ?id= with no
+    // ontology named): say where terms live now and link the term if it exists. Stays a 404 so
+    // crawlers drop the old address. Seen only from crawlers so far (2026-12-02).
+    $legacy = null;
+    if (!isset($_GET['o']) && $id !== '') {
+        $lp = strtoupper((string) strstr($id, ':', true));
+        $legacy = ['id' => $id, 'browser' => isset($ontologies[$lp]) ? moop_ob_browser_url($lp) : moop_ob_browser_url(''),
+                   'url' => isset($ontologies[$lp]) && moop_ob_term($lp, $id) ? moop_ob_term_url($lp, $id) : ''];
+    }
     http_response_code(404);
-    echo render_display_page(__DIR__ . '/pages/ontology_term.php', ['term' => null, 'prefix' => $prefix,
-        'page_styles' => [moop_url_base() . '/css/ontology-browser.css']], 'Term not found');
+    echo render_display_page(__DIR__ . '/pages/ontology_term.php', ['term' => null, 'prefix' => $prefix, 'legacy' => $legacy,
+        'page_styles' => [moop_url_base() . '/css/ontology-browser.css']], $legacy ? t_plain('This page has moved') : 'Term not found');
     exit;
 }
 $view = moop_ob_term_view($prefix, $term);
