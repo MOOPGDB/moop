@@ -49,6 +49,16 @@ $cache_info['refreshing'] = moop_organism_cache_refresh_active();
 // Data health alerts — computed by a shared helper so the dashboard and the manage
 // organisms page always show the SAME issues (single source of truth).
 $_health = computeDataHealthAlerts($organism_data);   // passed to the page whole, below
+
+// Other sites on this machine that need attention (lib/site_fleet.php): one line at the top, so
+// a message or problem on a site nobody opens daily is seen here. Reads saved files only.
+require_once __DIR__ . '/../lib/site_fleet.php';
+$fleet_others = [];
+foreach (moop_fleet_overview((string) ($_SESSION['username'] ?? ''), (string) $config->getPath('site_path'))['sites'] as $_s) {
+    if ($_s['here'] || !$_s['alerts']) continue;
+    $fleet_others[] = ['title' => $_s['title'], 'n' => count($_s['alerts']),
+                       'danger' => in_array('danger', array_column($_s['alerts'], 'tone'), true)];
+}
 unset($_raw_cache_data);
 
 // Prepare data for content file
@@ -61,6 +71,7 @@ $data = [
     // logs/.housekeeping_status.json — never computed on dashboard load, because it can
     // involve a network call. Null when JBrowse is not installed.
     'jbrowse_version' => $_SESSION['jbrowse_version'] ?? null,
+    'fleet_others' => $fleet_others,
     'cache_info' => $cache_info,
     'cache_stale' => $cache_stale,
     'cache_changed_orgs' => $cache_changed_orgs,

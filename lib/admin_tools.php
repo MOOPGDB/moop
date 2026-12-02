@@ -69,6 +69,9 @@ function moop_admin_tools(): array {
              'cta'  => 'Go to Manage Tools'],
         ]],
         ['label' => 'Maintenance', 'heading' => 'Developer & Maintenance', 'icon' => 'wrench', 'btn' => 'btn-info', 'tools' => [
+            ['file' => 'all_sites.php', 'title' => 'All Sites', 'label' => 'All Sites', 'icon' => 'server',
+             'desc' => 'Every MOOP site on this machine that you administer: new messages, errors, permissions, tracks, backups and updates, each linked to the page that fixes it.',
+             'cta'  => 'Open All Sites'],
             ['file' => 'system_monitor.php', 'title' => 'System Monitor', 'label' => 'System Monitor', 'icon' => 'chart-line',
              'desc' => 'CPU, memory, disk and PHP workers; traffic, crawlers and rate-limit refusals; the heaviest pages and who is using them.',
              'cta'  => 'Open System Monitor'],

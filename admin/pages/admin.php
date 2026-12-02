@@ -21,6 +21,14 @@
     <h2 class="mb-0"><i class="fa fa-tools"></i> Admin Tools</h2>
     <?= help_modal_trigger('admin-guide', 'How this page works') ?>
   </div>
+  <?php if (!empty($fleet_others)): ?>
+  <div class="alert alert-warning py-2 d-flex flex-wrap align-items-center gap-2">
+    <i class="fas fa-server"></i>
+    <span class="me-auto">Other sites need attention:
+      <?= implode(', ', array_map(fn($f) => htmlspecialchars($f['title']) . ' (' . $f['n'] . ')', $fleet_others)) ?></span>
+    <a href="all_sites.php" class="alert-link">All sites <i class="fas fa-arrow-right"></i></a>
+  </div>
+  <?php endif; ?>
   
   
   <!-- Everything from here to the housekeeping card answers "is the site healthy and how
