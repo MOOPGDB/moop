@@ -1171,6 +1171,24 @@ footer .footer-meta {
    Only shrinks an image that would overflow; a small one keeps its size. */
 .content-page-body img { max-width: 100%; height: auto; }
 
+/* Link tiles for content pages: a row of cards at the top of a research page that jump to its tools
+   and data (Sea Anemone Genomes, 2026-12-02). Palette variables only, so they follow Site Colors.
+     <div class="cp-tiles">
+       <div class="cp-tile"><h3><a class="stretched-link" href="...">Title</a></h3><p>One line.</p></div>
+     </div>
+   The whole card is the link (Bootstrap's stretched-link; .cp-tile is its positioned parent). */
+.cp-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: .75rem; margin: 1.25rem 0 1.75rem; }
+.cp-tile { position: relative; background: #fff; border: 1px solid rgba(var(--moop-main-rgb), .22);
+           border-top: 4px solid var(--moop-tool-header); border-radius: .5rem; padding: .8rem 1rem .85rem;
+           transition: box-shadow .15s ease, transform .15s ease; }
+.cp-tile:hover, .cp-tile:focus-within { box-shadow: 0 .35rem .9rem rgba(0, 0, 0, .09); transform: translateY(-1px); }
+.cp-tile h3 { font-size: 1rem; font-weight: 600; margin: 0 0 .3rem; }
+.cp-tile h3 a { color: var(--moop-main-dark); text-decoration: none; }
+.cp-tile h3 a:focus-visible { outline: none; }
+.cp-tile:focus-within { outline: 2px solid var(--moop-tool-header); outline-offset: 2px; }
+.cp-tile .fa { color: var(--moop-tool-header); margin-right: .35rem; }
+.cp-tile p { font-size: .85rem; line-height: 1.35; color: #5c6670; margin: 0; }
+
 /* Written PLANA term pages (tissues, organ systems, Stages 1-8 -- ported from the old Planosphere):
    metadata/pages/<term>.json bodies wrap in .tp-page. Shown on the term page and as their own page. */
 .tp-page h2 {
