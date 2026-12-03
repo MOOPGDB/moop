@@ -181,8 +181,13 @@ jobs:
   #   - naming_end_to_end.pl: gene naming on a tiny made-up gene set, one gene per naming rule,
   #     asserting the exact names and provenance. Hermetic; it caught both silent bugs when run
   #     against the broken versions.
-  #   - draft_expression_metadata_test.pl: expression samples named from the reads STAR aligned,
-  #     not from a list's order (22 of 24 Nvec samples in two projects were mislabelled that way).
+  #   - config/expression/tests/ (moved there from build_and_load_db/tests/; CI kept the old path
+  #     and failed, 2026-12-03):
+  #     draft_expression_metadata_test.pl: expression samples named from the reads STAR aligned,
+  #     not from a list's order (22 of 24 Nvec samples in two projects were mislabelled that way);
+  #     count_expression_test.pl: the counting step, with a stand-in featureCounts;
+  #     check_expression_bundle_test.pl: the bundle checker copy2moop_v2.sh runs before sending.
+  #     (On this RHEL host FindBin and JSON::PP are separate packages, so these run in CI, not here.)
   pipeline:
     name: pipeline perl checks
     runs-on: ubuntu-24.04   # pinned: ubuntu-latest moves to 26 (2026-10-19); upgrade on purpose
@@ -225,4 +230,10 @@ jobs:
         run: perl config/build_and_load_db/tests/naming_end_to_end.pl
 
       - name: Expression metadata drafter
-        run: perl config/build_and_load_db/tests/draft_expression_metadata_test.pl
+        run: perl config/expression/tests/draft_expression_metadata_test.pl
+
+      - name: Expression counting
+        run: perl config/expression/tests/count_expression_test.pl
+
+      - name: Expression bundle checker
+        run: perl config/expression/tests/check_expression_bundle_test.pl
