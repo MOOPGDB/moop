@@ -685,17 +685,6 @@
                     <span class="when-expanded"><?= t('Show fewer') ?></span>
                 </button>
                 <?php endif; ?>
-                <div class="text-muted expr-key">
-                    <?= t_markup('Level = the condition with the highest average (%2$s averaged): off below 1 · low 1–10 · medium 10–100 · high 100 and above (%1$s).',
-                          moop_expression_units_html($__ex['experiments']), gloss('replicate', 'replicates')) ?>
-                    <?= t("Bars: each condition's average, in order; hover a bar for its value.") . "\n" ?>
-                    <?php if (array_filter(array_column($__ex['experiments'], 'times')) || array_filter(array_column($__ex['experiments'], 'series'))): ?>
-                    <?= t('Lines: a time course, each point a time point placed by its time; hover the line for a value.') . "\n" ?>
-                    <?php endif; ?>
-                    <?php if (array_filter(array_column($__ex['experiments'], 'series'))): ?>
-                    <?= t('Several lines: one per series (for example wild type and treated), on the same scale; hover a name for all of it.') . "\n" ?>
-                    <?php endif; ?>
-                </div>
             </div>
         </div>
     </div>
@@ -1713,14 +1702,26 @@ $annot_sections[] = ['heading' => 'Getting them out', 'cards' => [
 if (!empty($expression_summary)) echo help_modal('expression-help', 'Expression', [
     ['heading' => 'What it shows', 'cards' => [
         ['label' => 'One row per experiment', 'text' => 'Each row is an RNA-seq experiment that measured this gene: who made it, its paper, how strongly the gene is expressed, and a small chart of its conditions (stages, tissues, treatments or time points).'],
-        ['label' => 'The word', 'text' => 'Off, low, medium or high, from the condition where this gene is highest: off below 1, low 1 to 10, medium 10 to 100, high 100 and above. Hover the word for the value and the condition.'],
-        ['label' => 'Bars', 'text' => 'One bar per condition, in the experiment\'s order. A dashed outline means the condition was not measured, which is not the same as zero.'],
-        ['label' => 'Lines', 'text' => 'A time course: one point per time point, placed by its time, so uneven sampling looks uneven. A gap in the line means no measurement at that time.'],
+        // The chips themselves, in the card's own classes (so the same colours), each with its range.
+        ['label' => 'The word', 'html' => true, 'text' =>
+            '<span class="d-flex flex-wrap gap-2 mb-2 align-items-center">'
+            . implode('', array_map(fn($__c) => '<span class="text-nowrap"><span class="expr-level expr-level-' . $__c[0] . '">' . htmlspecialchars($__c[1]) . '</span> '
+                                    . '<span class="small text-muted">' . htmlspecialchars($__c[2]) . '</span></span>', [
+                ['high', 'high', t_plain('100 and above')], ['medium', 'medium', t_plain('10 to 100')],
+                ['low', 'low', t_plain('1 to 10')], ['off', 'off', t_plain('below 1, not detected')],
+                ['no-data', 'no data', t_plain('not measured')]]))
+            . '</span>'
+            . htmlspecialchars(t_plain('From this gene\'s highest condition in that experiment, its replicates averaged (TPM or CPM). It describes the peak: a gene that is high at one time point and off everywhere else is still high, and the chart beside it shows that shape. Hover the word for the value and the condition.'))],
+        ['label' => 'Same scale on every page', 'text' => 'The cut-offs are fixed numbers, not a ranking among genes, so medium means the same on every gene page. Each experiment gets its own word: a gene can be high in one and low in another. '],
+        ['label' => 'Bars', 'text' => 'One bar per condition, in the experiment\'s order. Hover a bar for its value. A dashed outline means the condition was not measured, which is not the same as zero.'],
+        ['label' => 'Lines', 'text' => 'A time course: one point per time point, placed by its time, so uneven sampling looks uneven. Hover the line for a value. A gap in the line means no measurement at that time.'],
+        ['label' => 'Several lines', 'text' => 'An experiment that followed two or more series over the same times (wild type and treated, light colours, single animals and pools) gets one thin line per series, named beside it, all on the same scale so their heights compare. Hover a name to see it in full and what it is (treatment, condition or sample type).'],
         ['label' => 'Shape, not size', 'text' => 'Each chart is scaled to this gene\'s highest condition in that experiment, so it shows the pattern; the word says how much. A gene that is off gets no chart.'],
     ]],
     ['heading' => 'The numbers', 'cards' => [
         ['label' => 'TPM and CPM', 'text' => 'Most experiments are in TPM (transcripts per million). Experiments that read only the 3\' end of each transcript, and single-cell data, are in CPM (counts per million). For those libraries each transcript gives about one read whatever its length, so CPM is on the same scale as TPM and the same words apply.'],
         ['label' => 'Replicates', 'text' => 'Each condition\'s value is the average of its replicate samples. Hover a bar or a point to see it.'],
+        ['label' => 'What the numbers mean', 'text' => 'TPM counts how many of every million transcripts come from this gene. Each word covers a tenfold range: low is roughly one to a few copies per cell, high hundreds. A sample averages over all its cells, so a gene strong in a few cells can be low in a whole animal and high in a dissected tissue.'],
     ]],
     ['heading' => 'More', 'cards' => [
         ['label' => 'Compare genes', 'text' => 'Opens the RNA-seq Expression Explorer with this gene, so you can add other genes and see them side by side as a heatmap.'],

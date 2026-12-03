@@ -634,12 +634,13 @@ a.badge:hover {
     font-size: .75rem; font-weight: 600; text-align: center; text-transform: uppercase; letter-spacing: .03em;
     cursor: help;
 }
+/* The key chips in the (i) window have no hover text, so no "hover for more" cursor. */
+.modal .expr-level { cursor: default; }
 .expr-level-high    { background: #0e7490; color: #fff; }
 .expr-level-medium  { background: #22a6c4; color: #fff; }
 .expr-level-low     { background: #cdeff6; color: #0e5a6e; }
 .expr-level-off     { background: #eceff1; color: #6c757d; }
 .expr-level-no-data { background: transparent; color: #8a949b; font-weight: 400; font-style: italic; text-transform: none; }
-.expr-key { font-size: .75rem; }
 .expr-spark-cell { width: 140px; }
 .expr-spark { display: block; overflow: visible; }
 .expr-bar       { fill: #0891b2; }
