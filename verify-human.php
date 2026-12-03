@@ -38,8 +38,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if ($verdict !== 'fail') {
             // 'pass' — or 'unreachable': Cloudflare could not be asked, so let people in
             // briefly rather than lock everyone out (decided 2026-10-28; see human_check.php).
-            $_SESSION['human_verified_until'] = time()
-                + ($verdict === 'pass' ? HUMAN_CHECK_PASS_TTL : HUMAN_CHECK_FAILOPEN_TTL);
+            moop_human_pass_grant(time() + ($verdict === 'pass' ? HUMAN_CHECK_PASS_TTL : HUMAN_CHECK_FAILOPEN_TTL));
             header('Location: ' . $return);
             exit;
         }

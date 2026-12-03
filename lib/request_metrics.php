@@ -135,9 +135,10 @@ function moop_metrics_record(): void {
     }
 
     $disk = moop_metrics_disk_read_bytes();
+    $script = moop_metrics_script_name($_SERVER['SCRIPT_FILENAME'] ?? '');
     $line = moop_metrics_line([
         'ts'      => sprintf('%.3f', $start),
-        'script'  => moop_metrics_script_name($_SERVER['SCRIPT_FILENAME'] ?? ''),
+        'script'  => $script,
         'method'  => $_SERVER['REQUEST_METHOD'] ?? '',
         'status'  => $status === false ? '' : (string) $status,
         'ms'      => (string) $ms,
@@ -149,7 +150,10 @@ function moop_metrics_record(): void {
         'db_ms'   => class_exists('MoopDbTimer', false) ? (string) (int) round(MoopDbTimer::$ms) : '',
         'db_n'    => class_exists('MoopDbTimer', false) ? (string) MoopDbTimer::$n : '',
         'disk_kb' => $disk === null ? '' : (string) (int) round($disk / 1024),
-        'params'  => $notable ? moop_metrics_params($_GET + $_POST) : '',
+        // The Not found page: which address was asked for, so the monitor can list what people miss on
+        // THIS site (2026-12-03; the root collector reads one host-less nginx log for all sites).
+        'params'  => $script === 'tools/not_found.php' ? moop_metrics_not_found_param((string) ($_SERVER['REQUEST_URI'] ?? ''))
+                     : ($notable ? moop_metrics_params($_GET + $_POST) : ''),
         'visitor' => isset($GLOBALS['moop_human_check_outcome']) ? 'turned_away' : (string) ($GLOBALS['moop_verified_crawler']
                      ?? (function_exists('moop_human_verified') && session_status() === PHP_SESSION_ACTIVE
                          && empty($_SESSION['logged_in']) && moop_human_verified() ? 'human' : '')),
@@ -164,6 +168,17 @@ function moop_metrics_record(): void {
     // The log names users and addresses: no access for other local users (2026-12-02; it was
     // 644 in a 2775 folder). Once a day, on the day's first line -- not on every request.
     if ($new) { @chmod($file, 0640); @chmod($dir, 02770); }
+}
+
+/**
+ * The asked-for address of a Not found visit, as "path=/old/address": the path only (a query string
+ * can hold a search or a token), at most 200 characters; '' for a direct visit to the page itself.
+ * nginx's error_page keeps the original REQUEST_URI.
+ */
+function moop_metrics_not_found_param(string $uri): string {
+    $path = (string) parse_url($uri, PHP_URL_PATH);
+    if ($path === '' || preg_match('#/tools/not_found\.php$#', $path)) return '';
+    return http_build_query(['path' => mb_substr($path, 0, 200)]);
 }
 
 /** Another site's page that linked here, as "host/path" (no query, no scheme); '' for this site or none. */
@@ -487,11 +502,25 @@ function moop_metrics_visitors(iterable $rows): array {
     $refs = [];     // referring site => [n, people => [key => true], pages => [ref => n], landed => [label => n]]
     $gate = ['people' => 0, 'search' => 0, 'agents' => 0, 'turned_away' => 0, 'challenge' => 0, 'not_found' => 0, 'other' => 0, 'form_bots' => 0, 'one_page' => 0];
     $away_ips = [];
+    $nf_paths = [];   // asked-for path => ['n', 'ips' => [ip => true], 'refs' => [linking page => n], 'last']
     $form_only = [];   // anonymous person key => still true while every page was GET tools/feedback.php
     $human_rows = [];  // anonymous person key => requests counted in $gate['people']
     $sessions = [];    // anonymous person key => sid => [requests after the check, all page loads, any referrer]
     foreach ($rows as $r) {
         if (!$r || $r['ip'] === '127.0.0.1' || $r['ip'] === '::1') continue;
+        // What outside visitors asked for and did not find (path recorded from 2026-12-03).
+        if ($r['script'] === 'tools/not_found.php' && $r['level'] === 'PUBLIC' && !moop_geoip_is_private_or_self($r['ip'])) {
+            parse_str((string) ($r['params'] ?? ''), $q);
+            $path = is_string($q['path'] ?? null) ? $q['path'] : '';
+            if ($path !== '') {
+                $t = &$nf_paths[$path];
+                $t['n'] = ($t['n'] ?? 0) + 1;
+                $t['ips'][$r['ip']] = true;
+                if (($r['ref'] ?? '') !== '') $t['refs'][$r['ref']] = ($t['refs'][$r['ref']] ?? 0) + 1;
+                $t['last'] = max($t['last'] ?? 0, $r['ts']);
+                unset($t);
+            }
+        }
         $is_api = strpos($r['script'], 'api/v1/') === 0 || $r['script'] === 'llms.php';
         if ($is_api) moop_metrics_agent_add($agents, $r);
         $v = $r['visitor'] ?? '';
@@ -606,7 +635,14 @@ function moop_metrics_visitors(iterable $rows): array {
     return ['people' => moop_metrics_visitors_locate($people), 'crawlers' => $crawlers,
             'visits' => moop_metrics_split_visits($trail, $people), 'errors' => $errors, 'agents' => $agents,
             'gate' => $gate, 'away_ips' => array_keys($away_ips), 'referrers' => $refs,
-            'form_bot_ips' => $form_bot_ips, 'one_page_ips' => $one_page_ips];
+            'form_bot_ips' => $form_bot_ips, 'one_page_ips' => $one_page_ips,
+            'not_found_paths' => moop_metrics_not_found_top($nf_paths)];
+}
+
+/** Most-asked missing paths first; capped so random bot probes cannot swell a daily summary. */
+function moop_metrics_not_found_top(array $paths, int $keep = 300): array {
+    uasort($paths, fn($a, $b) => [count($b['ips']), $b['n']] <=> [count($a['ips']), $a['n']]);
+    return array_slice($paths, 0, $keep, true);
 }
 
 const MOOP_METRICS_VISIT_GAP = 1800;   // 30 minutes without a page = the visit ended (the usual web-analytics rule)
@@ -825,9 +861,18 @@ function moop_metrics_visitors_merge(array $list): array {
     $away = [];
     $form_bots = [];
     $one_page = [];
+    $nf = [];
     foreach ($list as $v) {
         foreach (($v['form_bot_ips'] ?? []) as $ip) $form_bots[$ip] = true;
         foreach (($v['one_page_ips'] ?? []) as $ip) $one_page[$ip] = true;
+        foreach (($v['not_found_paths'] ?? []) as $path => $p) {
+            $t = &$nf[$path];
+            $t['n'] = ($t['n'] ?? 0) + $p['n'];
+            $t['ips'] = ($t['ips'] ?? []) + $p['ips'];
+            foreach (($p['refs'] ?? []) as $ref => $n) $t['refs'][$ref] = ($t['refs'][$ref] ?? 0) + $n;
+            $t['last'] = max($t['last'] ?? 0, $p['last']);
+            unset($t);
+        }
         $out['visits'] = array_merge($out['visits'], $v['visits'] ?? []);
         $out['errors'] = array_merge($out['errors'], $v['errors'] ?? []);
         $agents[] = $v['agents'] ?? [];
@@ -861,6 +906,7 @@ function moop_metrics_visitors_merge(array $list): array {
     $out['agents'] = moop_metrics_agents_merge($agents);
     $out['away_ips'] = array_keys($away);
     $out['form_bot_ips'] = array_keys($form_bots);
+    $out['not_found_paths'] = moop_metrics_not_found_top($nf);
     // An address that was a person on another day is a person, not a one-page visitor.
     $out['one_page_ips'] = array_values(array_diff(array_keys($one_page), array_column($out['people'], 'ip')));
     usort($out['visits'], fn($a, $b) => $b['start'] <=> $a['start']);
@@ -923,9 +969,9 @@ function moop_metrics_build_daily(?int $now = null, ?string $dir = null): int {
     foreach (glob("$dir/requests-*.tsv") ?: [] as $log) {
         if (!preg_match('/requests-(\d{4}-\d{2}-\d{2})\.tsv$/', $log, $m) || $m[1] >= $today) continue;
         $out = "$dir/daily-{$m[1]}.json";
-        // v2 (2026-11-23) added 'visitors', v3 visits/errors/agents, v4 gate + person level, v6 form bots (2026-11-30), v7 gate 'not_found' (2026-12-02), v8 gate 'one_page' (2026-12-02); older summaries are rebuilt once, while their log is kept.
+        // v2 (2026-11-23) added 'visitors', v3 visits/errors/agents, v4 gate + person level, v6 form bots (2026-11-30), v7 gate 'not_found' (2026-12-02), v8 gate 'one_page' (2026-12-02), v9 not_found_paths (2026-12-03); older summaries are rebuilt once, while their log is kept.
         if (is_file($out) && filemtime($out) >= filemtime($log)
-            && (json_decode((string) file_get_contents($out), true)['v'] ?? 1) >= 8) continue;
+            && (json_decode((string) file_get_contents($out), true)['v'] ?? 1) >= 9) continue;
         $rows = function () use ($log) {
             $fh = fopen($log, 'r');
             while ($fh && ($line = fgets($fh)) !== false) {
@@ -937,7 +983,7 @@ function moop_metrics_build_daily(?int $now = null, ?string $dir = null): int {
         $summary['usage'] = moop_metrics_usage($rows());
         $summary['visitors'] = moop_metrics_visitors($rows());
         unset($summary['visitors']['agents']['_burst']);
-        $summary['v'] = 8;
+        $summary['v'] = 9;
         $summary['date'] = $m[1];
         $summary['skipped'] = moop_metrics_skipped($m[1], $dir);
         $tmp = tempnam($dir, '.daily.');

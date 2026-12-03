@@ -36,8 +36,65 @@ function moop_human_check_config(): ?array {
     return $ts;
 }
 
+/**
+ * Has this browser passed the check? The pass is kept in the session AND in a signed cookie.
+ *
+ * Why the cookie (2026-12-03): PHP deletes a session after session.gc_maxlifetime (24 min) idle, so
+ * a "12-hour" pass really lasted 24 idle minutes -- a researcher from a nature.com link was asked
+ * again after a 2-hour break. The cookie carries only the expiry time and its signature; it is a
+ * browser-session cookie like the session's own, so closing the browser still ends the pass.
+ */
 function moop_human_verified(): bool {
-    return (int) ($_SESSION['human_verified_until'] ?? 0) > time();
+    if ((int) ($_SESSION['human_verified_until'] ?? 0) > time()) return true;
+    $key = moop_human_pass_key();
+    $until = $key === null ? null : moop_human_pass_cookie_until((string) ($_COOKIE[moop_human_pass_cookie_name()] ?? ''), $key, time());
+    if ($until === null) return false;
+    $_SESSION['human_verified_until'] = $until;   // back in the session, for the rest of this visit
+    return true;
+}
+
+/** Per site, like the session cookie (two MOOP sites on one host must not share a pass). */
+function moop_human_pass_cookie_name(): string {
+    return moop_cookie_name('MOOPHUMAN');
+}
+
+/**
+ * The signing key: derived from this site's Turnstile secret, so there is no new secret to keep and
+ * a pass can only be made by a server that can also ask Cloudflare. Null when Turnstile is off.
+ */
+function moop_human_pass_key(): ?string {
+    $ts = moop_human_check_config();
+    return $ts === null ? null : hash_hmac('sha256', 'moop-human-pass', (string) $ts['secret_key']);
+}
+
+/** The cookie value for a pass that ends at $until: "until.signature". Pure. */
+function moop_human_pass_cookie_value(int $until, string $key): string {
+    return $until . '.' . hash_hmac('sha256', "human-pass|$until", $key);
+}
+
+/**
+ * The expiry of a pass cookie, or null if it is not genuine, has ended, or claims more than one
+ * pass's length (a forged far-future time cannot get past the signature, but a bound costs nothing). Pure.
+ */
+function moop_human_pass_cookie_until(string $value, string $key, int $now): ?int {
+    if (!preg_match('/^(\d{1,12})\.([0-9a-f]{64})$/', $value, $m)) return null;
+    $until = (int) $m[1];
+    if ($until <= $now || $until > $now + HUMAN_CHECK_PASS_TTL) return null;
+    return hash_equals(hash_hmac('sha256', "human-pass|$until", $key), $m[2]) ? $until : null;
+}
+
+/** Record a pass until $until: in the session, and in the cookie when Turnstile is configured. */
+function moop_human_pass_grant(int $until): void {
+    $_SESSION['human_verified_until'] = $until;
+    $key = moop_human_pass_key();
+    if ($key === null || headers_sent()) return;
+    setcookie(moop_human_pass_cookie_name(), moop_human_pass_cookie_value($until, $key), [
+        'expires'  => 0,      // a browser-session cookie, like the session's: closing the browser ends the pass
+        'path'     => '/',
+        'httponly' => true,
+        'samesite' => 'Lax',
+        'secure'   => !empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off',
+    ]);
 }
 
 /**

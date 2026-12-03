@@ -3114,6 +3114,19 @@ group('Human check (Turnstile): who is challenged, and where they may be sent ba
 require_once "$BASE/lib/human_check.php";
 $_hd = fn($en, $in, $ver, $script, $m, $uri, $h = []) => moop_human_check_decision($en, $in, $ver, $script, $m, $uri, $h);
 $_html = ['Accept' => 'text/html,application/xhtml+xml'];
+// The pass cookie (2026-12-03): a pass outlives PHP's 24-minute idle session clean-up.
+$_pk = hash_hmac('sha256', 'moop-human-pass', 'test-secret'); $_now = 1800000000;
+$_pc = moop_human_pass_cookie_value($_now + 7200, $_pk);
+ok(moop_human_pass_cookie_until($_pc, $_pk, $_now) === $_now + 7200 && moop_human_pass_cookie_until($_pc, $_pk, $_now + 7000) === $_now + 7200,
+   'a signed pass is accepted until it ends, however long the browser sat idle');
+ok(moop_human_pass_cookie_until($_pc, $_pk, $_now + 7200) === null, 'an ended pass is refused');
+ok(moop_human_pass_cookie_until(($_now + 9000) . substr($_pc, strlen((string) ($_now + 7200))), $_pk, $_now) === null,
+   'a pass whose time was changed is refused (the signature covers the time)');
+ok(moop_human_pass_cookie_until($_pc, hash_hmac('sha256', 'moop-human-pass', 'other-site-secret'), $_now) === null,
+   "another site's key (or a changed Turnstile secret) does not accept the pass");
+ok(moop_human_pass_cookie_until(moop_human_pass_cookie_value($_now + HUMAN_CHECK_PASS_TTL + 60, $_pk), $_pk, $_now) === null
+   && moop_human_pass_cookie_until('', $_pk, $_now) === null && moop_human_pass_cookie_until('abc.def', $_pk, $_now) === null,
+   'longer than one pass, empty or malformed: refused');
 ok($_hd(false, false, false, 'parent.php', 'GET', '/moop/tools/parent.php', $_html) === null, 'off: nobody is challenged');
 ok($_hd(true, true, false, 'parent.php', 'GET', '/moop/tools/parent.php', $_html) === null, 'logged in (incl. internal IP auto-login): never challenged');
 ok($_hd(true, false, true, 'parent.php', 'GET', '/moop/tools/parent.php', $_html) === null, 'already passed this session: not challenged again');
@@ -3244,6 +3257,24 @@ $_g = moop_metrics_visitors([
 ])['gate'];
 ok($_g === ['people' => 1, 'search' => 1, 'agents' => 1, 'turned_away' => 2, 'challenge' => 1, 'not_found' => 1, 'other' => 1, 'form_bots' => 0, 'one_page' => 0],
    'every request is counted once: let in (people, search engines, agent API), turned away (check, unsolved challenge), or the Not found page on its own');
+// What people did not find (2026-12-03): the asked-for path, per site, from the request log.
+ok(moop_metrics_not_found_param('/sealamprey/gene/123?q=secret') === 'path=%2Fsealamprey%2Fgene%2F123'
+   && moop_metrics_not_found_param('/tools/not_found.php') === '' && moop_metrics_not_found_param('') === '',
+   'the Not found page records the path asked for, never its query string, and nothing for a direct visit');
+$_nfr = fn($ts, $ip, $path, $level = 'PUBLIC', $ref = '') => $_vr($ts, 'tools/not_found.php', 'GET', 404, $ip, $level) + ['params' => $path === '' ? '' : 'path=' . rawurlencode($path), 'ref' => $ref];
+$_nf = moop_metrics_visitors([
+    $_nfr(1, '20.1.1.1', '/bats', 'PUBLIC', 'nature.com/articles/x'),
+    $_nfr(2, '20.1.1.2', '/bats'),
+    $_nfr(3, '30.1.1.1', '/wp-login.php'), $_nfr(4, '30.1.1.1', '/wp-login.php'), $_nfr(5, '30.1.1.1', '/wp-login.php'),
+    $_nfr(6, '172.16.5.5', '/internal-typo', 'IP_IN_RANGE'),     // staff
+    $_nfr(7, '20.1.1.3', ''),                                     // a line from before the path was recorded
+])['not_found_paths'];
+ok(array_keys($_nf) === ['/bats', '/wp-login.php'] && $_nf['/bats']['n'] === 2 && count($_nf['/bats']['ips']) === 2
+   && $_nf['/bats']['refs'] === ['nature.com/articles/x' => 1] && $_nf['/wp-login.php']['n'] === 3 && count($_nf['/wp-login.php']['ips']) === 1,
+   'missing paths: outside visitors only, most addresses first (people before one bot repeating itself), with linking pages');
+$_nfm = moop_metrics_visitors_merge([['not_found_paths' => $_nf], ['not_found_paths' => ['/bats' => ['n' => 1, 'ips' => ['20.1.1.1' => true, '20.9.9.9' => true], 'refs' => [], 'last' => 9]]]])['not_found_paths'];
+ok($_nfm['/bats']['n'] === 3 && count($_nfm['/bats']['ips']) === 3 && $_nfm['/bats']['last'] === 9,
+   'across days, times add up and an address counts once');
 // Form bots (2026-11-30): passed the check, opened only the message form, sent nothing -> not people.
 $_fb = moop_metrics_visitors([
     $_vr(1, 'tools/feedback.php', 'GET', 302, '3.3.3.3', 'PUBLIC', '', 'turned_away'),

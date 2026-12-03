@@ -437,8 +437,9 @@ $cls_words = ['page' => 'Pages', 'api' => 'AJAX / API', 'jbrowse' => 'Genome bro
 
   <!-- What people looked for and did not find, and how they arrived -->
   <?php
-    $nf_rows = $traffic['not_found'] ?? [];
-    arsort($nf_rows);
+    // This site's own Not found visits (request log, path recorded from 3 Dec 2026). The root collector's
+    // list came from nginx's one log for all sites, with no host, so it is no longer shown here.
+    $nf_rows = $visitors['not_found_paths'] ?? [];
     $refs = $visitors['referrers'] ?? [];
     uasort($refs, fn($a, $b) => count($b['people']) <=> count($a['people']) ?: $b['n'] <=> $a['n']);
     $miss_words = [];
@@ -489,20 +490,21 @@ $cls_words = ['page' => 'Pages', 'api' => 'AJAX / API', 'jbrowse' => 'Genome bro
           <?php endif; ?>
         </div>
         <div class="tab-pane fade" id="sysmon-find-nf" role="tabpanel">
-          <p class="small text-muted">Addresses on this server that outside visitors asked for and that do not exist, with the page that
-            linked them — old Tripal addresses from papers and bookmarks show up here, and each is a candidate for a redirect. Probes
-            for things the site never had (wp-login.php, .env) are bots and can be ignored. From the web server's log, so all sites
-            on this server are together.</p>
+          <p class="small text-muted">Addresses on this site that outside visitors asked for and that do not exist, with the page that
+            linked them. Old addresses from papers and bookmarks show up here; each is a candidate for a redirect. One address
+            asking many times is usually a bot; many addresses asking for the same thing are usually people. Probes for things
+            the site never had (wp-login.php, .env) are bots and can be ignored. Recorded from 3 Dec 2026.</p>
           <?php if (!$nf_rows): ?>
-            <p class="small text-muted mb-0"><?= $nf_measured ? 'None in this period.' : 'Not collected yet: root needs to re-run the collector install once, then it fills in within a minute:' ?></p>
-            <?php if (!$nf_measured): ?><?= adm_command('sudo ' . ConfigManager::getInstance()->getPath('site_path') . '/scripts/install_monitor.sh') ?><?php endif; ?>
+            <p class="small text-muted mb-0">None in this period.</p>
           <?php else: ?>
           <div class="table-responsive"><table class="table table-sm table-hover sysmon-vis-dt" data-order-col="2">
-            <thead><tr><th>Missing address</th><th>Linked from</th><th class="text-end">Times</th></tr></thead>
+            <thead><tr><th>Missing address</th><th>Linked from</th><th class="text-end">Addresses</th><th class="text-end">Times</th><th>Last</th></tr></thead>
             <tbody>
-            <?php foreach (array_slice($nf_rows, 0, 300, true) as $k => $n): [$path, $ref] = explode("\t", $k, 2) + ['', '']; ?>
-              <tr><td><code><?= $h($path) ?></code></td><td class="small"><?= $ref !== '' ? $h($ref) : '<span class="text-muted">no link (typed, bookmark, or a bot)</span>' ?></td>
-                  <td class="text-end"><?= number_format($n) ?></td></tr>
+            <?php foreach ($nf_rows as $path => $r): $refs_nf = $r['refs'] ?? []; arsort($refs_nf); ?>
+              <tr><td><code><?= $h($path) ?></code></td>
+                  <td class="small"><?= $refs_nf ? $h(implode(', ', array_slice(array_keys($refs_nf), 0, 3))) : '<span class="text-muted">no link (typed, bookmark, or a bot)</span>' ?></td>
+                  <td class="text-end"><?= count($r['ips']) ?></td><td class="text-end"><?= number_format($r['n']) ?></td>
+                  <td data-order="<?= (int) $r['last'] ?>"><small><?= date('M j, H:i', (int) $r['last']) ?></small></td></tr>
             <?php endforeach; ?>
             </tbody>
           </table></div>

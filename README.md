@@ -318,7 +318,7 @@ Supported, and it needs less than you would expect. MOOP derives its filesystem 
 URL prefix from wherever the code lives, so a second clone at
 `/var/www/html/cuttingclass` is served at `/cuttingclass/`: **no new vhost, no
 `server_name` change, no TLS work.** The existing server block's PHP handler already covers
-it. Its login and language cookies are named after its folder (`MOOPSESS_cuttingclass`), so
+it. Its login, language and bot-check pass (`MOOPHUMAN`) cookies are named after its folder (`MOOPSESS_cuttingclass`), so
 being logged in to one site never logs you in to the other.
 
 The steps below are the ones that installing cuttingclass beside simrbase actually needed

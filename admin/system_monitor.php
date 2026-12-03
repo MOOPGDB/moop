@@ -151,9 +151,6 @@ $usage30 = $range === '30d' ? $usage
 $unused = moop_monitor_unused_data($usage30);
 // Searches that found nothing (api/search_miss.php), over the window shown.
 $misses = moop_metrics_search_misses(time() - ['24h' => 86400, '7d' => 7 * 86400, '30d' => 30 * 86400][$range]);
-// Outside 404s need collector v3 (scripts/moop_monitor.py); older records have no not_found key.
-$nf_measured = false;
-foreach ($points as $p) { if (array_key_exists('not_found', $p)) { $nf_measured = true; break; } }
 // Three views of one page (2026-11-23): who uses the site / what keeps bots out / server health.
 $view = in_array($_GET['view'] ?? '', ['visitors', 'protection', 'server'], true) ? $_GET['view'] : 'visitors';
 
@@ -203,7 +200,6 @@ echo render_display_page(
         'people_daily' => $people_daily,
         'unused'       => $unused,
         'misses'       => $misses,
-        'nf_measured'  => $nf_measured,
         'view'         => $view,
         'days_covered' => $days_covered,
         'site'         => $site,
