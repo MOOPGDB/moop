@@ -162,8 +162,14 @@ if ($is_taxonomy_group) {
 // Skipped for a name we hold nothing under — is_public_group() is false for any such
 // name, so this used to send a public visitor to access-denied for a grouping that
 // does not exist here, telling them they lacked permission for nothing.
-if (!$is_taxonomy_group && empty($group_unknown) && !is_public_group($group_name)) {
-    require_access('COLLABORATOR', $group_name);
+// Access is granted per organism/assembly (users.json "access"), never per group name, so the
+// question is "can this visitor see anything in the group?" -- $group_organisms is already
+// filtered to what they may see. Until 2026-12-03 this was require_access('COLLABORATOR',
+// $group_name), which looked the GROUP name up among the user's ORGANISM names: every
+// collaborator was turned away from every non-public group page, whatever they had been given.
+if (!$is_taxonomy_group && empty($group_unknown) && !is_public_group($group_name) && empty($group_organisms)) {
+    header('Location: ' . moop_url_base() . '/access_denied.php');
+    exit;
 }
 
 // "Refine selection": the shared organism selector, limited to the group's organisms and the
