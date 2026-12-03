@@ -47,6 +47,13 @@ function moop_expression_units_label(array $experiments): string
     return $units ? implode(' / ', $units) : 'TPM';
 }
 
+/** The same units as HTML, each a glossary word (hover for what TPM or CPM means) when the glossary has it. */
+function moop_expression_units_html(array $experiments): string
+{
+    $units = explode(' / ', moop_expression_units_label($experiments));
+    return implode(' / ', array_map(fn($u) => function_exists('gloss') ? gloss($u) : htmlspecialchars($u), $units));
+}
+
 /**
  * Read a gene × sample matrix (counts.tsv or tpm.tsv): header row of sample ids, one row per id.
  * $integers: counts.tsv — every value must be a whole number. ".gz" is read transparently.

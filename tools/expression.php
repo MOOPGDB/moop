@@ -146,6 +146,9 @@ echo render_display_page(__DIR__ . '/pages/expression.php', [
     'typed'           => $typed,
     'too_many'        => $too_many,
     'form_sent'       => $form_sent,
+    // Opened by a link with genes already in it (a gene page's "Compare genes", a news item): the page
+    // shows a note on what to do next. Not after the visitor's own Show heatmap (that sends experiments[]/show).
+    'arrived_with'    => $req('genes') !== null && !$form_sent && !is_array($asked_slugs) ? $typed : [],
     'genes'           => $genes,
     'unresolved'      => $unresolved,
     'ambiguous'       => $ambiguous,
@@ -154,6 +157,7 @@ echo render_display_page(__DIR__ . '/pages/expression.php', [
     'heatmap'         => $heatmap,
     'mode'            => $mode,
     'units_label'     => moop_expression_units_label($selected),
+    'units_html'      => moop_expression_units_html($selected),
     'sort'            => $sort,
     'link'            => $link,
     'page_styles'     => [moop_url_base() . "/css/expression-tool.css"],

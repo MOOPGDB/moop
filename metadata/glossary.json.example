@@ -48,5 +48,9 @@
   "ProtNLM": "A machine-learning model that proposes a protein's name from its sequence alone. These names are predictions rather than curated assignments, and are best treated as a starting point.",
   "InterProScan": "The tool that runs a protein against InterPro's member databases — PANTHER, Pfam, SMART and others — in one pass. The member that made a given call is named in brackets after it.",
   "Ensembl": "A genome annotation project and database covering many species. Here it names the species a comparison was run against, not the annotation itself.",
-  "UniProtKB": "The UniProt Knowledgebase: the combined protein database whose manually reviewed section is Swiss-Prot and whose automatically generated section is TrEMBL."
+  "UniProtKB": "The UniProt Knowledgebase: the combined protein database whose manually reviewed section is Swiss-Prot and whose automatically generated section is TrEMBL.",
+  "RNA-seq": "Sequencing the RNA in a sample to measure gene expression: the more of a gene's RNA there is, the more sequencing reads match that gene.",
+  "TPM": "Transcripts per million: a gene's expression as its share of all transcripts in a sample, corrected for gene length so long and short genes can be compared, and scaled so every sample adds up to one million. 1 TPM is about one transcript in every million.",
+  "CPM": "Counts per million: the reads that match a gene, per million reads in the sample. Not corrected for gene length, which suits 3′-end and single-cell libraries, where each transcript gives reads from one end whatever its length. Best for comparing one gene across conditions, not one gene with another.",
+  "replicate": "One of several samples of the same condition, such as separate animals or embryos at the same stage. The site shows the average of a condition's replicates; how much they differ shows how reliable a difference between conditions is."
 }

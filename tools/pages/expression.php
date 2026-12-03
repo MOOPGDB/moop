@@ -1,7 +1,7 @@
 <?php
 /**
  * Expression Explorer -- content file (controller: tools/expression.php).
- * Variables: $gene_sets, $chosen, $experiments, $selected_slugs, $genes_text, $typed, $too_many,
+ * Variables: $gene_sets, $chosen, $experiments, $selected_slugs, $genes_text, $typed, $too_many, $arrived_with,
  *            $form_sent, $genes, $unresolved, $ambiguous, $via_parent, $no_rows, $heatmap,
  *            $mode, $sort, $link (callable: same request with some settings changed), $site
  */
@@ -24,7 +24,7 @@ $gs_label = fn(array $gs, bool $html = false) => gene_set_label($gs['organism'],
           ['num' => '1', 'label' => 'Gene set', 'text' => 'Only gene sets with expression data are listed.'],
           ['num' => '2', 'label' => 'Genes', 'text' => 'Paste gene, transcript or protein IDs — a transcript or protein is shown as its gene. Up to ' . MOOP_EXPRESSION_TOOL_MAX_GENES . ' at a time.'],
           ['num' => '3', 'label' => 'Experiments', 'text' => 'Tick the experiments to show. Each column is one condition: the average of its samples.'],
-          ['label' => 'Level or pattern', 'text' => 'Level shades every cell on one scale (1, 10, 100, 1000 in even steps, in each experiment\'s unit — TPM for bulk RNA-seq, CPM for single-cell), so genes can be compared with each other. Pattern scales each gene to its own highest condition, to compare the shape of genes expressed at very different levels.'],
+          ['label' => 'Level or pattern', 'text' => 'Level shades every cell on one scale (1, 10, 100, 1000 in even steps, in each experiment\'s unit — TPM for most bulk RNA-seq; CPM for 3′-end and single-cell libraries), so genes can be compared with each other. Pattern scales each gene to its own highest condition, to compare the shape of genes expressed at very different levels.'],
           ['label' => 'No data', 'text' => 'A hatched cell means there is no measurement — not zero.'],
       ],
   ]], ['intro' => 'Pick a gene set, paste genes, choose experiments, and see them side by side. Hover any cell for its value; download the samples behind it as a TSV.']);
@@ -33,6 +33,20 @@ $gs_label = fn(array $gs, bool $html = false) => gene_set_label($gs['organism'],
   <?php if (!$gene_sets): ?>
     <div class="alert alert-light border"><?= t('No gene set you can see has expression data yet.') ?></div>
   <?php else: ?>
+  <?php if ($chosen && $arrived_with): ?>
+  <?php /* The link filled in a gene (gene page "Compare genes"): the list is meant to grow (Sofia 2026-12-03).
+           Same "look here" note as MOOPmart's prefill note (.attention-note, css/moop.css). */ ?>
+  <div class="alert alert-dismissible d-flex align-items-start gap-2 mb-3 attention-note" role="status">
+    <i class="fa fa-info-circle mt-1" aria-hidden="true"></i>
+    <div>
+      <?= t_markup('This page was opened with %s filled in.', '<strong>' . htmlspecialchars(implode(', ', array_slice($arrived_with, 0, 3)) . (count($arrived_with) > 3 ? ', …' : '')) . '</strong>') ?>
+      <?= count($arrived_with) === 1
+          ? t('To compare it with other genes, add their IDs in step 2. To choose which experiments are shown, tick or untick them in step 3. Then press Show heatmap.')
+          : t('To compare them with other genes, add their IDs in step 2. To choose which experiments are shown, tick or untick them in step 3. Then press Show heatmap.') ?>
+    </div>
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="<?= t('Close') ?>"></button>
+  </div>
+  <?php endif; ?>
   <form method="get" action="<?= htmlspecialchars(moop_url_base()) ?>/tools/expression.php">
     <div class="card mb-3 shadow-sm">
       <div class="card-header py-2 d-flex align-items-center gap-2 tool-header">
@@ -166,7 +180,7 @@ $gs_label = fn(array $gs, bool $html = false) => gene_set_label($gs['organism'],
         <?php if ($mode === 'level'): ?>
           <?php foreach ([0, 1, 10, 100, 1000] as $tpm): ?>
             <span><i style="background:<?= moop_expression_shade_colour(moop_expression_shade((float)$tpm, 'level', 0)) ?>"></i><?= $tpm === 1000 ? '≥ 1000' : $tpm ?></span>
-          <?php endforeach; ?> <span class="text-muted"><?= htmlspecialchars($units_label) ?>, average of each condition's samples</span>
+          <?php endforeach; ?> <span class="text-muted"><?= $units_html ?>, average of each condition's samples</span>
         <?php else: ?>
           <?php foreach ([0, 0.25, 0.5, 0.75, 1] as $f): ?>
             <span><i style="background:<?= moop_expression_shade_colour($f) ?>"></i><?= (int)($f * 100) ?>%</span>

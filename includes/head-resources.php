@@ -26,6 +26,9 @@ $site = $config->getString('site');
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <link rel="icon" href="<?= moop_asset_url_from_site_path($config->getUrl('favicon_path')) ?>">
+<?php /* iPhone/iPad "Add to Home Screen" icon: the site's own favicon (simrbase's is 300x300), so iOS stops
+             asking for /apple-touch-icon.png, which 404'd (2026-12-03). */ ?>
+    <link rel="apple-touch-icon" href="<?= moop_asset_url_from_site_path($config->getUrl('favicon_path')) ?>">
     <?php if (function_exists('generate_csrf_token')): ?>
     <meta name="csrf-token" content="<?= htmlspecialchars(generate_csrf_token(), ENT_QUOTES) ?>">
     <?php endif; ?>

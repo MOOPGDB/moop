@@ -1237,3 +1237,8 @@ footer .footer-meta {
   background: var(--moop-attention-hover); border-color: var(--moop-attention-strong); color: var(--moop-attention-text-strong);
 }
 .btn-attention:focus-visible { outline: 2px solid var(--moop-attention-strong); outline-offset: 2px; box-shadow: none; }
+
+/* An attention NOTE: a dismissible box saying what a link filled in and what to do next (MOOPmart after a
+   shared link or KEGG/GO link; the Expression Explorer opened from a gene page). Use on a .alert. Its (i) icon stays the site-wide gold (top of this file). */
+.attention-note { background: var(--moop-attention-wash); border: 1px solid var(--moop-attention-border-soft);
+  border-left: 5px solid var(--moop-attention); color: var(--moop-attention-text); }

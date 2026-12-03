@@ -683,8 +683,8 @@
                 </button>
                 <?php endif; ?>
                 <div class="text-muted expr-key">
-                    <?= t('Level = the condition with the highest average (replicates averaged): off below 1 · low 1–10 · medium 10–100 · high 100 and above (%s).',
-                          moop_expression_units_label($__ex['experiments'])) ?>
+                    <?= t_markup('Level = the condition with the highest average (%2$s averaged): off below 1 · low 1–10 · medium 10–100 · high 100 and above (%1$s).',
+                          moop_expression_units_html($__ex['experiments']), gloss('replicate', 'replicates')) ?>
                     <?= t("Bars: each condition's average, in order; hover a bar for its value.") . "\n" ?>
                 </div>
             </div>
