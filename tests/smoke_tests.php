@@ -2084,6 +2084,31 @@ $_nd = moop_expression_sparkline_svg([['group' => 'x', 'mean' => null, 'n' => 0]
 ok(strpos($_nd, 'expr-bar-none') !== false && strpos($_nd, '<title>x: no data</title>') !== false, 'bars: an unmeasured condition is marked "no data", distinct from zero');
 ok(strpos(moop_expression_sparkline_svg($_grp(['<b>&' => 50.0]), 'medium'), '&lt;b&gt;&amp;: 50 TPM') !== false, 'bars: condition names are escaped once');
 
+// --- time courses: a line with dots (2026-12-03)
+ok(moop_expression_hours('12 hpf') === 12.0 && moop_expression_hours('80min') === 80 / 60 && moop_expression_hours('-20min') === -20 / 60
+   && moop_expression_hours('4 dpf') === 96.0 && moop_expression_hours('2 h') === 2.0 && moop_expression_hours('1.5hpf') === 1.5,
+   'time: hpf, h, min (incl. before fertilisation) and dpf are read as hours');
+ok(moop_expression_hours('adult') === null && moop_expression_hours('') === null && moop_expression_hours('late gastrula') === null && moop_expression_hours('12') === null,
+   'time: a word or a bare number (no unit) is not a time');
+$_ts = fn(array $rows) => array_map(fn($r) => ['group_name' => $r[0], 'attrs' => $r[1] === null ? [] : ['time' => $r[1]]], $rows);
+ok(moop_expression_group_times($_ts([['0h', '0 hpf'], ['1h', '50min'], ['1h', '70min'], ['6h', '6 hpf']])) === ['0h' => 0.0, '1h' => 1.0, '6h' => 6.0],
+   'time course: a group\'s time is the average of its samples\' times');
+ok(moop_expression_group_times($_ts([['wt 2h', '2 hpf'], ['amanitin 2h', '2 hpf'], ['wt 4h', '4 hpf']])) === null,
+   'time course: two groups at the same time (two series) keep bars');
+ok(moop_expression_group_times($_ts([['a', '2 hpf'], ['b', null], ['c', '6 hpf']])) === null && moop_expression_group_times($_ts([['a', '2 hpf'], ['b', '4 hpf']])) === null,
+   'time course: a group without a time, or fewer than 3 time points, keeps bars');
+$_tl = moop_expression_sparkline_svg($_grp(['0 hpf' => 1.0, '1 hpf' => null, '2 hpf' => 20.0, '3 hpf' => 40.0, '10 hpf' => 80.0]), 'medium', 'CPM',
+                                     ['0 hpf' => 0.0, '1 hpf' => 1.0, '2 hpf' => 2.0, '3 hpf' => 3.0, '10 hpf' => 10.0]);
+ok(substr_count($_tl, '<circle class="expr-dot"') === 4 && substr_count($_tl, '<polyline') === 1 && strpos($_tl, 'class="expr-bar"') === false,
+   'time course: a dot per measured time point, a line through them, no bars');
+ok(strpos($_tl, '<title>1 hpf: no data</title>') !== false && strpos($_tl, '<title>3 hpf: 40 CPM</title>') !== false,
+   'time course: every time point has a hover with its value and unit; an unmeasured one says no data');
+ok(preg_match('/cx="2\.5".*cx="25\.5".*cx="37".*cx="117\.5"/s', $_tl) === 1,
+   'time course: dots are spaced by real time (0, 2, 3 and 10 h across the 120 px strip)');
+$_tg = moop_expression_sparkline_svg($_grp(['0 hpf' => 5.0, '1 hpf' => 6.0, '2 hpf' => null, '3 hpf' => 40.0, '4 hpf' => 30.0]), 'medium', 'TPM',
+                                     ['0 hpf' => 0.0, '1 hpf' => 1.0, '2 hpf' => 2.0, '3 hpf' => 3.0, '4 hpf' => 4.0]);
+ok(substr_count($_tg, '<polyline') === 2, 'time course: the line breaks at a time point with no data (a gap, never a zero)');
+
 // --- reading bundles straight from disk (notes/EXPRESSION_BUNDLE_SPEC.md) + overrides
 $_old_log = ini_set('error_log', '/dev/null');   // skipped experiments are logged; keep test output clean
 $_root = "$_xd/bundles"; @mkdir($_root);

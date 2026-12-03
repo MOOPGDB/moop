@@ -646,6 +646,10 @@ a.badge:hover {
 .expr-bar-hit   { fill: transparent; }
 .expr-spark g:hover .expr-bar { fill: #0e5a6e; }
 .expr-bar-none  { fill: none; stroke: #c3cbd0; stroke-width: 1; stroke-dasharray: 2 2; }
+/* Time courses: a line with a dot per time point (moop_expression_timeline_svg) -- same data teal as the bars. */
+.expr-line      { fill: none; stroke: #0891b2; stroke-width: 1.2; stroke-linejoin: round; }
+.expr-dot       { fill: #0891b2; }
+.expr-spark-time g:hover .expr-dot { fill: #0e5a6e; r: 2.4; }
 .expr-more-btn { font-size: .8rem; color: var(--moop-tool-header); text-decoration: none; }
 .expr-more-btn[aria-expanded="true"]  .when-collapsed,
 .expr-more-btn[aria-expanded="false"] .when-expanded { display: none; }

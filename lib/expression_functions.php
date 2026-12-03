@@ -471,6 +471,7 @@ function moop_expression_summarize(array $experiments, array $values): array
         if ($call['call'] === 'yes')     $out['detected']++;
         $out['experiments'][] = [
             'groups'    => isset($values[$eid]) ? moop_expression_group_means($e['samples'], $values[$eid]) : [],
+            'times'     => moop_expression_group_times($e['samples']),
             'label'     => $e['label'],
             'citation'  => (string)($e['meta']['citation'] ?? ''),
             'call'      => $call['call'],
@@ -488,8 +489,10 @@ function moop_expression_summarize(array $experiments, array $values): array
 /**
  * Bars for one gene in one experiment: each condition's average, in display order.
  *
- * Bars, never a line — a line says "continuous between neighbours", true of a developmental
- * series and false of control/Cd/Cu/Hg/Zn (user, 2026-10-09). The pattern sparkline is the
+ * Bars, unless the conditions are TIME POINTS — a line says "continuous between neighbours", true of
+ * a developmental series and false of control/Cd/Cu/Hg/Zn (user, 2026-10-09). A time course (every
+ * group has a time, one group per time: moop_expression_group_times()) is a line with a dot per time
+ * point, spaced by real time (Sofia, 2026-12-03: 72 hourly Yanai groups made 2 px bars, 286 px wide). The pattern sparkline is the
  * Planosphere idea; the level pill beside it carries the magnitude.
  *
  * Scaled to this gene's highest condition, but never to less than MOOP_EXPRESSION_SPARK_FLOOR:
@@ -501,10 +504,12 @@ function moop_expression_summarize(array $experiments, array $values): array
  * @return string inline SVG, or '' when there is nothing honest to draw
  */
 const MOOP_EXPRESSION_SPARK_FLOOR = 10.0;   // TPM
+const MOOP_EXPRESSION_DOTS_MAX = 30;       // more time points than this: no resting dots, the line alone
 
-function moop_expression_sparkline_svg(array $groups, string $level, string $unit = 'TPM'): string
+function moop_expression_sparkline_svg(array $groups, string $level, string $unit = 'TPM', ?array $times = null): string
 {
     if (!$groups || in_array($level, ['off', 'no data'], true)) return '';
+    if ($times !== null) return moop_expression_timeline_svg($groups, $times, $unit);
 
     $w = 120; $h = 22; $gap = 2;
     $n = count($groups);
@@ -534,6 +539,90 @@ function moop_expression_sparkline_svg(array $groups, string $level, string $uni
     }
     return sprintf('<svg class="expr-spark" width="%d" height="%d" viewBox="0 0 %d %d" role="img" aria-label="%s">%s</svg>',
                    $w, $h, $w, $h, htmlspecialchars(implode('; ', $label), ENT_QUOTES), $bars);
+}
+
+/**
+ * A time written in samples.tsv's `time` column, in hours: "12 hpf", "80min", "-20min", "4 dpf", "2 h".
+ * Null when it is not a number with a time unit ("adult", "", "late gastrula"). Pure.
+ */
+function moop_expression_hours(string $t): ?float
+{
+    if (!preg_match('/^\s*(-?\d+(?:\.\d+)?)\s*(min|mins|minutes?|h|hr|hrs|hours?|hpf|d|days?|dpf)\s*$/i', $t, $m)) return null;
+    $u = strtolower($m[2]);
+    $per = $u[0] === 'm' ? 1 / 60 : ($u[0] === 'd' ? 24 : 1);
+    return (float)$m[1] * $per;
+}
+
+/**
+ * Each group's time in hours, when the experiment is a time course; else null.
+ * A time course: at least 3 groups, every sample's `time` readable (moop_expression_hours()), and
+ * no two groups at the same time -- two groups per time (wild type and treated at 2 h) are two
+ * series, which this single line cannot show, so those keep bars. A group's time is the average of
+ * its samples' times (Yanai bins samples taken minutes apart into hours). Pure.
+ *
+ * @param array $samples experiment samples (group_name, attrs)
+ * @return array<string, float>|null group => hours
+ */
+function moop_expression_group_times(array $samples): ?array
+{
+    $sum = []; $n = [];
+    foreach ($samples as $s) {
+        $h = moop_expression_hours((string)($s['attrs']['time'] ?? ''));
+        if ($h === null) return null;
+        $g = $s['group_name'];
+        $sum[$g] = ($sum[$g] ?? 0) + $h; $n[$g] = ($n[$g] ?? 0) + 1;
+    }
+    if (count($sum) < 3) return null;
+    $times = [];
+    foreach ($sum as $g => $t) $times[$g] = $t / $n[$g];
+    $seen = [];
+    foreach ($times as $t) { $k = sprintf('%.3f', $t); if (isset($seen[$k])) return null; $seen[$k] = true; }
+    return $times;
+}
+
+/**
+ * The time-course sparkline: a dot per time point (the group average), joined by a line, spaced by
+ * real time so an uneven series looks uneven. Same box, scale floor and colour as the bars. A time
+ * with no measurement gets no dot and breaks the line (a gap, never a zero); hovering anywhere in a
+ * time point's strip shows its value.
+ */
+function moop_expression_timeline_svg(array $groups, array $times, string $unit): string
+{
+    $w = 120; $h = 22; $pad = 2.5;
+    $pts = [];
+    foreach ($groups as $g) if (isset($times[$g['group']])) $pts[] = $g + ['t' => $times[$g['group']]];
+    usort($pts, fn($a, $b) => $a['t'] <=> $b['t']);
+    $t0 = $pts[0]['t']; $t1 = end($pts)['t'];
+    $span = $t1 > $t0 ? $t1 - $t0 : 1.0;
+    $max = MOOP_EXPRESSION_SPARK_FLOOR;
+    foreach ($pts as $p) if ($p['mean'] !== null && $p['mean'] > $max) $max = $p['mean'];
+
+    $fmt = fn(float $v) => $v < 10 ? number_format($v, 1) : number_format($v, 0);
+    $xs = array_map(fn($p) => round($pad + ($p['t'] - $t0) / $span * ($w - 2 * $pad), 2), $pts);
+    $lines = []; $run = []; $dots = ''; $hits = ''; $label = [];
+    foreach ($pts as $i => $p) {
+        // Hover strip: halfway to each neighbour, so every point is as easy to reach as a bar.
+        $l = $i === 0 ? 0 : ($xs[$i - 1] + $xs[$i]) / 2;
+        $r = $i === count($pts) - 1 ? $w : ($xs[$i] + $xs[$i + 1]) / 2;
+        $tip = $p['group'] . ': ' . ($p['mean'] === null ? 'no data' : $fmt($p['mean']) . " $unit");
+        $label[] = $tip;
+        $dot = '';
+        if ($p['mean'] === null) {
+            if (count($run) > 1) $lines[] = $run;
+            $run = [];
+        } else {
+            $y = round($h - $pad - $p['mean'] / $max * ($h - 2 * $pad), 2);
+            $run[] = $xs[$i] . ',' . $y;
+            // Dense series (Yanai: 72 hourly points): the line alone, a dot only under the pointer.
+            $dot = sprintf('<circle class="expr-dot" cx="%s" cy="%s" r="%s"/>', $xs[$i], $y, count($pts) > MOOP_EXPRESSION_DOTS_MAX ? '0' : '1.6');
+        }
+        $hits .= sprintf('<g><title>%s</title><rect class="expr-bar-hit" x="%s" y="0" width="%s" height="%d"/>%s</g>',
+                         htmlspecialchars($tip, ENT_QUOTES), round($l, 2), round(max(1, $r - $l), 2), $h, $dot);
+    }
+    if (count($run) > 1) $lines[] = $run;
+    foreach ($lines as $run) $dots .= '<polyline class="expr-line" points="' . implode(' ', $run) . '"/>';
+    return sprintf('<svg class="expr-spark expr-spark-time" width="%d" height="%d" viewBox="0 0 %d %d" role="img" aria-label="%s">%s%s</svg>',
+                   $w, $h, $w, $h, htmlspecialchars('Time course. ' . implode('; ', $label), ENT_QUOTES), $dots, $hits);
 }
 
 // ============================================================================

@@ -595,6 +595,7 @@
                 <i class="fas fa-minus toggle-icon text-primary"></i>
             </span>
             <span class="ms-2 text-uppercase fw-semibold section-eyebrow"><?= t('Expression') ?></span>
+            <?= help_modal_trigger('expression-help', '', 'Help: reading the expression card') ?>
             <span class="ms-2 text-muted small">
                 <?php if ($__ex['with_data'] === 0): ?>
                     <?= ($__n_exp !== 1 ? t('not measured in any of %d experiments', $__n_exp) : t('not measured in any of %d experiment', $__n_exp)) . "\n" ?>
@@ -654,7 +655,7 @@
                             <td class="expr-lvl-cell">
                                 <span class="expr-level expr-level-<?= str_replace(' ', '-', $__lvl) ?>" title="<?= htmlspecialchars($__hint) ?>"><?= htmlspecialchars($__lvl) ?></span>
                             </td>
-                            <td class="expr-spark-cell"><?= moop_expression_sparkline_svg($__e['groups'], $__lvl, $__e['unit']) ?></td>
+                            <td class="expr-spark-cell"><?= moop_expression_sparkline_svg($__e['groups'], $__lvl, $__e['unit'], $__e['times'] ?? null) ?></td>
                         </tr>
                     <?php
                 };
@@ -686,6 +687,9 @@
                     <?= t_markup('Level = the condition with the highest average (%2$s averaged): off below 1 · low 1–10 · medium 10–100 · high 100 and above (%1$s).',
                           moop_expression_units_html($__ex['experiments']), gloss('replicate', 'replicates')) ?>
                     <?= t("Bars: each condition's average, in order; hover a bar for its value.") . "\n" ?>
+                    <?php if (array_filter(array_column($__ex['experiments'], 'times'))): ?>
+                    <?= t('Lines: a time course, each point a time point placed by its time; hover the line for a value.') . "\n" ?>
+                    <?php endif; ?>
                 </div>
             </div>
         </div>
@@ -1700,6 +1704,24 @@ $annot_sections[] = ['heading' => 'Getting them out', 'cards' => [
     ['label' => 'Search within a type',
      'text'  => 'The box beside those buttons filters that one table as you type.'],
 ]];
+
+if (!empty($expression_summary)) echo help_modal('expression-help', 'Expression', [
+    ['heading' => 'What it shows', 'cards' => [
+        ['label' => 'One row per experiment', 'text' => 'Each row is an RNA-seq experiment that measured this gene: who made it, its paper, how strongly the gene is expressed, and a small chart of its conditions (stages, tissues, treatments or time points).'],
+        ['label' => 'The word', 'text' => 'Off, low, medium or high, from the condition where this gene is highest: off below 1, low 1 to 10, medium 10 to 100, high 100 and above. Hover the word for the value and the condition.'],
+        ['label' => 'Bars', 'text' => 'One bar per condition, in the experiment\'s order. A dashed outline means the condition was not measured, which is not the same as zero.'],
+        ['label' => 'Lines', 'text' => 'A time course: one point per time point, placed by its time, so uneven sampling looks uneven. A gap in the line means no measurement at that time.'],
+        ['label' => 'Shape, not size', 'text' => 'Each chart is scaled to this gene\'s highest condition in that experiment, so it shows the pattern; the word says how much. A gene that is off gets no chart.'],
+    ]],
+    ['heading' => 'The numbers', 'cards' => [
+        ['label' => 'TPM and CPM', 'text' => 'Most experiments are in TPM (transcripts per million). Experiments that read only the 3\' end of each transcript, and single-cell data, are in CPM (counts per million). For those libraries each transcript gives about one read whatever its length, so CPM is on the same scale as TPM and the same words apply.'],
+        ['label' => 'Replicates', 'text' => 'Each condition\'s value is the average of its replicate samples. Hover a bar or a point to see it.'],
+    ]],
+    ['heading' => 'More', 'cards' => [
+        ['label' => 'Compare genes', 'text' => 'Opens the RNA-seq Expression Explorer with this gene, so you can add other genes and see them side by side as a heatmap.'],
+        ['label' => 'TSV', 'text' => 'Downloads this gene\'s value in every sample of every experiment, one row per sample, with its unit.'],
+    ]],
+], ['intro' => 'How much this gene is expressed in each RNA-seq experiment, and in which conditions.']);
 
 if (!empty($page_section['curations'])) echo help_modal('anatomy-expression-help', 'Anatomical expression', [
     ['heading' => 'What it shows', 'cards' => [
