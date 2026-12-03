@@ -650,6 +650,27 @@ a.badge:hover {
 .expr-line      { fill: none; stroke: #0891b2; stroke-width: 1.2; stroke-linejoin: round; }
 .expr-dot       { fill: #0891b2; }
 .expr-spark-time g:hover .expr-dot { fill: #0e5a6e; r: 2.4; }
+/* Several series (moop_expression_series_html): one thin strip per series, its name beside it.
+   DATA colours, colour-blind safe (Okabe-Ito) and deliberately not themed; a series named after a
+   colour gets that colour. */
+.expr-series     { display: flex; flex-direction: column; gap: 1px; }
+.expr-series-row { display: flex; align-items: center; gap: 6px; }
+.expr-series-name { flex: 0 0 92px; font-size: .68rem; line-height: 1.15; text-align: right;
+                    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--expr-s); }
+.expr-series-row .expr-line { stroke: var(--expr-s); }
+.expr-series-row .expr-dot  { fill: var(--expr-s); }
+.expr-series-row g:hover .expr-dot { fill: var(--expr-s); r: 2.2; }
+/* Phone: no room for name AND line side by side (the names pushed the lines off the card) -- name above. */
+@media (max-width: 575.98px) {
+    .expr-series-row  { flex-direction: column; align-items: flex-start; gap: 0; }
+    .expr-series-name { flex: none; max-width: 120px; text-align: left; }
+}
+.expr-s-grey   { --expr-s: #6b7280; }
+.expr-s-blue   { --expr-s: #0072B2; }
+.expr-s-orange { --expr-s: #C77800; }
+.expr-s-green  { --expr-s: #009E73; }
+.expr-s-pink   { --expr-s: #CC79A7; }
+.expr-s-red    { --expr-s: #D55E00; }
 .expr-more-btn { font-size: .8rem; color: var(--moop-tool-header); text-decoration: none; }
 .expr-more-btn[aria-expanded="true"]  .when-collapsed,
 .expr-more-btn[aria-expanded="false"] .when-expanded { display: none; }

@@ -642,7 +642,7 @@
                         : 'Highest condition average: ' . $__tpm($__e['top_mean']) . ' ' . $__e['unit']
                           . ' (' . $__e['top_group'] . '). Detected means at least '
                           . $__tpm($__e['threshold']) . ' ' . $__e['unit'] . ' in some condition.';
-                    $__pmid = preg_match('/^PMID:\s*(\d+)$/i', $__e['citation'], $__m) ? $__m[1] : '';
+                    $__pmid = preg_match('/\bPMID:?\s*(\d+)/i', $__e['citation'], $__m) ? $__m[1] : '';
                     ?>
                         <tr>
                             <td class="expr-exp">
@@ -655,7 +655,9 @@
                             <td class="expr-lvl-cell">
                                 <span class="expr-level expr-level-<?= str_replace(' ', '-', $__lvl) ?>" title="<?= htmlspecialchars($__hint) ?>"><?= htmlspecialchars($__lvl) ?></span>
                             </td>
-                            <td class="expr-spark-cell"><?= moop_expression_sparkline_svg($__e['groups'], $__lvl, $__e['unit'], $__e['times'] ?? null) ?></td>
+                            <td class="expr-spark-cell"><?= !empty($__e['series'])
+                                ? moop_expression_series_html($__e['groups'], $__lvl, $__e['series'], $__e['unit'])
+                                : moop_expression_sparkline_svg($__e['groups'], $__lvl, $__e['unit'], $__e['times'] ?? null) ?></td>
                         </tr>
                     <?php
                 };
@@ -687,8 +689,11 @@
                     <?= t_markup('Level = the condition with the highest average (%2$s averaged): off below 1 · low 1–10 · medium 10–100 · high 100 and above (%1$s).',
                           moop_expression_units_html($__ex['experiments']), gloss('replicate', 'replicates')) ?>
                     <?= t("Bars: each condition's average, in order; hover a bar for its value.") . "\n" ?>
-                    <?php if (array_filter(array_column($__ex['experiments'], 'times'))): ?>
+                    <?php if (array_filter(array_column($__ex['experiments'], 'times')) || array_filter(array_column($__ex['experiments'], 'series'))): ?>
                     <?= t('Lines: a time course, each point a time point placed by its time; hover the line for a value.') . "\n" ?>
+                    <?php endif; ?>
+                    <?php if (array_filter(array_column($__ex['experiments'], 'series'))): ?>
+                    <?= t('Several lines: one per series (for example wild type and treated), on the same scale; hover a name for all of it.') . "\n" ?>
                     <?php endif; ?>
                 </div>
             </div>

@@ -2109,6 +2109,41 @@ $_tg = moop_expression_sparkline_svg($_grp(['0 hpf' => 5.0, '1 hpf' => 6.0, '2 h
                                      ['0 hpf' => 0.0, '1 hpf' => 1.0, '2 hpf' => 2.0, '3 hpf' => 3.0, '4 hpf' => 4.0]);
 ok(substr_count($_tg, '<polyline') === 2, 'time course: the line breaks at a time point with no data (a gap, never a zero)');
 
+// --- several series at the same times: one strip per series (2026-12-03, option C)
+// rows: [group, time, attrs]
+$_ss = fn(array $rows) => array_map(fn($r) => ['group_name' => $r[0], 'attrs' => ['time' => $r[1]] + $r[2]], $rows);
+$_baz = $_ss([['2h wt', '2 hpf', ['treatment' => 'none (wild type)']], ['2h ama', '2 hpf', ['treatment' => 'alpha-amanitin']],
+              ['4h wt', '4 hpf', ['treatment' => 'none (wild type)']], ['4h ama', '4 hpf', ['treatment' => 'alpha-amanitin']],
+              ['6h wt', '6 hpf', ['treatment' => 'none (wild type)']], ['6h ama', '6 hpf', ['treatment' => 'alpha-amanitin']]]);
+$_sr = moop_expression_series($_baz);
+ok($_sr !== null && $_sr['column'] === 'treatment' && $_sr['names'] === ['none (wild type)', 'alpha-amanitin'] && $_sr['of']['4h ama'] === 'alpha-amanitin',
+   'series: wild type and treated at the same hours are two series, named from `treatment`, in file order');
+$_fox = $_ss([['48 wt', '48hpf', ['condition' => 'wild type']], ['48 m', '48hpf', ['condition' => 'foxA mutant']],
+              ['72 wt', '72hpf', ['condition' => 'wild type']], ['72 m', '72hpf', ['condition' => 'foxA mutant']],
+              ['96 wt', '96hpf', ['condition' => 'wild type']], ['96 m', '96hpf', ['condition' => 'foxA mutant']]]);
+ok((moop_expression_series($_fox)['column'] ?? '') === 'condition', 'series: a genotype kept in `condition` (empty `treatment`) is found too');
+$_fld = $_ss([['8 s', '8h', ['sample_type' => 'single animal']], ['8 p', '8h', ['sample_type' => 'pooled']], ['9 s', '9h', ['sample_type' => 'single animal']],
+              ['9 p', '9h', ['sample_type' => 'pooled']], ['10 s', '10h', ['sample_type' => 'single animal']], ['10 p', '10h', ['sample_type' => 'pooled']]]);
+ok((moop_expression_series($_fld)['names'] ?? []) === ['single animal', 'pooled'], 'series: single animal vs pooled kept in `sample_type` is found (field study, 12-03)');
+ok(moop_expression_series($_ss([['a', '2 hpf', ['treatment' => 'x']], ['b', '4 hpf', ['treatment' => 'x']], ['c', '6 hpf', ['treatment' => 'x']]])) === null,
+   'series: a plain time course (one group per time) is not a multi-series one -- it keeps its single line');
+ok(moop_expression_series($_ss([['a', '72 hpf', ['treatment' => 'ctl']], ['b', '72 hpf', ['treatment' => 'sh1']], ['c', '72 hpf', ['treatment' => 'sh2']]])) === null,
+   'series: one time point only (hox knockdown) is not a time course -- bars');
+ok(moop_expression_series($_ss([['p', '2 hpf', ['treatment' => 'a']], ['q', '2 hpf', ['treatment' => 'a']], ['r', '4 hpf', ['treatment' => 'a']],
+                                 ['s', '4 hpf', ['treatment' => 'b']], ['t', '6 hpf', ['treatment' => 'a']]])) === null,
+   'series: a column that leaves two groups of one series at the same time does not split them -- bars');
+ok(moop_expression_series_classes(['dark:dark', 'red light:dark', 'green light:dark', 'blue light:dark'])
+   === ['dark:dark' => 'expr-s-grey', 'red light:dark' => 'expr-s-red', 'green light:dark' => 'expr-s-green', 'blue light:dark' => 'expr-s-blue'],
+   'series colours: a name that says a colour gets that colour; the first other series is grey');
+$_sh = moop_expression_series_html($_grp(['2h wt' => 50.0, '2h ama' => 40.0, '4h wt' => 60.0, '4h ama' => 20.0, '6h wt' => 80.0, '6h ama' => 5.0]), 'medium', $_sr, 'TPM');
+ok(substr_count($_sh, 'class="expr-series-row') === 2 && substr_count($_sh, '<polyline') === 2 && substr_count($_sh, '<circle class="expr-dot"') === 6
+   && strpos($_sh, '<title>6h ama: 5.0 TPM</title>') !== false && strpos($_sh, 'title="Treatment: none (wild type)">none (wild type)</span>') !== false,
+   'series strips: one strip per series, each with its name, a dot per time and its value on hover');
+ok(preg_match('/expr-s-blue.*?<circle class="expr-dot" cx="\d+(\.\d+)?" cy="(\d+(\.\d+)?)".*?<circle class="expr-dot" cx="\d+(\.\d+)?" cy="(\d+(\.\d+)?)"/s', $_sh, $_m) === 1
+   && (float)$_m[5] > (float)$_m[2] && preg_match('/height="14"/', $_sh) === 1,
+   'series strips: share one scale -- amanitin falling from 40 to 20 TPM sits lower on its 14 px strip');
+ok(moop_expression_series_html($_grp(['2h wt' => 0.1, '2h ama' => 0.2]), 'off', $_sr, 'TPM') === '', 'series strips: an "off" gene draws nothing');
+
 // --- reading bundles straight from disk (notes/EXPRESSION_BUNDLE_SPEC.md) + overrides
 $_old_log = ini_set('error_log', '/dev/null');   // skipped experiments are logged; keep test output clean
 $_root = "$_xd/bundles"; @mkdir($_root);

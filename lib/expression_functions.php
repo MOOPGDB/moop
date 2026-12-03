@@ -472,6 +472,7 @@ function moop_expression_summarize(array $experiments, array $values): array
         $out['experiments'][] = [
             'groups'    => isset($values[$eid]) ? moop_expression_group_means($e['samples'], $values[$eid]) : [],
             'times'     => moop_expression_group_times($e['samples']),
+            'series'    => moop_expression_series($e['samples']),
             'label'     => $e['label'],
             'citation'  => (string)($e['meta']['citation'] ?? ''),
             'call'      => $call['call'],
@@ -586,16 +587,20 @@ function moop_expression_group_times(array $samples): ?array
  * with no measurement gets no dot and breaks the line (a gap, never a zero); hovering anywhere in a
  * time point's strip shows its value.
  */
-function moop_expression_timeline_svg(array $groups, array $times, string $unit): string
+function moop_expression_timeline_svg(array $groups, array $times, string $unit, array $opt = []): string
 {
-    $w = 120; $h = 22; $pad = 2.5;
+    // $opt (used by moop_expression_series_html(), one strip per series): 'h' height, 't0'/'t1' the
+    // shared time range and 'max' the shared scale, so every strip of an experiment lines up; 'class'
+    // an extra class (the series colour); 'label' the start of the screen-reader text.
+    $w = 120; $h = (int)($opt['h'] ?? 22); $pad = $h < 20 ? 2.0 : 2.5;
     $pts = [];
     foreach ($groups as $g) if (isset($times[$g['group']])) $pts[] = $g + ['t' => $times[$g['group']]];
+    if (!$pts) return '';
     usort($pts, fn($a, $b) => $a['t'] <=> $b['t']);
-    $t0 = $pts[0]['t']; $t1 = end($pts)['t'];
+    $t0 = $opt['t0'] ?? $pts[0]['t']; $t1 = $opt['t1'] ?? end($pts)['t'];
     $span = $t1 > $t0 ? $t1 - $t0 : 1.0;
-    $max = MOOP_EXPRESSION_SPARK_FLOOR;
-    foreach ($pts as $p) if ($p['mean'] !== null && $p['mean'] > $max) $max = $p['mean'];
+    $max = $opt['max'] ?? MOOP_EXPRESSION_SPARK_FLOOR;
+    if (!isset($opt['max'])) foreach ($pts as $p) if ($p['mean'] !== null && $p['mean'] > $max) $max = $p['mean'];
 
     $fmt = fn(float $v) => $v < 10 ? number_format($v, 1) : number_format($v, 0);
     $xs = array_map(fn($p) => round($pad + ($p['t'] - $t0) / $span * ($w - 2 * $pad), 2), $pts);
@@ -621,8 +626,104 @@ function moop_expression_timeline_svg(array $groups, array $times, string $unit)
     }
     if (count($run) > 1) $lines[] = $run;
     foreach ($lines as $run) $dots .= '<polyline class="expr-line" points="' . implode(' ', $run) . '"/>';
-    return sprintf('<svg class="expr-spark expr-spark-time" width="%d" height="%d" viewBox="0 0 %d %d" role="img" aria-label="%s">%s%s</svg>',
-                   $w, $h, $w, $h, htmlspecialchars('Time course. ' . implode('; ', $label), ENT_QUOTES), $dots, $hits);
+    return sprintf('<svg class="expr-spark expr-spark-time%s" width="%d" height="%d" viewBox="0 0 %d %d" role="img" aria-label="%s">%s%s</svg>',
+                   isset($opt['class']) ? ' ' . $opt['class'] : '', $w, $h, $w, $h,
+                   htmlspecialchars(($opt['label'] ?? 'Time course.') . ' ' . implode('; ', $label), ENT_QUOTES), $dots, $hits);
+}
+
+/** Sample columns that can name a series, in the order they are tried. Pure data. */
+const MOOP_EXPRESSION_SERIES_COLUMNS = ['treatment', 'condition', 'genotype', 'strain', 'sex', 'tissue', 'sample_type'];
+const MOOP_EXPRESSION_SERIES_MAX = 6;
+
+/**
+ * A time course with several series: wild type and treated at the same hours (Bazzini, `treatment`),
+ * wild type and mutant (foxA, `condition`), four light colours (Leach). Null unless:
+ * every sample's `time` is readable, there are at least 3 distinct times, some time holds 2+ groups,
+ * and one column of MOOP_EXPRESSION_SERIES_COLUMNS is the same within every group and different
+ * between the groups at each time (so each series has at most one group per time). 2 to
+ * MOOP_EXPRESSION_SERIES_MAX series. The first such column wins; series keep sample order. Pure.
+ *
+ * @param array $samples experiment samples (group_name, attrs)
+ * @return array{column: string, names: list<string>, of: array<string,string>, times: array<string,float>}|null
+ */
+function moop_expression_series(array $samples): ?array
+{
+    $sum = []; $n = []; $val = [];
+    foreach ($samples as $s) {
+        $h = moop_expression_hours((string)($s['attrs']['time'] ?? ''));
+        if ($h === null) return null;
+        $g = $s['group_name'];
+        $sum[$g] = ($sum[$g] ?? 0) + $h; $n[$g] = ($n[$g] ?? 0) + 1;
+        foreach (MOOP_EXPRESSION_SERIES_COLUMNS as $c) $val[$c][$g][trim((string)($s['attrs'][$c] ?? ''))] = true;
+    }
+    $times = []; $at = [];
+    foreach ($sum as $g => $t) { $times[$g] = $t / $n[$g]; $at[sprintf('%.3f', $times[$g])][] = $g; }
+    if (count($at) < 3 || max(array_map('count', $at)) < 2) return null;
+    foreach (MOOP_EXPRESSION_SERIES_COLUMNS as $c) {
+        $of = [];
+        foreach ($val[$c] as $g => $vs) {
+            if (count($vs) !== 1) continue 2;                // differs within a group
+            $v = (string)array_key_first($vs);
+            if ($v === '') continue 2;                       // a group with no value
+            $of[$g] = $v;
+        }
+        foreach ($at as $gs) {                               // one group per series per time
+            $here = array_map(fn($g) => $of[$g], $gs);
+            if (count(array_unique($here)) !== count($here)) continue 2;
+        }
+        $names = array_values(array_unique($of));
+        if (count($names) < 2 || count($names) > MOOP_EXPRESSION_SERIES_MAX) continue;
+        return ['column' => $c, 'names' => $names, 'of' => $of, 'times' => $times];
+    }
+    return null;
+}
+
+/**
+ * A series' colour class. A name that says a colour gets it ("red light:dark" -> red), so the chart
+ * never draws red light in blue; the rest take the free colours in order, the first series grey (in
+ * these experiments the first in the file is the control). Colour-blind-safe set, css/parent.css. Pure.
+ *
+ * @param list<string> $names
+ * @return array<string,string> name => class
+ */
+function moop_expression_series_classes(array $names): array
+{
+    $out = []; $used = [];
+    foreach ($names as $nm) foreach (['red', 'green', 'blue'] as $c)
+        if (!isset($out[$nm]) && !in_array($c, $used, true) && preg_match('/\\b' . $c . '\\b/i', $nm)) { $out[$nm] = "expr-s-$c"; $used[] = $c; }
+    $free = array_values(array_diff(['grey', 'blue', 'orange', 'green', 'pink', 'red'], $used));
+    foreach ($names as $nm) if (!isset($out[$nm])) $out[$nm] = 'expr-s-' . (array_shift($free) ?? 'grey');
+    $ordered = []; foreach ($names as $nm) $ordered[$nm] = $out[$nm];   // in the series' own order
+    return $ordered;
+}
+
+/**
+ * Several series as small strips, one per series, its name beside it (Sofia chose this layout,
+ * 2026-12-03, over overlaid lines with a colour key: readable at a glance, no key to look up). All
+ * strips share the time range and the scale, so heights compare. '' when there is nothing to draw.
+ *
+ * @param array $groups from moop_expression_group_means()
+ * @param array $series from moop_expression_series()
+ */
+function moop_expression_series_html(array $groups, string $level, array $series, string $unit): string
+{
+    if (!$groups || in_array($level, ['off', 'no data'], true)) return '';
+    $t0 = min($series['times']); $t1 = max($series['times']);
+    $max = MOOP_EXPRESSION_SPARK_FLOOR;
+    foreach ($groups as $g) if ($g['mean'] !== null && $g['mean'] > $max) $max = $g['mean'];
+    $cls = moop_expression_series_classes($series['names']);
+    $html = '';
+    foreach ($series['names'] as $nm) {
+        $mine = array_values(array_filter($groups, fn($g) => ($series['of'][$g['group']] ?? null) === $nm));
+        $svg = moop_expression_timeline_svg($mine, $series['times'], $unit,
+                   ['h' => 14, 't0' => $t0, 't1' => $t1, 'max' => $max, 'class' => $cls[$nm], 'label' => $nm . ', time course.']);
+        // The hover names the column the series came from ("Sample type: pooled"), and shows a name the
+        // strip had to cut ("light:dark, then dark") in full.
+        $e = htmlspecialchars($nm, ENT_QUOTES);
+        $tip = htmlspecialchars(ucfirst(str_replace('_', ' ', $series['column'])) . ': ' . $nm, ENT_QUOTES);
+        $html .= '<div class="expr-series-row ' . $cls[$nm] . '"><span class="expr-series-name" title="' . $tip . '">' . $e . '</span>' . $svg . '</div>';
+    }
+    return '<div class="expr-series">' . $html . '</div>';
 }
 
 // ============================================================================
