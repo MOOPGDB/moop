@@ -270,6 +270,116 @@
     </div>
   </div>
 
+  <!-- Gene page picture: which tracks are drawn on gene pages (lib/gene_track_picture.php,
+       js/gene-track-picture-admin.js). Closed: set up once per assembly. -->
+  <div class="card adm-card mb-4" id="geneTrackPicture">
+    <div class="card-header adm-head" style="cursor: pointer;" data-bs-toggle="collapse" data-bs-target="#gtpBody">
+      <h5 class="mb-0">
+        <i class="fa fa-image"></i> Gene page picture
+        <small class="text-muted ms-2" style="font-size: 0.75rem;">(click to expand)</small>
+      </h5>
+    </div>
+    <div class="collapse" id="gtpBody">
+      <div class="card-body">
+        <p class="text-muted small mb-3">
+          Choose genome-browser tracks (ChIP-seq, methylation, ATAC…) to draw as a picture on this
+          assembly's gene pages, around the gene. Each track gets a <strong>fixed height and scale</strong>,
+          the same on every gene, so a tall peak means the same thing on every page. Only
+          <strong>public</strong> bigWig and grouped tracks can be chosen: one picture is drawn per gene
+          and shown to every visitor. The gene's own model is always drawn above the tracks.
+          <strong>Grouped tracks are the best choice:</strong> each is drawn as one row with its replicates
+          overlaid (where they agree, the signal is reproducible) and one input (control) file on top as a
+          see-through dark band, so colour above the band is enrichment over the control. The full data is one
+          click away in the genome browser.
+        </p>
+
+        <div class="row g-2 align-items-end mb-3">
+          <div class="col-md-6">
+            <label class="form-label small mb-1" for="gtpAssembly">Assembly</label>
+            <select class="form-select form-select-sm" id="gtpAssembly">
+              <option value="">Loading…</option>
+            </select>
+          </div>
+        </div>
+
+        <div id="gtpEditor" hidden>
+          <div class="row g-3 mb-3">
+            <div class="col-md-6">
+              <div class="form-check form-switch">
+                <input class="form-check-input" type="checkbox" id="gtpEnabled">
+                <label class="form-check-label" for="gtpEnabled">Show the picture on this assembly's gene pages</label>
+              </div>
+              <small class="text-muted">Off: the settings are kept, but no gene page shows the picture.</small>
+            </div>
+            <div class="col-md-6">
+              <div class="small mb-1">Region shown around the gene (follows the gene's strand)</div>
+              <div class="row g-2">
+                <div class="col-6">
+                  <label class="form-label small text-muted mb-0" for="gtpUp">Upstream (before the start), bp</label>
+                  <input type="number" class="form-control form-control-sm" id="gtpUp" min="0" step="500">
+                </div>
+                <div class="col-6">
+                  <label class="form-label small text-muted mb-0" for="gtpDown">Downstream (after the end), bp</label>
+                  <input type="number" class="form-control form-control-sm" id="gtpDown" min="0" step="500">
+                </div>
+              </div>
+              <small class="text-muted" id="gtpFlankHelp"></small>
+            </div>
+          </div>
+
+          <h6 class="mb-1">Tracks in the picture <span class="badge bg-secondary" id="gtpCount">0</span></h6>
+          <p class="text-muted small mb-2">
+            Top to bottom, as drawn. <strong>Scale maximum</strong> is the value at the top of the track:
+            anything higher is cut off and marked with a red line. Use the same maximum for tracks of the
+            same mark so they can be compared. To choose one, open a few typical genes in the genome
+            browser and note how high the peaks reach.
+          </p>
+          <div class="table-responsive mb-2">
+            <table class="table table-sm align-middle mb-0" id="gtpChosen">
+              <thead>
+                <tr>
+                  <th style="width:4.5rem;">Order</th>
+                  <th>Track</th>
+                  <th style="width:16rem;">Label in the picture</th>
+                  <th style="width:7rem;">Height (px)</th>
+                  <th style="width:7.5rem;">Scale maximum</th>
+                  <th style="width:3rem;"></th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <p class="text-muted small" id="gtpNone">No tracks chosen yet. Add some below.</p>
+
+          <div class="border rounded p-2 mb-3 bg-light">
+            <div class="row g-2 align-items-center mb-2">
+              <div class="col-md-6">
+                <input type="search" class="form-control form-control-sm" id="gtpSearch"
+                       placeholder="Find tracks to add: name, mark, stage, lab…" aria-label="Find tracks to add">
+              </div>
+              <div class="col-md-4">
+                <select class="form-select form-select-sm" id="gtpTechnique" aria-label="Technique">
+                  <option value="">All techniques</option>
+                </select>
+              </div>
+              <div class="col-md-2 small text-muted" id="gtpFound"></div>
+            </div>
+            <div style="max-height:260px;overflow-y:auto;">
+              <table class="table table-sm table-hover align-middle mb-0" id="gtpCandidates">
+                <tbody></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="d-flex align-items-center gap-2">
+            <button type="button" class="btn btn-sm btn-primary" id="gtpSave"><i class="fa fa-save"></i> Save</button>
+            <span class="small" id="gtpStatus" role="status"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <!-- Tracks Server Configuration -->
   <div class="card mb-4">
     <div class="card-header adm-head" style="cursor: pointer;" data-bs-toggle="collapse" data-bs-target="#tracksServerConfig">

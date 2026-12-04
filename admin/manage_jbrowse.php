@@ -247,6 +247,7 @@ $data = [
     'page_script' => [
         moop_url_base() . '/js/admin-utilities.js',
         moop_url_base() . '/js/jbrowse-admin.js',
+        moop_url_base() . '/js/gene-track-picture-admin.js',
     ],
 ];
 

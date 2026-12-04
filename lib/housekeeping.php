@@ -824,6 +824,8 @@ function housekeeping_snapshot_site_data(bool $persist = true) {
         // Home-page "What's new" items (Admin -> News, lib/home_panel.php). Missing until 2026-12-01 --
         // 17 items had never been backed up.
         $site_path . '/metadata/news.json'                      => 'metadata/news.json',
+        // Gene page picture tracks per assembly (Admin -> Manage JBrowse, lib/gene_track_picture.php).
+        $site_path . '/metadata/gene_page_tracks.json'          => 'metadata/gene_page_tracks.json',
         $users_file                                           => 'users.json',
         // Messages from visitors (tools/feedback.php, lib/feedback.php): next to users.json, may hold
         // email addresses. Missing until the first message -- the snapshot skips absent files.
