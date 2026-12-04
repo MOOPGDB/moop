@@ -150,9 +150,18 @@ stops php-fpm and the whole site stays down until someone restarts it by hand; w
 second, nginx gives up after 60 s and shows a 504 while a queued search is still running.
 Background: `notes/CAPACITY_TEST_2026-10-23.md`.
 
-**9. Install the JBrowse CLI** if you will use the genome browser — it builds the gene-name
-search index. See [Node.js and the JBrowse CLI](docs/INSTALL.md#nodejs-and-the-jbrowse-cli);
-without it the genome browser works but its search box finds nothing.
+**9. Install the JBrowse tools** if you will use the genome browser — the CLI builds the
+gene-name search index, and `jb2export` draws the gene page's genome-browser pictures through a
+small sandboxed service (`moop-jbimg`). One build, one install, every site on the host:
+
+```bash
+scripts/build_jbrowse_cli.sh ~/jbrowse-cli-build      # as yourself; needs network + ~1.3 GB free
+sudo scripts/install_jbrowse_cli.sh ~/jbrowse-cli-build
+```
+
+See [Node.js and the JBrowse tools](docs/INSTALL.md#nodejs-and-the-jbrowse-cli). Without them
+the genome browser works, but its search box finds nothing and gene pages have no track picture.
+Adding another MOOP site to this host later? Rerun the install, so its queue is watched.
 
 **10. Turn on HTTPS** once your site has a name with a certificate (nginx). Until then, logins
 and session cookies cross the network in cleartext. When `https://your-name/` answers with a
@@ -193,7 +202,7 @@ individual features rather than failing to start.
 | PHP `gd` (`php-gd`) | thumbnails of gene images (optional; without it, full-size images) |
 | **Composer** | JBrowse2 track authentication |
 | **samtools**, **bgzip**, **tabix** | genome and GFF indexing |
-| **Node.js 18+** and `@jbrowse/cli` | feature-name search (`jbrowse text-index`) |
+| **JBrowse bundle** (its own Node + `@jbrowse/cli` + `@jbrowse/img`, `scripts/build_jbrowse_cli.sh`) | feature-name search (`jbrowse text-index`); gene-page track pictures |
 | **BLAST+** | the BLAST tool |
 | **bigWigSummary** (UCSC kent) | RNA-seq Expression Explorer |
 | **primer3** (`scripts/install_primer3.sh`) | the primer designer |
@@ -540,7 +549,9 @@ tracks are generated per request.
 
 **Run it from the CLI, never through the web server** — see the read-only note above.
 Afterwards check `git status jbrowse2/` for anything of ours that was replaced, confirm
-tracks still render, and confirm the auth gateway still redirects a logged-out user.
+tracks still render, and confirm the auth gateway still redirects a logged-out user. Then move
+the CLI and `jb2export` to the same release (rebuild + reinstall the bundle, as in Quick Start
+step 9); `setup-check.php` warns while they differ.
 Full checklist: **[Upgrading JBrowse2](docs/JBrowse2/UPGRADING.md)**.
 
 ### JBrowse2 documentation

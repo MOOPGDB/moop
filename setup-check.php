@@ -540,6 +540,116 @@ if ($has_composer) {
 
 // ── Section 3: Composer Dependencies ────────────────────────────────────────
 
+// ── JBrowse release alignment + the genome-browser picture service ────────────────────────
+// The browser app (jbrowse2/), the CLI and jb2export come from separate installs; keep them on
+// ONE JBrowse release, or a picture can differ from what the browser shows (and a CLI index from
+// what the app reads). jb2export runs in the moop-jbimg service, never in php-fpm: it needs
+// executable memory for WebAssembly (bigWig/bgzip/BAM decoding), which SELinux denies the web
+// server -- see scripts/install_jbrowse_cli.sh and lib/jbimg.php.
+require_once __DIR__ . '/lib/jbimg.php';
+$jb_lib     = '/usr/local/lib/jbrowse-cli/lib/node_modules/@jbrowse';
+$jb_app_ver = trim((string)@file_get_contents("$base/jbrowse2/version.txt"), " \n\tv");
+$jb_pkg_ver = function (string $pkg) use ($jb_lib): string {
+    $j = json_decode((string)@file_get_contents("$jb_lib/$pkg/package.json"), true);
+    return (string)($j['version'] ?? '');
+};
+$jb_cli_ver = $jb_pkg_ver('cli');
+$jb_img_ver = $jb_pkg_ver('img');
+$jb_node    = trim((string)@shell_exec('/usr/local/bin/jbrowse-node --version 2>/dev/null'));
+$jb_rebuild = "scripts/build_jbrowse_cli.sh ~/jbrowse-cli-build   # versions follow jbrowse2/version.txt\n"
+            . "         sudo scripts/install_jbrowse_cli.sh ~/jbrowse-cli-build";
+if ($jb_cli_ver !== '' && $jb_app_ver !== '') {
+    $mismatch = array_filter(['CLI' => $jb_cli_ver, 'jb2export' => $jb_img_ver],
+                             fn($v) => $v !== '' && $v !== $jb_app_ver);
+    if ($mismatch) {
+        warn("JBrowse releases differ: browser app $jb_app_ver, "
+             . implode(', ', array_map(fn($k, $v) => "$k $v", array_keys($mismatch), $mismatch)),
+             "Rebuild the bundle after upgrading jbrowse2/, so all of them are one release:\n         $jb_rebuild");
+    } else {
+        pass("JBrowse $jb_app_ver: browser app, CLI" . ($jb_img_ver !== '' ? ', jb2export' : '') . " on one release");
+    }
+}
+if ($jb_node !== '' && (int)ltrim($jb_node, 'v') < 22) {
+    warn("Bundled Node $jb_node (/usr/local/bin/jbrowse-node) is out of security support",
+         "Rebuild -- the build takes the current Node LTS:\n         $jb_rebuild");
+}
+
+section("Genome-browser Pictures (gene page)");
+$jbimg_queue  = moop_jbimg_queue_dir(!empty($config['cache_path'])
+    ? $config['cache_path'] : ($config['organism_data'] ?? "$base/organisms") . '/.cache');
+$jbimg_status = moop_jbimg_service_status($jbimg_queue);
+if ($jb_img_ver === '') {
+    warn("jb2export not installed -- gene-page track pictures are off",
+         "Optional. The bundle from scripts/build_jbrowse_cli.sh includes it:\n         $jb_rebuild");
+} elseif (!$jbimg_status['ok']) {
+    warn("Picture service: " . $jbimg_status['why'],
+         "Install (or rerun, after adding a site to this host):\n         sudo scripts/install_jbrowse_cli.sh ~/jbrowse-cli-build");
+} elseif (trim((string)@shell_exec('systemctl is-active moop-jbimg.path 2>/dev/null')) !== 'active') {
+    warn("Picture service installed but moop-jbimg.path is not running",
+         "sudo systemctl enable --now moop-jbimg.path ; journalctl -u moop-jbimg");
+} else {
+    // End to end: draw a 2 kb made-up contig with one gene, from a bgzip+tabix GFF -- that read
+    // goes through WebAssembly, exactly what fails if the drawing ever runs under --jitless.
+    $fx  = "$jbimg_queue/selftest-" . bin2hex(random_bytes(6));
+    $bgz = moop_find_executable('bgzip');
+    $tbx = moop_find_executable('tabix');
+    $old_umask = umask(0007);
+    $made = @mkdir($fx, 02770);
+    umask($old_umask);
+    if (!$made) {
+        warn("Picture service: cannot write a test into $jbimg_queue",
+             "Run setup-check as a member of the web server's group, or as root.");
+    } elseif (!$bgz || !$tbx) {
+        warn("Picture service: test skipped (bgzip/tabix not found)");
+        @rmdir($fx);
+    } else {
+        mt_srand(7);
+        $seq = '';
+        for ($i = 0; $i < 2000; $i++) { $seq .= 'ACGT'[mt_rand(0, 3)]; }
+        file_put_contents("$fx/ref.fa", ">ctg1\n" . chunk_split($seq, 60, "\n"));
+        // .fai: name, length, offset, bases per line, bytes per line
+        file_put_contents("$fx/ref.fa.fai", "ctg1\t2000\t6\t60\t61\n");
+        file_put_contents("$fx/g.gff3", "ctg1\tmoop\tgene\t200\t1500\t.\t+\t.\tID=g1;Name=selfTestGene\n"
+            . "ctg1\tmoop\tmRNA\t200\t1500\t.\t+\t.\tID=g1.t1;Parent=g1\n"
+            . "ctg1\tmoop\texon\t200\t600\t.\t+\t.\tParent=g1.t1\n"
+            . "ctg1\tmoop\texon\t900\t1500\t.\t+\t.\tParent=g1.t1\n");
+        exec(escapeshellarg($bgz) . ' -f ' . escapeshellarg("$fx/g.gff3") . ' && '
+             . escapeshellarg($tbx) . ' -p gff ' . escapeshellarg("$fx/g.gff3.gz") . ' 2>&1', $o, $rc);
+        $loc = fn($p) => ['localPath' => $p, 'locationType' => 'LocalPathLocation'];
+        $t0  = microtime(true);
+        $res = $rc !== 0 ? ['ok' => false, 'error' => 'bgzip/tabix failed: ' . implode(' ', $o)]
+             : moop_jbimg_render([
+                'assembly' => 'selftest', 'loc' => 'ctg1:1-2000', 'width' => 600, 'format' => 'svg',
+                'config'   => [
+                    'assemblies' => [['name' => 'selftest', 'sequence' => [
+                        'type' => 'ReferenceSequenceTrack', 'trackId' => 'selftest-ref',
+                        'adapter' => ['type' => 'IndexedFastaAdapter',
+                                      'fastaLocation' => $loc("$fx/ref.fa"), 'faiLocation' => $loc("$fx/ref.fa.fai")]]]],
+                    'tracks' => [['type' => 'FeatureTrack', 'trackId' => 'genes', 'name' => 'Genes',
+                        'assemblyNames' => ['selftest'],
+                        'adapter' => ['type' => 'Gff3TabixAdapter', 'gffGzLocation' => $loc("$fx/g.gff3.gz"),
+                                      'index' => ['location' => $loc("$fx/g.gff3.gz.tbi")]]]],
+                ],
+                'session' => ['session' => ['name' => 'selftest', 'views' => [['type' => 'LinearGenomeView',
+                    'tracks' => [['type' => 'FeatureTrack', 'configuration' => 'genes',
+                                  'displays' => [['type' => 'LinearBasicDisplay', 'configuration' => 'genes-LinearBasicDisplay']]]]]]]],
+             ], 40, $jbimg_queue);
+        $secs = round(microtime(true) - $t0, 1);
+        array_map('unlink', glob("$fx/*") ?: []);
+        @rmdir($fx);
+        if (!empty($res['ok']) && strpos($res['data'] ?? '', 'selfTestGene') !== false) {
+            pass("Picture service draws (test gene from a bgzipped GFF, {$secs} s)");
+        } elseif (!empty($res['ok'])) {
+            warn("Picture service drew, but the test gene is missing from the picture",
+                 "journalctl -u moop-jbimg");
+        } else {
+            fail("Picture service: " . ($res['error'] ?? 'no result'),
+                 "journalctl -u moop-jbimg   (worker log)\n"
+                 . "         systemctl status moop-jbimg.path moop-jbimg.service");
+        }
+    }
+}
+
 section("Composer Dependencies");
 
 if (file_exists("$base/vendor/autoload.php")) {

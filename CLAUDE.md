@@ -516,6 +516,14 @@ any new host; `setup-check.php` verifies it.
   and uses `o+r` not `644` so a legitimately-660 file keeps its group-write bit.
   ⚠️ **The suites cannot catch this class** — they run as the repo owner, who reads 640 fine.
   Verify with a real URL (a gene page, plus a `.css`, which fails 403 rather than 500).
+- **jb2export cannot run in php-fpm — not with `--jitless`, not at all** (2026-12-04). JBrowse 4.3
+  decodes bigWig/bgzip/BAM with WebAssembly (so does Node's `fetch`); `--jitless` switches
+  WebAssembly off and every track draws "Error: fetch failed" — **with exit status 0**, so a
+  timing test "passes" on blank pictures (the 12-03 measurement did). Pictures go through the
+  `moop-jbimg` service (`lib/jbimg.php` → `scripts/jbimg_worker.mjs`), chosen over turning on
+  `httpd_execmem` for the whole web server. A failed track's red error text holds its signed
+  URL: the worker refuses such pictures. The CLI's text-index needs no WebAssembly; it stays
+  `--jitless` in php-fpm.
 - **php-fpm has `PrivateTmp`.** Anything exec'd from a web request gets its own `/tmp`,
   invisible from your shell. "It works in my terminal" proves nothing; pass an explicit
   temp/cache dir.
@@ -777,6 +785,11 @@ never from `site_config.php`):
    more: README "A New Site on Another Machine".
 9. **HTTPS** — once the site's name answers over https with a valid certificate,
    `sudo scripts/install_https_redirect.sh <hostname>` (README Quick Start step 10).
+10. **JBrowse tools** — `scripts/build_jbrowse_cli.sh ~/jbrowse-cli-build` then
+   `sudo scripts/install_jbrowse_cli.sh ~/jbrowse-cli-build` (README step 9): one bundle with its
+   own Node — the CLI (search index) + `jb2export` and the `moop-jbimg` picture service for EVERY
+   site on the host (rerun after adding a site). Versions follow `jbrowse2/version.txt`; rebuild
+   after upgrading JBrowse2. setup-check draws a test picture end to end.
    **Anything new that a fresh install needs must land in
    this list, the README Quick Start, `docs/INSTALL.md` and `setup-check.php` together** —
    the CSP lived only in this host's nginx.conf until 2026-10-28, so a new install would have

@@ -99,6 +99,20 @@ chmod -R a+rX jbrowse2/          # readable by any web server user, still not wr
 > host with `ps -o user=,comm= -C nginx` and `grep ^user /etc/nginx/nginx.conf`; do not
 > assume "the web server user" is one user.
 
+6. **Move the command-line tools to the same release.** The CLI (`jbrowse text-index`, the
+   gene search index) and `jb2export` (the gene page's genome-browser picture) are a separate
+   install in `/usr/local` — upgrading `jbrowse2/` does not touch them. Rebuild the bundle; its
+   versions follow `jbrowse2/version.txt` by default:
+
+```bash
+scripts/build_jbrowse_cli.sh ~/jbrowse-cli-build          # as yourself, needs ~1.3 GB free
+sudo scripts/install_jbrowse_cli.sh ~/jbrowse-cli-build
+php setup-check.php | grep -A3 -i "jbrowse\|picture"      # "on one release" + "Picture service draws"
+```
+
+   `setup-check.php` warns while the three differ. A picture drawn by one release and a browser
+   from another can disagree (track defaults and display names change between releases).
+
 ---
 
 ## Plugins

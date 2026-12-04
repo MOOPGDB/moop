@@ -24,7 +24,7 @@ added afterwards; MOOP degrades feature-by-feature rather than failing to start.
 | SQLite 3 CLI | database maintenance and debugging | yes, until you need it |
 | BLAST+ | the BLAST tool | yes — that tool is unavailable |
 | samtools, bgzip, tabix | genome/GFF indexing for JBrowse2 | yes — no genome browser |
-| Node.js 18+ / `@jbrowse/cli` | `jbrowse text-index` feature search | yes — no feature-name search |
+| JBrowse bundle (Node + `@jbrowse/cli` + `@jbrowse/img`, built by a script) | `jbrowse text-index` feature search; gene-page track pictures | yes — no feature-name search, no track pictures |
 | bigWigSummary | RNA-seq Expression Explorer | yes — that feature is unavailable |
 | primer3 | the primer designer | yes — that tool is unavailable |
 | jq | convenience for editing JSON by hand | yes |
@@ -39,7 +39,7 @@ added afterwards; MOOP degrades feature-by-feature rather than failing to start.
 - [SQLite 3](#sqlite-3)
 - [BLAST+](#blast)
 - [samtools, bgzip, tabix](#samtools-bgzip-and-tabix)
-- [Node.js and the JBrowse CLI](#nodejs-and-the-jbrowse-cli)
+- [Node.js and the JBrowse CLI (and jb2export)](#nodejs-and-the-jbrowse-cli)
 - [bigWigSummary](#bigwigsummary)
 - [primer3](#primer3)
 - [jq](#jq)
@@ -158,41 +158,68 @@ tabix --version
 
 ## Node.js and the JBrowse CLI
 
-Node 18+ is required by `@jbrowse/cli` (v20 recommended).
+(The anchor keeps its old name; this section covers both JBrowse tools.)
+
+MOOP uses two JBrowse command-line tools, installed together as one **bundle that carries its
+own Node** — so you do **not** need Node on the system (RHEL 9's `nodejs` is v20, out of
+security support since April 2026, and `jb2export` will not run on it at all: it needs Node 23+).
+
+| Tool | Used for | Runs as |
+|---|---|---|
+| `@jbrowse/cli` (`jbrowse`) | the gene search index (`jbrowse text-index`), GFF sorting | php-fpm, from admin pages, with `node --jitless` |
+| `@jbrowse/img` (`jb2export`) | the gene page's genome-browser picture (ChIP, methylation, ...) | the `moop-jbimg` systemd service — never php-fpm |
+
+Build the bundle as yourself (needs network and ~1.3 GB free; Node comes from nodejs.org,
+checked against its SHASUMS256), then install it:
 
 ```bash
-# Ubuntu/Debian
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
-sudo apt-get install -y nodejs
-
-# RHEL/CentOS/Rocky
-curl -fsSL https://rpm.nodesource.com/setup_20.x | sudo bash -
-sudo dnf install -y nodejs
-
-# Without root — nvm
-curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.40.3/install.sh | bash
-source ~/.nvm/nvm.sh && nvm install 20 && nvm use 20
-
-node --version    # v18+
-```
-
-Then build a self-contained bundle (Node plus the CLI) and install it where the web server
-is allowed to run it:
-
-```bash
-# from the MOOP root, as yourself (needs network; Node is checked against nodejs.org's SHASUMS)
-scripts/build_jbrowse_cli.sh                 # builds ~/jbrowse-cli-build
+# from the MOOP root
+scripts/build_jbrowse_cli.sh ~/jbrowse-cli-build
 sudo scripts/install_jbrowse_cli.sh ~/jbrowse-cli-build
 jbrowse --version
+php setup-check.php | grep -A3 -i "jbrowse\|picture"
 ```
 
-It lands in `/usr/local/bin` and `/usr/local/lib/jbrowse-cli/`, which is deliberate: anything
-inside the document root carries a label the web server may read but never *execute* under
-SELinux, so a CLI installed there works from your shell and fails from every admin page.
-(Until 2026-10-21 this page said to install it in `tools/jbrowse-cli/` — exactly that
-failure: no gene set got a search index. `setup-check.php` flags an old bundle there.) The
-bundle carries its own Node, so `node --version` above only matters for building it. To
-upgrade either, rebuild and rerun the install.
+**Small `/home`?** The build needs ~1.3 GB while it runs and leaves ~500 MB. Give it a
+directory on a bigger disk instead of `~/jbrowse-cli-build`. If that disk is the web root
+(as on the simrbase host: `/var/www/html`), use a **dot-directory at mode 700** — the nginx
+guard refuses dot-names, and nginx cannot read it anyway:
+
+```bash
+sudo install -d -o $USER -g $USER -m 700 /var/www/html/.smr-build
+scripts/build_jbrowse_cli.sh /var/www/html/.smr-build/jbrowse-cli-build
+sudo scripts/install_jbrowse_cli.sh /var/www/html/.smr-build/jbrowse-cli-build
+npm config set cache /var/www/html/.smr-build/npm-cache     # npm's own download cache too
+```
+
+The build takes the current Node LTS and the JBrowse release of the browser app
+(`jbrowse2/version.txt`) — override with `NODE_VERSION=`, `CLI_VERSION=`, `IMG_VERSION=`. Keep
+all three on one release: after [upgrading JBrowse2](JBrowse2/UPGRADING.md), rebuild and
+reinstall. `setup-check.php` warns while they differ.
+
+**Where it goes, and why.**
+
+- `/usr/local/bin` (`jbrowse`, `jbrowse-node`, `jb2export`) and `/usr/local/lib/jbrowse-cli/`.
+  Anything inside the document root carries a label the web server may read but never
+  *execute* under SELinux, so a CLI installed there works from your shell and fails from every
+  admin page. (Until 2026-10-21 this page said to install it in `tools/jbrowse-cli/` — exactly
+  that failure: no gene set got a search index. `setup-check.php` flags an old bundle there.)
+- **Why the picture needs a service.** JBrowse 4.3 reads bigWig, bgzip and BAM files through
+  WebAssembly, and so does Node's own `fetch`. That needs executable memory, which SELinux
+  denies the web server (`httpd_execmem` off). The CLI's workaround, `node --jitless`, turns
+  WebAssembly *off* — every track then draws "Error: fetch failed". Rather than give the whole
+  web server executable memory, the installer adds a small service that does only this:
+  - PHP drops a request into its site's queue, `{cache_path}/jbimg-queue/` (`lib/jbimg.php`);
+  - `moop-jbimg.path` starts `moop-jbimg.service` when one lands;
+  - the worker (`scripts/jbimg_worker.mjs`) draws one picture at a time (3–5 s, ~350 MB) as the
+    web user, sandboxed: reads only the system and each site's `organisms/`, writes only the
+    queues, cannot see users, keys or secrets; memory capped at 1.5 GB.
+  - It refuses any picture in which a track failed: `jb2export` draws a failed track as red
+    error text (with its signed URL) and still exits 0, so such a picture is never cached.
+- **Several sites on one host** share the service. The installer lists every MOOP checkout
+  under `/var/www/html` in `/etc/moop-jbimg.json`; after adding a site, **rerun the install**
+  (setup-check on the new site says so).
+- Logs: `journalctl -u moop-jbimg`. Status: `systemctl status moop-jbimg.path`.
 
 ## bigWigSummary
 
