@@ -86,6 +86,9 @@
             r.candidates.forEach(c => { candidates[c.trackId] = c; });
             chosen = r.settings.tracks.map(t => Object.assign({}, t));
             $id('gtpEnabled').checked = r.settings.enabled;
+            $id('gtpTitle').value = r.settings.title;
+            $id('gtpTitle').placeholder = limits.title_def;
+            $id('gtpTitle').maxLength = limits.title_max;
             $id('gtpUp').value = r.settings.upstream_bp;
             $id('gtpDown').value = r.settings.downstream_bp;
             $id('gtpUp').max = $id('gtpDown').max = limits.flank_max;
@@ -268,6 +271,7 @@
         status('muted', 'Saving…');
         const settings = {
             enabled: $id('gtpEnabled').checked,
+            title: $id('gtpTitle').value,
             upstream_bp: $id('gtpUp').value,
             downstream_bp: $id('gtpDown').value,
             tracks: chosen.map(t => ({ trackId: t.trackId, label: t.label, height_px: t.height_px, max: t.max })),
@@ -345,6 +349,7 @@
         $id('gtpSearch').addEventListener('input', renderCandidates);
         $id('gtpTechnique').addEventListener('change', renderCandidates);
         $id('gtpEnabled').addEventListener('change', markDirty);
+        $id('gtpTitle').addEventListener('input', markDirty);
         $id('gtpUp').addEventListener('input', markDirty);
         $id('gtpDown').addEventListener('input', markDirty);
         $id('gtpSave').addEventListener('click', save);

@@ -672,6 +672,16 @@ if (isset($__tsv)) {
     exit;
 }
 
+// Genome-browser picture of chosen tracks (ChIP etc.) around this gene, when the assembly has one
+// switched on (Admin -> Manage JBrowse -> Gene page picture). Only asks the cache; drawing happens
+// when the visitor presses Show picture (api/gene_track_picture.php). Assemblies without it: one
+// settings-file read. notes/GENE_PAGE_TRACK_IMAGE_PLAN_2026-12-03.md.
+$track_picture = null;
+if (!$genome_is_transcripts) {
+    require_once __DIR__ . '/../lib/gene_track_picture_draw.php';
+    $track_picture = moop_gtp_card($organism_name, $genome_accession, (string)$gene_set_name, $feature_uniquename);
+}
+
 // Render page using layout system
 echo render_display_page(
     __DIR__ . '/pages/parent.php',
@@ -679,6 +689,7 @@ echo render_display_page(
         'page_section' => $page_section,
         'image_section' => $image_section,
         'atlas_section' => $atlas_section,
+        'track_picture' => $track_picture,
         'compgen_section' => $compgen_section,
         'organism_name' => $organism_name,
         'feature_id' => $feature_id,
@@ -755,7 +766,8 @@ echo render_display_page(
             // gene with none.
             moop_url_base() . "/js/modules/copy-to-clipboard.js"
         ] + ($image_section ? [100 => moop_url_base() . "/js/modules/gene-images.js"] : [])
-          + ($atlas_section ? [101 => moop_url_base() . "/js/modules/spatial-atlas.js", 102 => moop_url_base() . "/js/modules/spatial-atlas-card.js"] : []),
+          + ($atlas_section ? [101 => moop_url_base() . "/js/modules/spatial-atlas.js", 102 => moop_url_base() . "/js/modules/spatial-atlas-card.js"] : [])
+          + ($track_picture ? [103 => moop_url_base() . "/js/modules/gene-track-picture.js"] : []),
         'inline_scripts' => [
             "const geneModelData = " . json_encode($gene_model, JSON_HEX_TAG) . ";",
             // json_encode, not addslashes(): addslashes() leaves `</script>` and line breaks

@@ -510,3 +510,65 @@ function moop_gtp_prune_cache(): array
     }
     return $out;
 }
+
+/**
+ * What the gene page's picture card needs, or null when this gene gets no card (picture off for the
+ * assembly, a chosen track gone, a transcript "genome", no location). Never draws: it only asks
+ * whether the picture is already in the cache, so a cached one can show the moment the card opens.
+ *
+ * @return array{title:string, cached:bool, rows:int, organism:string, assembly:string, gene_set:string,
+ *               gene:string, picture_url:string, download_url:string, browser_url:?string,
+ *               region:string, sources:array<int,array{text:string,url:string}>}|null
+ */
+function moop_gtp_card(string $organism, string $assembly, string $gene_set, string $gene): ?array
+{
+    if ($gene_set === '' || $gene === '' || !moop_gtp_valid_name($gene_set)) return null;
+    $s = moop_gtp_get($organism, $assembly);
+    if (!$s['enabled'] || !$s['tracks']) return null;
+    $state = moop_gtp_picture($organism, $assembly, $gene_set, $gene, false);
+    if (!empty($state['off'])) return null;
+
+    $config = ConfigManager::getInstance();
+    $asm_dir = rtrim($config->getPath('organism_data'), '/') . "/$organism/$assembly";
+    $loc = moop_feature_coords_loc("$asm_dir/$gene_set", $gene);
+    if (!$loc) return null;
+    $fai = "$asm_dir/" . genome_fasta_filename() . '.fai';
+    // The same region the picture shows, so the genome browser opens on what the visitor just saw.
+    $r = moop_gtp_region(['chr' => $loc['seqname'], 'start' => $loc['start'], 'end' => $loc['end'], 'strand' => $loc['strand']],
+                         $s['upstream_bp'], $s['downstream_bp'], is_file($fai) ? moop_gtp_chr_length($fai, $loc['seqname']) : null);
+    $region = "{$r['chr']}:{$r['start']}-{$r['end']}";
+
+    // Where each row's data comes from: the track sheet's own columns (experiment, lab, citation),
+    // one line per study, so the card cites the study without an extra setting to keep in step.
+    $sources = [];
+    $ids = [];
+    foreach ($s['tracks'] as $t) {
+        $ids[] = (string)$t['trackId'];
+        $def = moop_gtp_track_def($organism, $assembly, (string)$t['trackId'], (string)($t['file'] ?? ''));
+        $m = $def[0]['metadata']['google_sheets_metadata'] ?? [];
+        $cite = trim((string)($m['citation'] ?? ''));
+        $text = implode(' · ', array_filter([trim((string)($m['source'] ?? '')), trim((string)($m['experiment'] ?? ''))], 'strlen'));
+        if ($text === '' && $cite === '') continue;
+        $url = '';
+        if (preg_match('/^PMID:?\s*(\d+)$/i', $cite, $mm)) { $url = "https://pubmed.ncbi.nlm.nih.gov/{$mm[1]}/"; $cite = "PMID {$mm[1]}"; }
+        elseif (preg_match('#^(?:doi:\s*|https?://(?:dx\.)?doi\.org/)?(10\.\d{4,9}/\S+)$#i', $cite, $mm)) { $url = "https://doi.org/{$mm[1]}"; }
+        $key = $cite !== '' ? $cite : $text;
+        $sources[$key] = ['text' => $text !== '' ? $text : $cite, 'cite' => $cite !== $text ? $cite : '', 'url' => $url];
+    }
+
+    $q = ['organism' => $organism, 'assembly' => $assembly, 'gene_set' => $gene_set, 'gene' => $gene];
+    $api = moop_url('api/gene_track_picture.php');
+    return [
+        'title'        => $s['title'],
+        'cached'       => !empty($state['ok']),
+        'rows'         => count($s['tracks']),
+        'organism'     => $organism, 'assembly' => $assembly, 'gene_set' => $gene_set, 'gene' => $gene,
+        'picture_url'  => $api . '?' . http_build_query($q),
+        'download_url' => $api . '?' . http_build_query($q + ['download' => 1]),
+        // Every replicate and input of the chosen groups opens with them (sessionTrackId -> &tracks=).
+        'browser_url'  => moop_tool_on('genome_browser') ? moop_url('jbrowse2.php') . '?' . http_build_query(
+            ['organism' => $organism, 'assembly' => $assembly, 'loc' => $region, 'sessionTrackId' => implode(',', $ids)]) : null,
+        'region'       => $region,
+        'sources'      => array_values($sources),
+    ];
+}

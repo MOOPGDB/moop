@@ -310,6 +310,10 @@
                 <label class="form-check-label" for="gtpEnabled">Show the picture on this assembly's gene pages</label>
               </div>
               <small class="text-muted">Off: the settings are kept, but no gene page shows the picture.</small>
+              <label class="form-label small text-muted mb-0 mt-3 d-block" for="gtpTitle">Card title on the gene page</label>
+              <input type="text" class="form-control form-control-sm" id="gtpTitle">
+              <small class="text-muted">Say what the rows are. "Chromatin" fits histone marks, p300 and Pol II;
+                rows of RNA-seq or DNA methylation need other words.</small>
             </div>
             <div class="col-md-6">
               <div class="small mb-1">Region shown around the gene (follows the gene's strand)</div>

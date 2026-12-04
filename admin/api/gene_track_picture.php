@@ -57,6 +57,7 @@ if ($action === 'load') {
             'height_max' => MOOP_GTP_HEIGHT_MAX, 'height_def' => MOOP_GTP_HEIGHT_DEF,
             'flank_max'  => MOOP_GTP_FLANK_MAX,  'label_max'  => MOOP_GTP_LABEL_MAX,
             'min_width'  => MOOP_GTP_MIN_WIDTH_BP,
+            'title_def'  => MOOP_GTP_TITLE_DEF,  'title_max'  => MOOP_GTP_TITLE_MAX,
         ],
     ]);
 }

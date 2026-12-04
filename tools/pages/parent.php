@@ -689,6 +689,60 @@
         </div>
     </div>
     <?php endif; ?>
+<?php if (!empty($track_picture)):   /* at column 0, no blank line before: emits nothing at all when absent */
+        // Genome-browser picture of chosen tracks around this gene (tools/parent.php, moop_gtp_card()).
+        // Closed by default and drawn only when asked: js/modules/gene-track-picture.js shows a cached
+        // picture when the card opens, or draws it on Show picture (with a person check for anonymous
+        // visitors when the site has Turnstile on).
+        $__tp = $track_picture;
+        // The default title is translated; an admin's own title is site text (t_plain, CLAUDE.md 7b).
+        $__tp_title = $__tp['title'] === MOOP_GTP_TITLE_DEF ? t_plain('Chromatin around this gene') : t_plain($__tp['title']);
+?>
+    <!-- Genome-browser picture around this gene -->
+    <div class="card shadow-sm mb-4" id="pnav-trackpicture" data-nav-label="<?= htmlspecialchars($__tp_title) ?>">
+        <div class="card-header d-flex align-items-center flex-wrap">
+            <span class="collapse-section" data-bs-toggle="collapse" data-bs-target="#trackPictureSection" aria-expanded="false" aria-controls="trackPictureSection" role="button" aria-label="<?= t('Show or hide the genome browser picture') ?>" title="<?= t('Show or hide the genome browser picture') ?>">
+                <i class="fas fa-plus toggle-icon text-primary"></i>
+            </span>
+            <span class="ms-2 text-uppercase fw-semibold section-eyebrow"><?= htmlspecialchars($__tp_title) ?></span>
+            <?= help_modal_trigger('track-picture-help', '', 'Help: reading this picture') ?>
+            <span class="ms-2 text-muted small"><?= ($__tp['rows'] !== 1 ? t('%d tracks from the genome browser', $__tp['rows'])
+                                                                       : t('%d track from the genome browser', $__tp['rows'])) . "\n" ?></span>
+        </div>
+        <div class="collapse" id="trackPictureSection">
+            <?= '<div class="card-body gtp-card" data-picture="' . htmlspecialchars($__tp['picture_url']) . '" data-cached="' . ($__tp['cached'] ? '1' : '0')
+                . '" data-organism="' . htmlspecialchars($__tp['organism']) . '" data-assembly="' . htmlspecialchars($__tp['assembly'])
+                . '" data-gene-set="' . htmlspecialchars($__tp['gene_set']) . '" data-gene="' . htmlspecialchars($__tp['gene']) . '">' . "\n" ?>
+                <p class="small text-muted mb-2"><?= t('Each row is one track from the genome browser around this gene, on a fixed scale that is the same on every gene. This gene is the coloured model at the top; neighbouring genes are grey.') ?></p>
+                <div class="gtp-start mb-2">
+                    <button type="button" class="btn btn-sm moop-data-btn gtp-show"><i class="fas fa-image me-1"></i><?= t('Show picture') ?></button>
+                    <span class="small text-muted ms-2"><?= t('Drawn by the genome browser when asked; it takes a few seconds the first time.') ?></span>
+                </div>
+                <div class="gtp-busy small text-muted mb-2 d-none" role="status"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span><?= t('Drawing from the genome browser… a few seconds.') ?></div>
+                <div class="gtp-human mb-2 d-none">
+                    <p class="small mb-1"><?= t('Please confirm you are a person to draw this picture.') ?></p>
+                    <div class="gtp-human-box"></div>
+                </div>
+                <div class="gtp-error alert alert-warning small py-2 mb-2 d-none" role="alert"></div>
+                <div class="gtp-figure mb-2 d-none">
+                    <img class="gtp-img img-fluid border rounded" alt="<?= t('Genome browser tracks around %s', $__tp['gene']) ?>">
+                </div>
+                <div class="d-flex flex-wrap gap-2 align-items-center">
+                    <?php if ($__tp['browser_url'] !== null): ?>
+                    <a class="btn btn-sm moop-data-btn" href="<?= htmlspecialchars($__tp['browser_url']) ?>" target="_blank" rel="noopener" title="<?= t('Every replicate and input of these tracks, at this region; scroll and zoom from there') ?>"><i class="fas fa-external-link-alt me-1"></i><?= t('Open in genome browser') ?></a>
+                    <?php endif; ?>
+                    <a class="btn btn-sm moop-data-btn gtp-download d-none" href="<?= htmlspecialchars($__tp['download_url']) ?>" title="<?= t('The picture as an SVG file, which stays sharp at any size and opens in Illustrator or Inkscape') ?>"><i class="fas fa-download me-1"></i><?= t('Download SVG') ?></a>
+                    <span class="small text-muted font-monospace"><?= htmlspecialchars($__tp['region']) ?></span>
+                </div>
+                <?php if ($__tp['sources']): ?>
+                <p class="small text-muted mt-2 mb-0"><?= t('Data:') ?>
+                    <?php foreach ($__tp['sources'] as $__si => $__s): ?><?= $__si ? '; ' : '' ?><?= htmlspecialchars($__s['text']) ?><?php if ($__s['cite'] !== ''): ?> (<?= $__s['url'] !== '' ? '<a href="' . htmlspecialchars($__s['url']) . '" target="_blank" rel="noopener">' . htmlspecialchars($__s['cite']) . '</a>' : htmlspecialchars($__s['cite']) ?>)<?php endif; ?><?php endforeach; ?>
+                </p>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
+<?php endif; ?>
 <?php if (!empty($page_section['curations'])):   /* at column 0, no blank line before: emits nothing at all when absent */
         // PAGE: where this gene was published as expressed (curated, by anatomy term), and its ids in
         // other transcriptomes. Built in tools/parent.php from anatomy_expression.sqlite + crosswalk.sqlite.
@@ -1767,6 +1821,38 @@ if (!empty($image_section)) echo help_modal('gene-images-help', 'Images', [
         ['label' => 'Tap or click', 'text' => 'A thumbnail opens a larger view with its caption, genes, anatomy terms and credit.'],
     ]],
 ], ['intro' => 'Pictures of this gene\'s expression from published analyses.']);
+
+// Text agreed with Sofia 12-04 (notes/GENE_PAGE_TRACK_IMAGE_PLAN_2026-12-03.md, "The card's (i) text").
+if (!empty($track_picture)) echo help_modal('track-picture-help', $__tp_title, [
+    ['heading' => 'What the picture shows', 'cards' => [
+        ['label' => 'ChIP-seq signal', 'text' => 'Signals from experiments that map where proteins and chemical marks sit on the DNA (ChIP-seq), around this gene. Each row is one mark at one stage; the gene\'s exons are the boxes at the top.'],
+        ['label' => 'This gene and its neighbours', 'text' => 'This gene is drawn in colour, neighbouring genes in grey. The region reaches further upstream (before the gene\'s start) than downstream, because most regulatory DNA lies upstream and in introns.'],
+    ]],
+    ['heading' => 'How to read a row', 'cards' => [
+        ['label' => 'Two replicates', 'text' => 'The two replicates (repeat experiments) are drawn on top of each other, dark and light. Where they agree, the signal is reproducible; a peak in only one replicate is doubtful.'],
+        ['label' => 'Input (the see-through dark band)', 'text' => 'The control: DNA processed the same way without the antibody. Only colour rising clearly above the band means enrichment; signal at the band\'s level is background.'],
+        ['label' => 'Fixed scale', 'text' => 'Every row has a fixed scale, the same on every gene (written in its label), so a tall peak means the same thing on every page. A red line at the top means the signal goes higher than the scale.'],
+        ['label' => 'Blank in every row', 'text' => 'Blank in every row at once means no data there (a gap in the assembly, or DNA where reads cannot be placed), not "no mark".'],
+    ]],
+    ['heading' => 'The marks', 'cards' => [
+        ['label' => 'H3K4me3', 'text' => 'Active promoter: where transcription starts on a gene that is switched on (or ready to be).'],
+        ['label' => 'H3K27ac', 'text' => 'Active promoters and active enhancers.'],
+        ['label' => 'H3K4me1', 'text' => 'Enhancers, active or waiting ("primed"); also flanks active promoters.'],
+        ['label' => 'H3K36me3', 'text' => 'The body of a gene that is being transcribed; it builds up toward the gene\'s end.'],
+        ['label' => 'Pol II', 'text' => 'RNA polymerase II, the enzyme that makes the RNA: a peak at the start, spread over the body when the gene is transcribed.'],
+        ['label' => 'p300', 'text' => 'A coactivator that transcription factors recruit to DNA they are using: active enhancers and also active promoters.'],
+        ['label' => 'DNA methylation', 'text' => 'Bisulfite sequencing: percent of reads methylated at each CpG (0 to 100%). It reads 0 both where the DNA is unmethylated and where there are no reads.'],
+        ['label' => 'RNA-seq', 'text' => 'How much RNA is made, by strand.'],
+    ]],
+    ['heading' => 'What it cannot tell you', 'cards' => [
+        ['label' => 'Candidates, not proof', 'text' => 'A peak is a candidate regulatory element, not a proven one; proof needs an experiment, such as a reporter assay or a deletion.'],
+        ['label' => 'Not always this gene', 'text' => 'Enhancers can sit upstream, inside introns, downstream, or inside a neighbouring gene, and act through DNA looping, so the nearest gene is not necessarily the one they control.'],
+        ['label' => 'Weak antibodies', 'text' => 'Antibodies against p300 and Pol II enrich weakly: trust peaks seen in both replicates and clearly above the input.'],
+    ]],
+    ['heading' => 'More', 'cards' => [
+        ['label' => 'Open in genome browser', 'text' => 'Opens these tracks at this region with every replicate and input, to scroll, zoom or add other tracks. The study behind each row is listed under the picture.'],
+    ]],
+], ['intro' => 'Genome browser tracks around this gene, drawn on request.']);
 
 if (!empty($compgen_section)) echo help_modal('compgen-help', 'Orthologs in related species', [
     ['heading' => 'Across related species on this site', 'cards' => [

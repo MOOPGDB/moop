@@ -6,7 +6,7 @@
  *   metadata/gene_page_tracks.json
  *   {"version": 1,
  *    "assemblies": {"<organism>": {"<assembly>": {
- *        "enabled": true, "upstream_bp": 5000, "downstream_bp": 2000,
+ *        "enabled": true, "title": "Chromatin around this gene", "upstream_bp": 5000, "downstream_bp": 2000,
  *        "tracks": [{"trackId": "...", "file": "combo/x.json", "label": "...", "height_px": 60, "max": 2}, ...]}}}}
  *
  * Every track gets a FIXED y-range (0..max) and height, the same on every gene, so a tall bump means
@@ -32,6 +32,12 @@ const MOOP_GTP_UPSTREAM_DEF   = 5000;
 const MOOP_GTP_DOWNSTREAM_DEF = 2000;
 const MOOP_GTP_FLANK_MAX      = 50000;
 const MOOP_GTP_LABEL_MAX    = 60;
+/**
+ * The gene-page card's title, per assembly (Sofia 12-04). Not "DNA modification": histone marks, p300
+ * and Pol II are not DNA. An assembly showing RNA-seq or methylation rows wants its own words.
+ */
+const MOOP_GTP_TITLE_DEF    = 'Chromatin around this gene';
+const MOOP_GTP_TITLE_MAX    = 60;
 /** A short gene still gets a readable window (the renderer widens to this). */
 const MOOP_GTP_MIN_WIDTH_BP = 5000;
 
@@ -133,6 +139,7 @@ function moop_gtp_get(string $organism, string $assembly): array
     $one = moop_gtp_load_all()['assemblies'][$organism][$assembly] ?? null;
     return [
         'enabled'  => !empty($one['enabled']),
+        'title'    => trim((string)($one['title'] ?? '')) !== '' ? trim((string)$one['title']) : MOOP_GTP_TITLE_DEF,
         'upstream_bp'   => (int)($one['upstream_bp'] ?? MOOP_GTP_UPSTREAM_DEF),
         'downstream_bp' => (int)($one['downstream_bp'] ?? MOOP_GTP_DOWNSTREAM_DEF),
         'tracks'   => is_array($one['tracks'] ?? null) ? array_values($one['tracks']) : [],
@@ -201,6 +208,12 @@ function moop_gtp_validate(string $organism, string $assembly, array $in): array
         $flank[$k] = (int)$v;
     }
 
+    $title = trim(preg_replace('/\s+/', ' ', (string)($in['title'] ?? '')));
+    if ($title === '') $title = MOOP_GTP_TITLE_DEF;
+    if (mb_strlen($title) > MOOP_GTP_TITLE_MAX) {
+        $errors[] = 'The card title is longer than ' . MOOP_GTP_TITLE_MAX . ' characters.';
+    }
+
     $tracks = [];
     $seen   = [];
     $list   = is_array($in['tracks'] ?? null) ? array_values($in['tracks']) : [];
@@ -245,7 +258,7 @@ function moop_gtp_validate(string $organism, string $assembly, array $in): array
     }
     if ($errors) return ['ok' => false, 'errors' => $errors];
     return ['ok' => true, 'errors' => [], 'settings' => [
-        'enabled' => $enabled, 'upstream_bp' => $flank['upstream_bp'], 'downstream_bp' => $flank['downstream_bp'],
+        'enabled' => $enabled, 'title' => $title, 'upstream_bp' => $flank['upstream_bp'], 'downstream_bp' => $flank['downstream_bp'],
         'tracks' => $tracks,
     ]];
 }
