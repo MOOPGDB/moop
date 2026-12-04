@@ -36,7 +36,7 @@ require_once __DIR__ . '/jbrowse/track_urls.php';      // addTokenToAdapterUrls(
 require_once __DIR__ . '/jbrowse/gene_track_index.php';
 
 /** Bump when the drawing changes (colours, layout): every cached picture is then redrawn on demand. */
-const MOOP_GTP_RENDER_VERSION = 3;   // 2: no per-row legend; 3: a gap above each row's label (12-04)
+const MOOP_GTP_RENDER_VERSION = 4;   // 2: no per-row legend; 3: a gap above each row's label; 4: unit after the scale (12-04)
 const MOOP_GTP_WIDTH_PX       = 1100;
 /** Extra space above each row's label, added to the finished SVG (moop_gtp_space_rows()). */
 const MOOP_GTP_ROW_GAP_PX     = 10;
@@ -160,7 +160,7 @@ function moop_gtp_fingerprint(string $organism, string $assembly, string $gene_s
     foreach ($settings['tracks'] as $t) {
         $def = moop_gtp_track_def($organism, $assembly, (string)$t['trackId'], (string)($t['file'] ?? ''));
         if (!$def) return null;
-        $parts[] = [$t['trackId'], $t['label'], $t['height_px'], $t['max'], md5_file($def[2])];
+        $parts[] = [$t['trackId'], $t['label'], $t['height_px'], $t['max'], (string)($t['unit'] ?? ''), md5_file($def[2])];
     }
     $gff = moop_gtp_gene_track_file($organism, $assembly, $gene_set);
     clearstatcache(true, $gff);
@@ -307,8 +307,9 @@ function moop_gtp_build_request(string $organism, string $assembly, string $gene
             $adapter = moop_gtp_sign(['type' => 'MultiWiggleAdapter', 'subadapters' => $subs], $organism, $assembly);
             if (is_string($adapter)) return ['ok' => false, 'error' => $adapter];
             $what = $reps === 1 ? '1 replicate' : "$reps replicates";
+            $unit = trim((string)($t['unit'] ?? ''));
             $tracks[] = ['type' => 'MultiQuantitativeTrack', 'trackId' => $id,
-                'name' => "{$t['label']} · $what" . ($input ? ' + input' : '') . ' · scale 0–' . moop_gtp_num($max),
+                'name' => "{$t['label']} · $what" . ($input ? ' + input' : '') . ' · scale 0–' . moop_gtp_num($max) . ($unit !== '' ? " $unit" : ''),
                 'assemblyNames' => [$asm_name], 'adapter' => $adapter,
                 // Fixed scale must be on the TRACK config for a grouped track (a session min/max is ignored).
                 'displays' => [['type' => 'MultiLinearWiggleDisplay', 'displayId' => "$id-MultiLinearWiggleDisplay",
@@ -323,7 +324,7 @@ function moop_gtp_build_request(string $organism, string $assembly, string $gene
             $adapter = moop_gtp_sign($td['adapter'], $organism, $assembly);
             if (is_string($adapter)) return ['ok' => false, 'error' => $adapter];
             $tracks[] = ['type' => 'QuantitativeTrack', 'trackId' => $id,
-                'name' => "{$t['label']} · scale 0–" . moop_gtp_num($max),
+                'name' => "{$t['label']} · scale 0–" . moop_gtp_num($max) . (trim((string)($t['unit'] ?? '')) !== '' ? ' ' . trim((string)$t['unit']) : ''),
                 'assemblyNames' => [$asm_name], 'adapter' => $adapter,
                 'displays' => [['type' => 'LinearWiggleDisplay', 'displayId' => "$id-LinearWiggleDisplay", 'color' => $cols[0]]]];
             // A single bigWig's fixed scale is a SESSION constraint.

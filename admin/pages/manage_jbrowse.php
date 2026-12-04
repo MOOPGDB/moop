@@ -347,6 +347,7 @@
                   <th style="width:16rem;">Label in the picture</th>
                   <th style="width:7rem;">Height (px)</th>
                   <th style="width:7.5rem;">Scale maximum</th>
+                  <th style="width:6rem;">Unit</th>
                   <th style="width:3rem;"></th>
                 </tr>
               </thead>

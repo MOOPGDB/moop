@@ -159,6 +159,14 @@
             const max = el('td');
             const mi = numInput(t.max, { min: 0, step: 'any', placeholder: 'required' }, v => { t.max = v; });
             max.append(mi);
+            const unit = el('td');
+            const ui = el('input', 'form-control form-control-sm');
+            ui.maxLength = limits.unit_max;
+            ui.value = t.unit || '';
+            ui.placeholder = 'RPM, %…';
+            ui.title = 'How the bigWig values were made, e.g. RPM, CPM or %. Shown after the scale.';
+            ui.addEventListener('input', () => { t.unit = ui.value; markDirty(); });
+            unit.append(ui);
 
             const rm = el('td');
             const rb = el('button', 'btn btn-sm btn-outline-danger py-0 px-1');
@@ -167,7 +175,7 @@
             rb.addEventListener('click', () => { chosen.splice(i, 1); markDirty(); renderChosen(); renderCandidates(); });
             rm.append(rb);
 
-            tr.append(order, name, label, height, max, rm);
+            tr.append(order, name, label, height, max, unit, rm);
             tbody.append(tr);
         });
         $id('gtpCount').textContent = chosen.length + ' / ' + limits.max_tracks;
@@ -251,7 +259,7 @@
         const sameMax = chosen.find(t => candidates[t.trackId] && t.max
             && markOf(candidates[t.trackId].name) === markOf(c.name));
         chosen.push({ trackId: c.trackId, label: c.name, height_px: limits.height_def,
-                      max: sameMax ? sameMax.max : null });
+                      max: sameMax ? sameMax.max : null, unit: sameMax ? (sameMax.unit || '') : '' });
         markDirty();
         renderChosen();
         renderCandidates();
@@ -274,7 +282,7 @@
             title: $id('gtpTitle').value,
             upstream_bp: $id('gtpUp').value,
             downstream_bp: $id('gtpDown').value,
-            tracks: chosen.map(t => ({ trackId: t.trackId, label: t.label, height_px: t.height_px, max: t.max })),
+            tracks: chosen.map(t => ({ trackId: t.trackId, label: t.label, height_px: t.height_px, max: t.max, unit: t.unit || '' })),
         };
         post({ action: 'save', organism: current.organism, assembly: current.assembly,
                settings: JSON.stringify(settings) }).then(r => {

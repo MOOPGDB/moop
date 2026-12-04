@@ -7,7 +7,7 @@
  *   {"version": 1,
  *    "assemblies": {"<organism>": {"<assembly>": {
  *        "enabled": true, "title": "Chromatin around this gene", "upstream_bp": 5000, "downstream_bp": 2000,
- *        "tracks": [{"trackId": "...", "file": "combo/x.json", "label": "...", "height_px": 60, "max": 2}, ...]}}}}
+ *        "tracks": [{"trackId": "...", "file": "combo/x.json", "label": "...", "height_px": 60, "max": 2, "unit": "RPM"}, ...]}}}}
  *
  * Every track gets a FIXED y-range (0..max) and height, the same on every gene, so a tall bump means
  * the same thing on every page (autoscaling made a 0.35 track look as tall as a 4 one, 12-03 mockup).
@@ -32,6 +32,8 @@ const MOOP_GTP_UPSTREAM_DEF   = 5000;
 const MOOP_GTP_DOWNSTREAM_DEF = 2000;
 const MOOP_GTP_FLANK_MAX      = 50000;
 const MOOP_GTP_LABEL_MAX    = 60;
+/** The scale's unit, written after it in the row label ("scale 0–10 RPM"); optional, from how the bigWig was made. */
+const MOOP_GTP_UNIT_MAX     = 12;
 /**
  * The gene-page card's title, per assembly (Sofia 12-04). Not "DNA modification": histone marks, p300
  * and Pol II are not DNA. An assembly showing RNA-seq or methylation rows wants its own words.
@@ -247,9 +249,15 @@ function moop_gtp_validate(string $organism, string $assembly, array $in): array
             $errors[] = "Track $n (" . $label . '): set a scale maximum greater than 0.';
         }
 
+        // Unit of the scale (RPM, %, CPM...): as the bigWig was made -- the sheet has no column for it.
+        $unit = trim(preg_replace('/\s+/', ' ', (string)($t['unit'] ?? '')));
+        if (mb_strlen($unit) > MOOP_GTP_UNIT_MAX || ($unit !== '' && !preg_match('/^[\p{L}\p{N} %\/._-]+$/u', $unit))) {
+            $errors[] = "Track $n: the unit must be up to " . MOOP_GTP_UNIT_MAX . ' letters, numbers or % / . - (for example RPM, CPM or %).';
+        }
+
         // file: where the definition lives, from the server's own list (never from the browser).
         $tracks[] = ['trackId' => $id, 'file' => $candidates[$id]['file'], 'label' => $label,
-                     'height_px' => (int)$h, 'max' => (float)$max];
+                     'height_px' => (int)$h, 'max' => (float)$max, 'unit' => $unit];
     }
 
     $enabled = !empty($in['enabled']) && $in['enabled'] !== 'false';
