@@ -12,6 +12,6 @@ require_once __DIR__ . '/../lib/geoip.php';
 $r = moop_geoip_update(fn($m) => fwrite(STDERR, "$m\n"));
 if (!$r['ok']) { fwrite(STDERR, 'FAILED: ' . $r['error'] . "\n"); exit(1); }
 echo "Built " . moop_geoip_db_file() . " -- {$r['ranges']} ranges from {$r['source']}\n";
-foreach (['8.8.8.8', '132.66.42.126', 'WEB_HOST_IP'] as $ip) {
+foreach (['8.8.8.8', '132.66.42.126', '10.20.30.40'] as $ip) {
     echo "  $ip -> " . (moop_geoip_label(moop_geoip_lookup($ip)) ?: '(unknown)') . "\n";
 }

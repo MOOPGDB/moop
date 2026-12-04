@@ -3248,7 +3248,7 @@ ok(moop_geoip_key('1.0.0.1') === ['v4', 16777217] && moop_geoip_key('::ffff:1.0.
    'IPv4 as an integer, IPv4-mapped IPv6 as IPv4, IPv6 as 32 hex digits');
 ok(moop_geoip_next('v6', '0000000000000000000000000000ffff') === '00000000000000000000000000010000'
    && moop_geoip_next('v4', 255) === 256, 'the next address carries across bytes (ranges merge only when adjacent)');
-ok(moop_geoip_is_private('WEB_HOST_IP') && moop_geoip_is_private('127.0.0.1') && !moop_geoip_is_private('132.66.42.126'),
+ok(moop_geoip_is_private('172.16.40.7') && moop_geoip_is_private('127.0.0.1') && !moop_geoip_is_private('132.66.42.126'),
    'private and loopback addresses have no place on the map');
 ok(moop_geoip_country_name('US') === 'United States' && moop_geoip_country_name('IL') === 'Israel' && moop_geoip_country_name('QQ') === 'QQ',
    'country codes become names; an unknown code is shown as itself');
@@ -3265,13 +3265,13 @@ $_v = moop_metrics_visitors([
     $_vr(6, 'tools/parent.php', 'GET', 200, '6.6.6.6', 'PUBLIC', '', 'human', 'Schmidtea_mediterranea'),
     $_vr(7, 'tools/parent.php', 'GET', 200, '7.7.7.7', 'PUBLIC', '', 'human', 'Danio_rerio'),
     $_vr(8, 'index.php', 'GET', 200, '66.249.66.1', 'PUBLIC', '', 'google'),
-    $_vr(9, 'tools/organism.php', 'GET', 200, 'WEB_HOST_IP', 'IP_IN_RANGE', 'IP_USER_WEB_HOST_IP', '', 'Danio_rerio'),
+    $_vr(9, 'tools/organism.php', 'GET', 200, '172.16.40.7', 'IP_IN_RANGE', 'IP_USER_172.16.40.7', '', 'Danio_rerio'),
     $_vr(10, 'index.php', 'GET', 200, '8.8.4.4', 'COLLABORATOR', 'alice'),
     $_vr(11, 'index.php', 'GET', 200, '127.0.0.1'),
 ]);
 ok(count($_v['people']) === 5 && !isset($_v['people']['9.9.9.9']) && !isset($_v['people']['127.0.0.1']),
    'people = passed the check (old and new log lines), signed in, institute network; scrapers and this server are not');
-ok(($_v['people']['user:alice']['kind'] ?? '') === 'user' && ($_v['people']['WEB_HOST_IP']['kind'] ?? '') === 'internal'
+ok(($_v['people']['user:alice']['kind'] ?? '') === 'user' && ($_v['people']['172.16.40.7']['kind'] ?? '') === 'internal'
    && ($_v['crawlers']['google']['requests'] ?? 0) === 1, 'users keyed by name, the institute network by address, crawlers apart');
 ok(($_v['people']['5.5.5.5']['orgs'] ?? []) === ['Schmidtea_mediterranea' => 1] && ($_v['people']['5.5.5.5']['requests'] ?? 0) === 1,
    "the challenge page itself is not counted as a request; organism views are");
@@ -3426,7 +3426,7 @@ ok(moop_monitor_level(50, 60, 85) === 'good' && moop_monitor_level(60, 60, 85) =
    && moop_monitor_level(90, 60, 85) === 'critical' && moop_monitor_level(null, 60, 85) === 'unknown',
    'levels: below warn is good, at warn is warning, at crit is critical, no reading is unknown');
 $_rg = [['start' => '172.16.0.0', 'end' => '172.16.255.255']];
-ok(moop_monitor_ip_internal('WEB_HOST_IP', $_rg) && !moop_monitor_ip_internal('172.17.0.1', $_rg)
+ok(moop_monitor_ip_internal('172.16.40.7', $_rg) && !moop_monitor_ip_internal('172.17.0.1', $_rg)
    && !moop_monitor_ip_internal('not-an-ip', $_rg), 'internal = inside an auto-login range; garbage is never internal');
 $_tr = moop_monitor_traffic([
     ['req' => 10, 'bytes' => 100, 's429' => 1, 'cls' => ['page' => 6, 'static' => 4], 'ua' => ['browser' => 10], 'top_ips' => [['1.1.1.1', 7], ['2.2.2.2', 3]]],
@@ -3440,7 +3440,7 @@ ok(array_keys($_tr['ips']) === ['2.2.2.2', '1.1.1.1'] && $_tr['ips']['2.2.2.2'] 
 // server's own tests on 127.0.0.1 were counted as outside and reported as crawlers.
 ok(moop_monitor_ip_origin('127.0.0.1', $_rg) === 'self' && moop_monitor_ip_origin('172.16.9.9', $_rg, ['172.16.9.9']) === 'self'
    && moop_monitor_ip_origin('10.0.50.35', $_rg) === 'private' && moop_monitor_ip_origin('192.168.1.4', $_rg) === 'private'
-   && moop_monitor_ip_origin('WEB_HOST_IP', $_rg) === 'internal' && moop_monitor_ip_origin('8.8.8.8', $_rg) === 'internet'
+   && moop_monitor_ip_origin('172.16.40.7', $_rg) === 'internal' && moop_monitor_ip_origin('8.8.8.8', $_rg) === 'internet'
    && moop_monitor_ip_origin('not-an-ip', $_rg) === 'private',
    'origin: loopback = this server, 10.x/192.168.x = private network, auto-login = internal, public = internet; garbage never internet');
 $_trn = moop_monitor_traffic([
@@ -3507,7 +3507,7 @@ ok(strpos($_titles, 'tools/organism.php failed 1 time') !== false, '5xx errors a
 // private network — must say nothing. Internet traffic must be named, with the addresses.
 $_rg2 = [['start' => '172.16.0.0', 'end' => '172.16.255.255']];
 $_exp = fn($tr, $ts = false) => implode(' | ', array_column(moop_monitor_recommendations($_cap, ['by_script' => []], [], ['disks' => []], $tr, null, 50, $ts, $_rg2, 'in the last 24 hours'), 'title'));
-$_local = moop_monitor_traffic([['req' => 5500, 'ua' => ['script' => 5500], 'top_ips' => [['WEB_HOST_IP', 3600], ['127.0.0.1', 1850], ['10.0.50.35', 50]]]], $_rg2);
+$_local = moop_monitor_traffic([['req' => 5500, 'ua' => ['script' => 5500], 'top_ips' => [['172.16.40.7', 3600], ['127.0.0.1', 1850], ['10.0.50.35', 50]]]], $_rg2);
 $_mix = moop_monitor_traffic([['req' => 9, 'top_ips' => [['8.8.8.8', 9]]],
                               ['req' => 1, 'top_ips' => [], 'internet' => ['req' => 1, 'ua' => ['browser' => 1], 'top_ips' => [['9.9.9.9', 1]]]]], $_rg2);
 ok(!$_mix['internet']['measured'] && $_mix['internet']['req'] === 10 && $_mix['internet']['ips']['8.8.8.8'] === 9,
@@ -3547,7 +3547,7 @@ $_mk = fn($script, $org, $who, $level = 'PUBLIC', $asm = '', $gs = '', $status =
 $_us = moop_metrics_usage([
     $_mk('tools/parent.php', 'Nv', '1.1.1.1', 'PUBLIC', 'A1', 'G1'),
     $_mk('tools/parent.php', 'Nv', '1.1.1.1', 'PUBLIC', 'A1', 'G1'),
-    $_mk('tools/organism.php', 'Nv', 'WEB_HOST_IP', 'IP_IN_RANGE'),
+    $_mk('tools/organism.php', 'Nv', '172.16.40.7', 'IP_IN_RANGE'),
     $_mk('tools/annotation_search_ajax.php', 'Sm', '2.2.2.2'),
     $_mk('tools/multi_organism.php', 'Nv,Sm', '3.3.3.3'),
     $_mk('tools/organism.php', 'Nv', '4.4.4.4', 'PUBLIC', '', '', 404),

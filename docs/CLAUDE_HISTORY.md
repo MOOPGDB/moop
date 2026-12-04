@@ -80,7 +80,7 @@ shows: keep it that way, don't add a log nobody reads.
   `*.stowers.org` cert (to 2027-04-12, chain verifies); IT changed the tracks server's CORS to
   accept both origins. Port 80 now 301s browsers to `https://simrbase-dev.stowers.org$request_uri`
   — `scripts/install_https_redirect.sh <hostname>`; setup-check reports it. **This machine's own
-  addresses stay on http** (127.0.0.1, ::1, WEB_HOST_IP): the System Monitor's fpm-status,
+  addresses stay on http** (127.0.0.1, ::1, <web host IP>): the System Monitor's fpm-status,
   `render_compare.php` and the page audit call `http://127.0.0.1/` — a 301 there would break them
   silently. To test the redirect from here, use another loopback source:
   `curl -sI --interface 127.0.0.2 -H 'Host: simrbase-dev.stowers.org' http://127.0.0.1/moop/`.

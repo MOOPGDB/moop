@@ -10,7 +10,7 @@
  * If puppeteer's Chrome download fails, install with PUPPETEER_SKIP_DOWNLOAD=1 and set
  * PUPPETEER_EXECUTABLE_PATH, or rely on a Chrome already in ~/.cache/puppeteer.
  *
- * base: http://WEB_HOST_IP/moop (default — IP_IN_RANGE auto-login, full data) or
+ * base: http://<this host's LAN IP>/moop (default, found at run time — IP_IN_RANGE auto-login, full data) or
  *       http://127.0.0.1/moop (outside the auto-login range = the anonymous PUBLIC view).
  * Exit 1 if any page is flagged.
  *
@@ -26,7 +26,9 @@ const os = require('os');
 const args = process.argv.slice(2);
 const outIdx = args.indexOf('--out');
 const OUT = outIdx >= 0 ? args.splice(outIdx, 2)[1] : null;
-const BASE = args[0] || 'http://WEB_HOST_IP/moop';
+// Default: this machine's own LAN address (first non-internal IPv4), so no address is kept in the repo.
+const LAN_IP = Object.values(os.networkInterfaces()).flat().find(i => i && i.family === 'IPv4' && !i.internal);
+const BASE = args[0] || `http://${LAN_IP ? LAN_IP.address : '127.0.0.1'}/moop`;
 const O = 'Nematostella_vectensis', A = 'GCA_033964005.1', G = 'NV2';
 const PAGES = [
   ['home', '/index.php'],
