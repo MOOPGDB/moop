@@ -73,6 +73,8 @@
         }
         dirty = false;
         status('muted', '');
+        $id('gtpTestPicture').hidden = true;         // a test picture belongs to the assembly it was drawn for
+        testStatus('muted', '');
         if (!key) { $id('gtpEditor').hidden = true; current = null; return; }
         const [organism, assembly] = key.split('/');
         status('muted', 'Loading tracks…');
@@ -292,6 +294,46 @@
             + (s.tracks.length ? (s.enabled ? '  (on, ' : '  (off, ') + s.tracks.length + ' tracks)' : '');
     }
 
+    // ── test picture + picture cache ───────────────────────────────────────
+
+    function testStatus(kind, msg) {
+        const s = $id('gtpTestStatus');
+        s.className = 'small mb-2 text-' + kind;
+        s.textContent = msg;
+    }
+
+    function testPicture() {
+        if (!current) return;
+        const gene = $id('gtpTestGene').value.trim();
+        if (!gene) { testStatus('danger', 'Type a gene ID first.'); return; }
+        if (dirty) { testStatus('warning', 'Save first: the test draws the saved settings.'); return; }
+        const btn = $id('gtpTest');
+        btn.disabled = true;
+        testStatus('muted', 'Drawing from the genome browser… a few seconds.');
+        const t0 = Date.now();
+        post({ action: 'preview', organism: current.organism, assembly: current.assembly, gene: gene }).then(r => {
+            btn.disabled = false;
+            const box = $id('gtpTestPicture');
+            if (!r.ok) { box.hidden = true; testStatus('danger', r.error || (r.errors || ['Not drawn.']).join(' ')); return; }
+            const img = el('img', 'img-fluid');
+            img.alt = 'Genome-browser tracks around ' + r.gene;
+            img.src = 'data:image/svg+xml;base64,' + r.svg;
+            box.replaceChildren(img);
+            box.hidden = false;
+            testStatus('success', r.gene + ' (' + r.gene_set + '): '
+                + (r.drawn ? 'drawn in ' + (r.ms / 1000).toFixed(1) + ' s.' : 'already drawn, shown from the cache.')
+                + ' ' + ((Date.now() - t0) / 1000).toFixed(1) + ' s in all.');
+        });
+    }
+
+    function clearPictures() {
+        if (!current) return;
+        post({ action: 'clear', organism: current.organism, assembly: current.assembly }).then(r => {
+            if (!r.ok) { testStatus('danger', r.error || 'Not done.'); return; }
+            testStatus('success', r.removed === 1 ? '1 picture forgotten.' : r.removed + ' pictures forgotten.');
+        });
+    }
+
     // ── wiring ─────────────────────────────────────────────────────────────
 
     function init() {
@@ -306,6 +348,9 @@
         $id('gtpUp').addEventListener('input', markDirty);
         $id('gtpDown').addEventListener('input', markDirty);
         $id('gtpSave').addEventListener('click', save);
+        $id('gtpTest').addEventListener('click', testPicture);
+        $id('gtpClear').addEventListener('click', clearPictures);
+        $id('gtpTestGene').addEventListener('keydown', e => { if (e.key === 'Enter') testPicture(); });
         window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
     }
     // Works whether this file runs before or after the page finished parsing.

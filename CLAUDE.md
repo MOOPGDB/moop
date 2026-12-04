@@ -450,6 +450,8 @@ Current tasks (`run_housekeeping()`):
 - `monitor_publish_wanted` — writes `{cache}/nginx_wanted.json` (the auto-login IP ranges) for
   the System Monitor's root collector, which applies it to the nginx rate-limit exemptions. Also
   written on every Site Configuration save. (`lib/system_monitor.php`, `scripts/moop_monitor.py`)
+- `gene_track_pictures_prune` — drops gene-page genome-browser pictures older than 30 days
+  (`{cache}/gene_track_pictures/`, `lib/gene_track_picture_draw.php`); redrawn when next asked for.
 - `request_metrics_retention` — deletes `{cache}/metrics/requests-*.tsv` older than 30 days
   (the per-request log names users and addresses; `lib/request_metrics.php`).
 

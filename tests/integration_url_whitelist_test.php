@@ -12,9 +12,10 @@ if (PHP_SAPI !== 'cli') { http_response_code(403); exit("CLI only\n"); }   // ne
  * Run: php tests/integration_url_whitelist_test.php
  */
 
+require_once __DIR__ . '/../includes/config_init.php';   // ConfigManager + loadJsonFile() + moop_url_base()
 require_once __DIR__ . '/../includes/ConfigManager.php';
 require_once __DIR__ . '/../lib/jbrowse/track_token.php';
-require_once __DIR__ . '/../api/jbrowse2/config.php';
+require_once __DIR__ . '/../lib/jbrowse/track_urls.php';   // the signing rules (moved out of api/jbrowse2/config.php 2026-12-04)
 
 // Initialize
 $config = ConfigManager::getInstance();

@@ -7,7 +7,7 @@
  *   {"version": 1,
  *    "assemblies": {"<organism>": {"<assembly>": {
  *        "enabled": true, "upstream_bp": 5000, "downstream_bp": 2000,
- *        "tracks": [{"trackId": "...", "label": "...", "height_px": 60, "max": 2}, ...]}}}}
+ *        "tracks": [{"trackId": "...", "file": "combo/x.json", "label": "...", "height_px": 60, "max": 2}, ...]}}}}
  *
  * Every track gets a FIXED y-range (0..max) and height, the same on every gene, so a tall bump means
  * the same thing on every page (autoscaling made a 0.35 track look as tall as a 4 one, 12-03 mockup).
@@ -65,6 +65,47 @@ function moop_gtp_input_part(array $track): ?array
 /** Track folders whose tracks can be drawn as a fixed-scale signal. */
 const MOOP_GTP_TRACK_DIRS = ['bigwig' => 'bigWig', 'combo' => 'Grouped'];
 
+/**
+ * May this track definition be drawn? PUBLIC, and a quantitative signal: a grouped bigWig set
+ * (MultiQuantitativeTrack) from combo/, or a single bigWig from bigwig/. The picker lists only these,
+ * and the renderer asks again at draw time (access can change after a track was chosen).
+ */
+function moop_gtp_choosable(array $t, string $dir): bool
+{
+    if ((string)($t['trackId'] ?? '') === '' || moop_jbrowse_track_access($t) !== 'PUBLIC') return false;
+    if ($dir === 'combo')  return ($t['type'] ?? '') === 'MultiQuantitativeTrack';
+    if ($dir === 'bigwig') return !empty($t['adapter']['bigWigLocation']);
+    return false;
+}
+
+/**
+ * One chosen track's definition, re-checked: [definition, folder, path] or null when it is gone or no
+ * longer choosable. $file is the "bigwig/x.json" the settings recorded at save time (file names are
+ * NOT always the trackId -- Congeria's are hashed ids); without it, or if it moved, both folders are
+ * searched.
+ */
+function moop_gtp_track_def(string $organism, string $assembly, string $trackId, string $file = ''): ?array
+{
+    $base = rtrim(ConfigManager::getInstance()->getPath('metadata_path'), '/')
+          . "/jbrowse2-configs/tracks/$organism/$assembly";
+    $check = function (string $dir, string $f) use ($trackId): ?array {
+        $t = is_file($f) ? loadJsonFile($f, []) : [];
+        if (($t['trackId'] ?? '') !== $trackId) return null;
+        return moop_gtp_choosable($t, $dir) ? [$t, $dir, $f] : [];       // [] = found but not choosable
+    };
+    if (preg_match('#^(bigwig|combo)/([A-Za-z0-9._-]+\.json)$#', $file, $m) && $m[2][0] !== '.') {
+        $r = $check($m[1], "$base/$file");
+        if ($r !== null) return $r ?: null;
+    }
+    foreach (array_keys(MOOP_GTP_TRACK_DIRS) as $dir) {               // recorded file gone or renamed
+        foreach (glob("$base/$dir/*.json") ?: [] as $f) {
+            $r = $check($dir, $f);
+            if ($r !== null) return $r ?: null;
+        }
+    }
+    return null;
+}
+
 function moop_gtp_file(): string
 {
     return rtrim(ConfigManager::getInstance()->getPath('metadata_path'), '/') . '/gene_page_tracks.json';
@@ -114,10 +155,7 @@ function moop_gtp_candidates(string $organism, string $assembly): array
         foreach (glob("$base/$dir/*.json") ?: [] as $file) {
             $t = loadJsonFile($file, []);
             $id = (string)($t['trackId'] ?? '');
-            if ($id === '' || moop_jbrowse_track_access($t) !== 'PUBLIC') continue;
-            // A combo must be quantitative (a grouped bigWig set), not some other multi-track.
-            if ($dir === 'combo' && ($t['type'] ?? '') !== 'MultiQuantitativeTrack') continue;
-            if ($dir === 'bigwig' && empty($t['adapter']['bigWigLocation'])) continue;
+            if (!moop_gtp_choosable($t, $dir)) continue;
             $g = $t['metadata']['google_sheets_metadata'] ?? [];
             $out[$id] = [
                 'trackId'   => $id,
@@ -196,7 +234,9 @@ function moop_gtp_validate(string $organism, string $assembly, array $in): array
             $errors[] = "Track $n (" . $label . '): set a scale maximum greater than 0.';
         }
 
-        $tracks[] = ['trackId' => $id, 'label' => $label, 'height_px' => (int)$h, 'max' => (float)$max];
+        // file: where the definition lives, from the server's own list (never from the browser).
+        $tracks[] = ['trackId' => $id, 'file' => $candidates[$id]['file'], 'label' => $label,
+                     'height_px' => (int)$h, 'max' => (float)$max];
     }
 
     $enabled = !empty($in['enabled']) && $in['enabled'] !== 'false';

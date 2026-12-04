@@ -5864,6 +5864,25 @@ ok($_i['base_url'] === 'https://demo.example.org' && $_i['title'] === 'Demo'
 @unlink("$_d/config/config_editable.json"); @rmdir("$_d/config"); @rmdir($_d); @rmdir(dirname($_d));
 
 // ----------------------------------------------------------------------------
+// Gene page picture: row spacing added to jb2export's SVG, and region by strand (lib/gene_track_picture_draw.php)
+echo "\nGene page picture\n";
+require_once __DIR__ . '/../lib/gene_track_picture_draw.php';
+$_row = fn($y) => '<g transform="translate(0 ' . $y . ')"><g transform="translate(0 18)"><path/></g></g>';
+$_svg = '<svg width="1100" height="300" xmlns="http://www.w3.org/2000/svg" viewBox="0,0,1200,300"><rect width="1200" height="300" fill="#fff"></rect>'
+      . $_row(0) . $_row(113) . $_row(176) . '</svg>';
+$_sp = moop_gtp_space_rows($_svg, 3, 10);
+ok(strpos($_sp, 'translate(0 0)"><g') !== false && strpos($_sp, 'translate(0 123)"><g') !== false
+   && strpos($_sp, 'translate(0 196)"><g') !== false, 'row k moves down k x gap (first row stays)');
+ok(strpos($_sp, 'height="320"') !== false && strpos($_sp, 'viewBox="0,0,1200,320"') !== false
+   && strpos($_sp, '<rect width="1200" height="320"') !== false, 'the picture and its background grow by (rows-1) x gap');
+ok(moop_gtp_space_rows($_svg, 4, 10) === $_svg, 'a row count that does not match (another JBrowse layout) leaves the picture unchanged');
+ok(moop_gtp_region(['chr' => 'c', 'start' => 10000, 'end' => 20000, 'strand' => '+'], 5000, 2000, null) === ['chr' => 'c', 'start' => 5000, 'end' => 22000]
+   && moop_gtp_region(['chr' => 'c', 'start' => 10000, 'end' => 20000, 'strand' => '-'], 5000, 2000, null) === ['chr' => 'c', 'start' => 8000, 'end' => 25000],
+   'upstream is before the START on + and after the END on - (the region flips with the strand)');
+ok(moop_gtp_region(['chr' => 'c', 'start' => 100, 'end' => 300, 'strand' => '+'], 0, 0, 4000) === ['chr' => 'c', 'start' => 1, 'end' => 4000],
+   'a short gene is widened, but never past the ends of its sequence');
+
+// ----------------------------------------------------------------------------
 echo "\n" . str_repeat('-', 60) . "\n";
 echo "Smoke tests: $PASS passed, $FAIL failed\n";
 if ($FAIL > 0) {

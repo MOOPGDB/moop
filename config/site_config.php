@@ -795,6 +795,7 @@ AATGCGTCCACAACAGTTATCAATCAA',
         'api/v1/domain_genes.php', 'api/v1/pathway_genes.php', 'api/v1/gene_annotations.php', 'api/v1/sequences.php',
         'api/v1/search.php', 'api/v1/human_genes.php', 'api/v1/nearby_genes.php', 'api/v1/anatomy_genes.php',
         'api/v1/expression_genes.php', 'api/v1/blast.php', 'api/v1/primer_maker.php', 'api/v1/primer_blast.php',
+        'api/gene_track_picture.php',   // gene page picture: a drawing takes 3-5 s + ~300 MB (moop-jbimg)
     ],
 
     // ======== CLOUDFLARE TURNSTILE (bot protection) ========

@@ -116,6 +116,12 @@ function housekeeping_task_registry(): array {
             'desc'  => 'Writes the auto-login IP ranges for the System Monitor collector, which keeps the nginx rate-limit exemptions in step with them.',
         ],
         [
+            'name'  => 'gene_track_pictures_prune',
+            'fn'    => 'housekeeping_gene_track_pictures_prune',
+            'label' => 'Gene page pictures: drop old ones',
+            'desc'  => 'Deletes gene-page genome-browser pictures drawn more than 30 days ago; each is redrawn the next time a visitor asks for it (which also picks up a track file replaced under the same name).',
+        ],
+        [
             'name'  => 'request_metrics_retention',
             'fn'    => 'housekeeping_request_metrics_retention',
             'label' => 'Request log: daily summaries + pruning',
@@ -634,6 +640,15 @@ function housekeeping_request_metrics_retention() {
     $deleted = moop_metrics_prune();
     if ($deleted > 0) {
         error_log("MOOP housekeeping: pruned $deleted request log file(s) older than " . MOOP_METRICS_RETENTION_DAYS . ' days');
+    }
+}
+
+/** Gene page pictures (lib/gene_track_picture_draw.php): drop pictures older than MOOP_GTP_CACHE_DAYS. */
+function housekeeping_gene_track_pictures_prune() {
+    require_once __DIR__ . '/gene_track_picture_draw.php';
+    $r = moop_gtp_prune_cache();
+    if ($r['removed'] > 0) {
+        error_log("MOOP housekeeping: dropped {$r['removed']} gene page picture file(s) older than " . MOOP_GTP_CACHE_DAYS . ' days');
     }
 }
 

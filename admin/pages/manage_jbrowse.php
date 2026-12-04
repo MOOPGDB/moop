@@ -375,6 +375,29 @@
             <button type="button" class="btn btn-sm btn-primary" id="gtpSave"><i class="fa fa-save"></i> Save</button>
             <span class="small" id="gtpStatus" role="status"></span>
           </div>
+
+          <!-- Test with the SAVED settings (drawn before "Show on gene pages" is on) + empty this assembly's picture cache. -->
+          <div class="border-top mt-3 pt-3">
+            <h6 class="mb-1">Test the picture</h6>
+            <p class="small text-muted mb-2">Draws one gene with the <strong>saved</strong> settings, so you can check heights and
+              scales before turning the picture on. Pictures are kept once drawn; they are redrawn by themselves after a
+              settings change, a track-sheet edit or a gene-set reload. Use <em>Redraw all pictures</em> when a track's data file
+              was replaced under the same name.</p>
+            <div class="row g-2 align-items-end mb-2">
+              <div class="col-md-4">
+                <label class="form-label small text-muted mb-0" for="gtpTestGene">Gene ID</label>
+                <input type="text" class="form-control form-control-sm" id="gtpTestGene" placeholder="e.g. a gene of this assembly">
+              </div>
+              <div class="col-md-8 d-flex gap-2 flex-wrap">
+                <button type="button" class="btn btn-sm btn-outline-primary" id="gtpTest"><i class="fa fa-image"></i> Draw test picture</button>
+                <button type="button" class="btn btn-sm btn-outline-secondary" id="gtpClear"
+                        data-confirm="Forget every drawn picture of this assembly? Each is redrawn the next time a visitor asks for it.">
+                  <i class="fa fa-sync-alt"></i> Redraw all pictures</button>
+              </div>
+            </div>
+            <div class="small mb-2" id="gtpTestStatus" role="status"></div>
+            <div id="gtpTestPicture" class="border rounded bg-white" hidden></div>
+          </div>
         </div>
       </div>
     </div>
