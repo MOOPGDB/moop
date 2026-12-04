@@ -726,6 +726,14 @@
                 <div class="gtp-error alert alert-warning small py-2 mb-2 d-none" role="alert"></div>
                 <div class="gtp-figure mb-2 d-none">
                     <img class="gtp-img img-fluid border rounded" alt="<?= t('Genome browser tracks around %s', $__tp['gene']) ?>">
+                    <?php /* One key for every row, instead of JBrowse's legend repeated on each row over the data
+                             (turned off 12-04). Grey swatches: each mark has its own colour. */ ?>
+                    <p class="gtp-key small text-muted mt-1 mb-0">
+                        <span class="gtp-sw gtp-sw-rep1" aria-hidden="true"></span><?= t('replicate 1') ?>
+                        <span class="gtp-sw gtp-sw-rep2 ms-2" aria-hidden="true"></span><?= t('replicate 2') ?>
+                        <span class="gtp-sw gtp-sw-input ms-2" aria-hidden="true"></span><?= t('dark shading: control without antibody (background)') ?>
+                        <span class="gtp-sw gtp-sw-clip ms-2" aria-hidden="true"></span><?= t('red line at the top: signal above the scale') . "\n" ?>
+                    </p>
                 </div>
                 <div class="d-flex flex-wrap gap-2 align-items-center">
                     <?php if ($__tp['browser_url'] !== null): ?>
@@ -1830,7 +1838,7 @@ if (!empty($track_picture)) echo help_modal('track-picture-help', $__tp_title, [
     ]],
     ['heading' => 'How to read a row', 'cards' => [
         ['label' => 'Two replicates', 'text' => 'The two replicates (repeat experiments) are drawn on top of each other, dark and light. Where they agree, the signal is reproducible; a peak in only one replicate is doubtful.'],
-        ['label' => 'Input (the see-through dark band)', 'text' => 'The control: DNA processed the same way without the antibody. Only colour rising clearly above the band means enrichment; signal at the band\'s level is background.'],
+        ['label' => 'Dark shading: control without antibody (input)', 'text' => 'The same DNA processed the same way, but without the antibody: the background level. Only colour rising clearly above the dark shading means enrichment; signal at its level is background.'],
         ['label' => 'Fixed scale', 'text' => 'Every row has a fixed scale, the same on every gene (written in its label), so a tall peak means the same thing on every page. A red line at the top means the signal goes higher than the scale.'],
         ['label' => 'Blank in every row', 'text' => 'Blank in every row at once means no data there (a gap in the assembly, or DNA where reads cannot be placed), not "no mark".'],
     ]],
@@ -1847,7 +1855,7 @@ if (!empty($track_picture)) echo help_modal('track-picture-help', $__tp_title, [
     ['heading' => 'What it cannot tell you', 'cards' => [
         ['label' => 'Candidates, not proof', 'text' => 'A peak is a candidate regulatory element, not a proven one; proof needs an experiment, such as a reporter assay or a deletion.'],
         ['label' => 'Not always this gene', 'text' => 'Enhancers can sit upstream, inside introns, downstream, or inside a neighbouring gene, and act through DNA looping, so the nearest gene is not necessarily the one they control.'],
-        ['label' => 'Weak antibodies', 'text' => 'Antibodies against p300 and Pol II enrich weakly: trust peaks seen in both replicates and clearly above the input.'],
+        ['label' => 'Weak antibodies', 'text' => 'Antibodies against p300 and Pol II enrich weakly: trust peaks seen in both replicates and clearly above the control (dark shading).'],
     ]],
     ['heading' => 'More', 'cards' => [
         ['label' => 'Open in genome browser', 'text' => 'Opens these tracks at this region with every replicate and input, to scroll, zoom or add other tracks. The study behind each row is listed under the picture.'],

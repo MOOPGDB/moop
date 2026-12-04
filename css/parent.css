@@ -789,3 +789,13 @@ a.badge:hover {
 
 /* The gene record menu (Download, beside Copy): normal text, not the ID bar's monospace. */
 .feature-header-id .dropdown-menu { font-family: var(--bs-body-font-family); font-size: 0.9rem; }
+
+/* Gene page picture card: one key under the picture (tools/pages/parent.php, .gtp-key). DATA colours,
+   not themed: they match what the picture draws (lib/gene_track_picture_draw.php -- replicate 1 dark,
+   replicate 2 light of each mark's colour; MOOP_GTP_INPUT_BAND; JBrowse's red clip line). */
+.gtp-key { line-height: 1.8; }
+.gtp-sw { display: inline-block; width: 1.4em; height: 0.8em; margin-right: 0.3em; vertical-align: -0.05em; border-radius: 1px; }
+.gtp-sw-rep1  { background: #525252; }
+.gtp-sw-rep2  { background: #bdbdbd; }
+.gtp-sw-input { background: linear-gradient(rgba(40,40,40,0.45), rgba(40,40,40,0.45)), #bdbdbd; }
+.gtp-sw-clip  { height: 0.8em; background: linear-gradient(#e41a1c 0 2px, transparent 2px); border-top: 0; }
