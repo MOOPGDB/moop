@@ -357,6 +357,9 @@
           <p class="text-muted small" id="gtpNone">No tracks chosen yet. Add some below.</p>
 
           <div class="border rounded p-2 mb-3 bg-light">
+            <div class="alert alert-warning small py-1 px-2 mb-2" id="gtpFull" hidden>
+              The picture is full. Remove a row above to add another track.
+            </div>
             <div class="row g-2 align-items-center mb-2">
               <div class="col-md-6">
                 <input type="search" class="form-control form-control-sm" id="gtpSearch"

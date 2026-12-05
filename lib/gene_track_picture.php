@@ -22,7 +22,7 @@ require_once __DIR__ . '/functions_json.php';
 require_once __DIR__ . '/functions_access.php';
 require_once __DIR__ . '/cache_paths.php';
 
-const MOOP_GTP_MAX_TRACKS   = 12;
+const MOOP_GTP_MAX_TRACKS   = 14;   // 12-05: was 12; the NV2 stage set filled it, no room for methylation
 const MOOP_GTP_HEIGHT_MIN   = 20;
 const MOOP_GTP_HEIGHT_MAX   = 200;
 const MOOP_GTP_HEIGHT_DEF   = 60;

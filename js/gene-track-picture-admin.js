@@ -248,6 +248,12 @@
             tr.append(td, act);
             tbody.append(tr);
         });
+        // Full: say so -- a disabled outline button looks clickable and silently does nothing (12-05).
+        const note = $id('gtpFull');
+        if (note) {
+            note.hidden = chosen.length < limits.max_tracks;
+            note.textContent = 'The picture is full (' + limits.max_tracks + ' rows). Remove a row above to add another track.';
+        }
         $id('gtpFound').textContent = hits.length > MAX_LISTED
             ? MAX_LISTED + ' of ' + hits.length.toLocaleString() + ' shown'
             : hits.length.toLocaleString() + ' found';
