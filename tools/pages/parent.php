@@ -1849,7 +1849,7 @@ if (!empty($track_picture)) echo help_modal('track-picture-help', $__tp_title, [
         ['label' => 'H3K36me3', 'text' => 'The body of a gene that is being transcribed; it builds up toward the gene\'s end.'],
         ['label' => 'Pol II', 'text' => 'RNA polymerase II, the enzyme that makes the RNA: a peak at the start, spread over the body when the gene is transcribed.'],
         ['label' => 'p300', 'text' => 'A coactivator that transcription factors recruit to DNA they are using: active enhancers and also active promoters.'],
-        ['label' => 'DNA methylation', 'text' => 'Bisulfite sequencing: percent of reads methylated at each CpG (0 to 100%). It reads 0 both where the DNA is unmethylated and where there are no reads.'],
+        ['label' => 'DNA methylation', 'text' => 'Bisulfite sequencing: percent of reads methylated at each CpG (0 to 100%), drawn as a single line with no control shading. Only CpGs covered by enough reads have a value (the study under the picture gives the cut-off): a blank means too few reads to measure, while 0 means measured and unmethylated.'],
         ['label' => 'RNA-seq', 'text' => 'How much RNA is made, by strand.'],
     ]],
     ['heading' => 'What it cannot tell you', 'cards' => [
