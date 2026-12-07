@@ -3030,6 +3030,15 @@ $_cache = ['config_fingerprint' => buildConfigFingerprint("$_sd/tree.json", "$_s
 $_st = fn($c) => moop_organism_cache_staleness($c, "$_sd/orgs", "$_sd/tree.json", "$_sd/groups.json");
 $_r = $_st($_cache);
 ok(!$_r['stale'] && $_r['changed'] === [] && $_r['deleted'] === [] && $_r['reasons'] === [], 'nothing changed: not stale');
+@mkdir("$_sd/orgs/Gamma", 0777, true); file_put_contents("$_sd/orgs/Gamma/organism.sqlite", 'g');
+$_r = $_st($_cache);
+ok($_r['stale'] && $_r['added'] === ['Gamma'] && $_r['changed'] === [],
+   'an organism not in the cache yet is ADDED, not changed (it has no row to mark Stale)');
+ok(moop_organism_cache_change_labels($_r + ['deleted' => ['Old']]) === ['Gamma (new)']
+   && moop_organism_cache_change_labels(['changed' => ['Alpha'], 'added' => ['Gamma'], 'deleted' => ['Beta']])
+      === ['Alpha', 'Beta (removed)', 'Gamma (new)'],
+   'change labels: changed bare, new and removed suffixed, sorted');
+exec('rm -rf ' . escapeshellarg("$_sd/orgs/Gamma"));
 file_put_contents("$_sd/orgs/Alpha/organism.sqlite", 'a rebuilt database');
 exec('rm -rf ' . escapeshellarg("$_sd/orgs/Beta"));
 $_r = $_st($_cache);

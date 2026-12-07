@@ -45,11 +45,15 @@ if (file_exists($cache_file)) {
 // Quick staleness check — only filemtime + scandir calls, no full scan (~50ms for 60 organisms).
 // moop_organism_cache_staleness() is the one test every admin page and housekeeping use.
 $stale_organisms     = [];
+$cache_change_labels = [];
 $cache_stale_reason  = null;
 $cache_stale_reasons = [];
 if ($raw_cache) {
     $staleness           = moop_organism_cache_staleness($raw_cache, $organism_data, $taxonomy_tree_file, $groups_file);
     $stale_organisms     = $staleness['changed'];   // marked Stale in the table, config change or not
+    // For the Data Health card: changed + "(new)" -- a new organism has no row yet. Removed ones
+    // are pruned from the cache just below, so they are left out here.
+    $cache_change_labels = moop_organism_cache_change_labels(['deleted' => []] + $staleness);
     $cache_stale_reasons = $staleness['reasons'];
 
     // Remove organisms that no longer exist on disk — update cache immediately so they
@@ -67,6 +71,7 @@ if ($raw_cache) {
     }
 
     $parts = array_merge($stale_organisms ? [count($stale_organisms) . ' organism(s) changed on disk'] : [],
+                         $staleness['added'] ? [count($staleness['added']) . ' new organism(s) not in the list yet'] : [],
                          $cache_stale_reasons);
     if ($parts) $cache_stale_reason = implode('; ', $parts);
 }
@@ -293,7 +298,7 @@ $data = [
     // "cache out of date" notice ($stale_organisms = per-org changes; reason covers
     // the config-only case where no individual organism file changed).
     'cache_stale' => ($cache_stale_reason !== null),
-    'cache_changed_orgs' => $stale_organisms,
+    'cache_changed_orgs' => $cache_change_labels,
     'cache_stale_reasons' => $cache_stale_reasons,
     'lineage_cache_generated' => $lineage_cache_generated,
     'retired' => moop_retired_list($config),   // lib/retire.php

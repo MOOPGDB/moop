@@ -1370,14 +1370,16 @@ function getOrphanedJBrowseRegistrations(string $organism_data_path): array {
  * No cache at all is not "stale": the callers report "not built" in their own words.
  *
  * @return array{stale: bool, format_outdated: bool, config_changed: bool, changed: string[],
- *               deleted: string[], current_fps: array, reasons: string[]}
+ *               added: string[], deleted: string[], current_fps: array, reasons: string[]}
+ *         changed: in the cache, files differ (has a row to mark Stale); added: on disk, not in
+ *         the cache yet (no row until a rebuild); deleted: in the cache, gone from disk.
  *         reasons: why it is stale apart from the organisms in changed/deleted, as phrases
  *         ("the groups or taxonomy config has changed since it was built") for a sentence.
  */
 function moop_organism_cache_staleness(array $raw_cache, string $organism_data,
                                        string $taxonomy_tree_file, string $groups_file): array {
     $out = ['stale' => false, 'format_outdated' => false, 'checks_changed' => false, 'config_changed' => false,
-            'changed' => [], 'deleted' => [], 'current_fps' => [], 'reasons' => []];
+            'changed' => [], 'added' => [], 'deleted' => [], 'current_fps' => [], 'reasons' => []];
     if (!$raw_cache) return $out;
 
     $has_fps = isset($raw_cache['org_fingerprints'], $raw_cache['config_fingerprint']);
@@ -1394,8 +1396,12 @@ function moop_organism_cache_staleness(array $raw_cache, string $organism_data,
         // Without stored fingerprints every organism would read as changed; format_outdated
         // already says the whole cache needs rebuilding.
         $cached_fps = $raw_cache['org_fingerprints'];
+        // NEW (not in the cache at all) is kept apart from CHANGED: a changed organism has a row
+        // on Manage Organisms to mark Stale; a new one has no row until the cache is rebuilt, so
+        // calling it "changed" sent the admin looking for a Stale row that did not exist (12-07).
         foreach ($current_fps as $org_name => $fp) {
-            if (($cached_fps[$org_name] ?? null) !== $fp) $out['changed'][] = $org_name;
+            if (!array_key_exists($org_name, $cached_fps)) $out['added'][] = $org_name;
+            elseif ($cached_fps[$org_name] !== $fp)      $out['changed'][] = $org_name;
         }
         $out['deleted'] = array_values(array_diff(array_keys($cached_fps), array_keys($current_fps)));
     }
@@ -1404,7 +1410,7 @@ function moop_organism_cache_staleness(array $raw_cache, string $organism_data,
     if ($out['format_outdated']) $out['reasons'][] = 'it was built by an older version of MOOP';
     if ($out['checks_changed'])  $out['reasons'][] = 'the organism checks were updated since it was built';
     if ($out['config_changed'])  $out['reasons'][] = 'the groups or taxonomy config has changed since it was built';
-    $out['stale'] = $out['format_outdated'] || $out['checks_changed'] || $out['config_changed'] || $out['changed'] || $out['deleted'];
+    $out['stale'] = $out['format_outdated'] || $out['checks_changed'] || $out['config_changed'] || $out['changed'] || $out['added'] || $out['deleted'];
     return $out;
 }
 
@@ -1420,9 +1426,22 @@ function moop_organism_cache_stale_summary(array $raw_cache): array {
     $metadata_path = $config->getPath('metadata_path');
     $s = moop_organism_cache_staleness($raw_cache, $config->getPath('organism_data'),
         "$metadata_path/taxonomy_tree_config.json", "$metadata_path/organism_assembly_groups.json");
-    $changed = array_merge($s['changed'], array_map(fn($o) => "$o (removed)", $s['deleted']));
-    sort($changed);
-    return ['cache_stale' => $s['stale'], 'cache_changed_orgs' => $changed, 'cache_stale_reasons' => $s['reasons']];
+    return ['cache_stale' => $s['stale'], 'cache_changed_orgs' => moop_organism_cache_change_labels($s),
+            'cache_stale_reasons' => $s['reasons']];
+}
+
+/**
+ * The organisms a staleness result names, as labels for a sentence: "Name" (changed),
+ * "Name (new)" (not in the cache yet), "Name (removed)". Sorted. One place, so the dashboard,
+ * Manage Organisms and the checklist word it the same way; _data_health_card.php groups by
+ * the suffix.
+ */
+function moop_organism_cache_change_labels(array $staleness): array {
+    $labels = array_merge($staleness['changed'] ?? [],
+        array_map(fn($o) => "$o (new)",     $staleness['added']   ?? []),
+        array_map(fn($o) => "$o (removed)", $staleness['deleted'] ?? []));
+    sort($labels);
+    return $labels;
 }
 
 /**

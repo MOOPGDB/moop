@@ -124,12 +124,23 @@ if ($has_health_issues):
     </div>
     <?php endif; ?>
     <?php if ($cache_stale):
-      $_n = count($cache_changed_orgs);
-      $_preview = '';
-      if ($_n > 0) {
-          $_preview = htmlspecialchars(implode(', ', array_slice($cache_changed_orgs, 0, 4)));
-          if ($_n > 4) $_preview .= ' +' . ($_n - 4) . ' more';
+      // Labels come from moop_organism_cache_change_labels(): "Name", "Name (new)", "Name (removed)".
+      // Each kind gets its own phrase -- a NEW organism has no row to mark Stale yet, so calling
+      // it "changed" sent the admin hunting for one (12-07).
+      $_kinds = ['changed' => [], 'new' => [], 'removed' => []];
+      foreach ($cache_changed_orgs as $_label) {
+          if (preg_match('/^(.*) \((new|removed)\)$/', $_label, $_m)) $_kinds[$_m[2]][] = $_m[1];
+          else $_kinds['changed'][] = $_label;
       }
+      $_list = function (array $names): string {
+          $out = htmlspecialchars(implode(', ', array_slice($names, 0, 4)));
+          return count($names) > 4 ? $out . ' +' . (count($names) - 4) . ' more' : $out;
+      };
+      $_org = fn(int $n) => $n . ' organism' . ($n === 1 ? '' : 's');
+      $_phrases = [];
+      if ($_kinds['new'])     $_phrases[] = $_org(count($_kinds['new']))     . ' added since it was built, not in the list yet (' . $_list($_kinds['new']) . ')';
+      if ($_kinds['changed']) $_phrases[] = $_org(count($_kinds['changed'])) . ' changed since it was built (' . $_list($_kinds['changed']) . ')';
+      if ($_kinds['removed']) $_phrases[] = $_org(count($_kinds['removed'])) . ' removed since it was built (' . $_list($_kinds['removed']) . ')';
     ?>
     <div class="alert alert-warning mb-0 border-0 rounded-0 border-bottom d-flex align-items-center justify-content-between gap-3">
       <div>
@@ -137,9 +148,7 @@ if ($has_health_issues):
         <strong>Organism cache out of date</strong> —
         <?php // Every reason at once: changed organisms AND a config change can both be true,
               // and one refresh handles both. ?>
-        <?= implode('; ', array_merge(
-              $_n > 0 ? [$_n . ' organism' . ($_n === 1 ? '' : 's') . " changed since it was built ($_preview)"] : [],
-              array_map('htmlspecialchars', $cache_stale_reasons))) ?>.
+        <?= implode('; ', array_merge($_phrases, array_map('htmlspecialchars', $cache_stale_reasons))) ?>.
         Re-cache recommended — the orphan/drift checks below read the cache, so they can be out of date until you refresh.
       </div>
       <button class="btn btn-sm btn-warning flex-shrink-0"
