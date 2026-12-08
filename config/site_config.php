@@ -294,12 +294,9 @@ return [
                 'GPL14150_gene_models'       => ['group' => 'models', 'label' => 'Reddien lab, gene models, Wenemoser et al., 2012'],
                 'SmedAsxl_ww_GCZZ01'         => ['group' => 'tx', 'label' => 'Sánchez Alvarado lab, asexual transcriptome GCZZ01, 2015', 'url' => 'https://www.ncbi.nlm.nih.gov/nuccore/{id}'],
                 'SmedSxl_ww_GDAG01'          => ['group' => 'tx', 'label' => 'Sánchez Alvarado lab, sexual transcriptome GDAG01, 2015', 'url' => 'https://www.ncbi.nlm.nih.gov/nuccore/{id}'],
-                'SmedSxl_ww_GDAG01.fsa_nt'   => ['group' => 'tx', 'label' => 'Sánchez Alvarado lab, sexual transcriptome GDAG01 (fsa_nt), 2015', 'url' => 'https://www.ncbi.nlm.nih.gov/nuccore/{id}'],
-                'SMU'                        => ['group' => 'tx', 'label' => 'Sánchez Alvarado lab, unigenes, 2015'],
                 'GPL18465'                   => ['group' => 'array', 'label' => 'Sánchez Alvarado lab, Agilent smed_v2 array, 2014', 'about' => 'https://www.ncbi.nlm.nih.gov/geo/query/acc.cgi?acc=GPL18465'],
                 'ka_Smed_v1'                 => ['group' => 'tx', 'label' => 'Sánchez Alvarado lab, PRJNA215411, 2013 (PlanMine)'],
                 'smed_ncbi_20240424'         => ['group' => 'est', 'label' => 'NCBI Nucleotide, S. mediterranea (2024-04-24)', 'url' => 'https://www.ncbi.nlm.nih.gov/nuccore/{id}'],
-                'ncbi_smed_ests'             => ['group' => 'est', 'label' => 'NCBI S. mediterranea ESTs', 'url' => 'https://www.ncbi.nlm.nih.gov/nuccore/{id}'],
             ],
         ],
         // Shipped by compute's RosettaStone (MOOP mode: names = MOOP gene set names), 2026-11-12. The hub is the
