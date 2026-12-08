@@ -271,14 +271,14 @@ return [
                 'schMedS3h1_WBPS19_transcripts' => ['group' => 'site', 'label' => 'Rink lab, H1 transcript models (schMedS3 h1, WormBase ParaSite)', 'assembly' => 'schMedS3h1', 'gene_set' => 'schMedS3h1_WBPS19'],
                 'schMedS3h2_WBPS19'             => ['group' => 'site', 'label' => 'Rink lab, H2 gene models (schMedS3 h2, WormBase ParaSite)', 'assembly' => 'schMedS3h2', 'gene_set' => 'schMedS3h2_WBPS19'],
                 'schMedS3h2_WBPS19_transcripts' => ['group' => 'site', 'label' => 'Rink lab, H2 transcript models (schMedS3 h2, WormBase ParaSite)', 'assembly' => 'schMedS3h2', 'gene_set' => 'schMedS3h2_WBPS19'],
-                'schMedA2h1_orig'               => ['group' => 'site', 'label' => 'schMedA2 h1 gene models (GCA_057920485.1)', 'assembly' => 'GCA_057920485.1', 'gene_set' => 'schMedA2h1_orig'],
-                'schMedA2h2_orig'               => ['group' => 'site', 'label' => 'schMedA2 h2 gene models (GCA_057920495.1)', 'assembly' => 'GCA_057920495.1', 'gene_set' => 'schMedA2h2_orig'],
+                'schMedA2h1_orig'               => ['group' => 'site', 'label' => 'schMedA2 h1 transcript models (GCA_057920485.1)', 'assembly' => 'GCA_057920485.1', 'gene_set' => 'schMedA2h1_orig'],
+                'schMedA2h2_orig'               => ['group' => 'site', 'label' => 'schMedA2 h2 transcript models (GCA_057920495.1)', 'assembly' => 'GCA_057920495.1', 'gene_set' => 'schMedA2h2_orig'],
                 'smed_20140614'              => ['group' => 'site', 'label' => 'Sánchez Alvarado lab, smed_20140614 (SMED3), 2014', 'assembly' => 'smed_20140614', 'gene_set' => 'smed_20140614'],
                 'ddv6'                       => ['group' => 'site', 'label' => 'Rink lab, Dresden v6 (PlanMine)', 'assembly' => 'dd_v6', 'gene_set' => 'ddv6'],
                 'dd_Smed_v4'                 => ['group' => 'tx', 'label' => 'Rink lab, Dresden v4 (PlanMine)'],
                 'dd_Smes_v1'                 => ['group' => 'tx', 'label' => 'Rink lab, SMES v1 (PlanMine)'],
-                'dd_Smes_v2'                 => ['group' => 'models', 'label' => 'Rink lab, SMES v2 gene models and transcripts (PlanMine)'],
-                'PRJNA12585.WBPS16'          => ['group' => 'models', 'label' => 'Asexual genome gene models, mk4 (WormBase ParaSite WBPS16)', 'url' => 'https://parasite.wormbase.org/Multi/Search/Results?species=all;idx=;q={id}'],
+                'dd_Smes_v2'                 => ['group' => 'models', 'label' => 'Rink lab, SMES v2 transcripts (PlanMine)'],
+                'PRJNA12585.WBPS16'          => ['group' => 'models', 'label' => 'Asexual genome transcript models, mk4 (WormBase ParaSite WBPS16)', 'url' => 'https://parasite.wormbase.org/Multi/Search/Results?species=all;idx=;q={id}'],
                 'ox_Smed_v2'                 => ['group' => 'tx', 'label' => 'Aboobaker lab, Kao et al. v5, 2013 (PlanMine)'],
                 'mu_Smed_v1'                 => ['group' => 'tx', 'label' => 'Bartscherer lab, Sandmann et al., 2011 (PlanMine)'],
                 'uc_Smed_v2'                 => ['group' => 'tx', 'label' => 'Newmark lab, Rouhana et al., 2012 (PlanMine)'],
@@ -311,7 +311,7 @@ return [
             'sources' => [
                 'RS_2025_04' => ['group' => 'site', 'label' => 'RefSeq RS_2025_04', 'assembly' => 'GCF_049306965.2', 'gene_set' => 'RS_2025_04', 'url' => 'https://www.ncbi.nlm.nih.gov/gene/{id}'],
                 'RS_2025_04_transcripts' => ['group' => 'site', 'label' => 'RefSeq RS_2025_04, transcripts', 'assembly' => 'GCF_049306965.2', 'gene_set' => 'RS_2025_04', 'url' => 'https://www.ncbi.nlm.nih.gov/nuccore/{id}'],
-                '20260404' => ['group' => 'site', 'label' => 'Ensembl 2026-04-04 gene set', 'assembly' => 'GCA_000002035.4', 'gene_set' => '20260404'],
+                '20260404' => ['group' => 'site', 'label' => 'Ensembl 2026-04-04 transcripts', 'assembly' => 'GCA_000002035.4', 'gene_set' => '20260404'],
             ],
         ],
         'Nematostella_vectensis' => [
@@ -321,7 +321,7 @@ return [
             'sources' => [
                 'RS_101' => ['group' => 'site', 'label' => 'RefSeq RS_101', 'assembly' => 'GCF_932526225.1', 'gene_set' => 'RS_101', 'url' => 'https://www.ncbi.nlm.nih.gov/gene/{id}'],
                 'RS_101_transcripts' => ['group' => 'site', 'label' => 'RefSeq RS_101, transcripts', 'assembly' => 'GCF_932526225.1', 'gene_set' => 'RS_101', 'url' => 'https://www.ncbi.nlm.nih.gov/nuccore/{id}'],
-                'NV2' => ['group' => 'site', 'label' => 'NV2 gene models', 'assembly' => 'GCA_033964005.1', 'gene_set' => 'NV2'],
+                'NV2' => ['group' => 'site', 'label' => 'NV2 transcript models', 'assembly' => 'GCA_033964005.1', 'gene_set' => 'NV2'],
             ],
         ],
         'Petromyzon_marinus' => [
@@ -331,7 +331,7 @@ return [
             'sources' => [
                 'RS_2025_08' => ['group' => 'site', 'label' => 'RefSeq RS_2025_08', 'assembly' => 'GCF_048934315.1', 'gene_set' => 'RS_2025_08', 'url' => 'https://www.ncbi.nlm.nih.gov/gene/{id}'],
                 'RS_2025_08_transcripts' => ['group' => 'site', 'label' => 'RefSeq RS_2025_08, transcripts', 'assembly' => 'GCF_048934315.1', 'gene_set' => 'RS_2025_08', 'url' => 'https://www.ncbi.nlm.nih.gov/nuccore/{id}'],
-                'PM2023_newmodels-2023Nov' => ['group' => 'site', 'label' => 'PM2023 new models (Nov 2023)', 'assembly' => 'GCF_010993605.1', 'gene_set' => 'PM2023_newmodels-2023Nov'],
+                'PM2023_newmodels-2023Nov' => ['group' => 'site', 'label' => 'PM2023 new transcript models (Nov 2023)', 'assembly' => 'GCF_010993605.1', 'gene_set' => 'PM2023_newmodels-2023Nov'],
             ],
         ],
         'Notamacropus_eugenii' => [
@@ -341,7 +341,7 @@ return [
             'sources' => [
                 'T2T_SIMR_ANNOT_geneset' => ['group' => 'site', 'label' => 'T2T SIMR annotation', 'assembly' => 'T2T_SIMR_ANNOT', 'gene_set' => 'T2T_SIMR_ANNOT_geneset'],
                 'T2T_SIMR_ANNOT_geneset_transcripts' => ['group' => 'site', 'label' => 'T2T SIMR annotation, transcripts', 'assembly' => 'T2T_SIMR_ANNOT', 'gene_set' => 'T2T_SIMR_ANNOT_geneset'],
-                'T2T_helixer' => ['group' => 'site', 'label' => 'Helixer gene models (Tammar female v7)', 'assembly' => 'Tammar_Female_v7_Final_Haploid_plus_Y', 'gene_set' => 'T2T_helixer'],
+                'T2T_helixer' => ['group' => 'site', 'label' => 'Helixer transcript models (Tammar female v7)', 'assembly' => 'Tammar_Female_v7_Final_Haploid_plus_Y', 'gene_set' => 'T2T_helixer'],
             ],
         ],
         // 2026-12-08: lampreys + chameleons. Entosphenus keys carry the accession (HELIXER_2026 / MAKER_2020 on both ETRf and ETRm).
@@ -352,9 +352,9 @@ return [
             'sources' => [
                 'GCA_014621495.2_HELIXER_2026' => ['group' => 'site', 'label' => 'Helixer gene models, 2026 (ETRf_v1 female)', 'assembly' => 'GCA_014621495.2', 'gene_set' => 'HELIXER_2026'],
                 'GCA_014621495.2_HELIXER_2026_transcripts' => ['group' => 'site', 'label' => 'Helixer transcript models, 2026 (ETRf_v1 female)', 'assembly' => 'GCA_014621495.2', 'gene_set' => 'HELIXER_2026'],
-                'GCA_014621495.2_MAKER_2020' => ['group' => 'site', 'label' => 'MAKER gene models, 2020 (ETRf_v1 female)', 'assembly' => 'GCA_014621495.2', 'gene_set' => 'MAKER_2020'],
-                'GCA_014656915.2_HELIXER_2026' => ['group' => 'site', 'label' => 'Helixer gene models, 2026 (ETRm_v1 male)', 'assembly' => 'GCA_014656915.2', 'gene_set' => 'HELIXER_2026'],
-                'GCA_014656915.2_MAKER_2020' => ['group' => 'site', 'label' => 'MAKER gene models, 2020 (ETRm_v1 male)', 'assembly' => 'GCA_014656915.2', 'gene_set' => 'MAKER_2020'],
+                'GCA_014621495.2_MAKER_2020' => ['group' => 'site', 'label' => 'MAKER transcript models, 2020 (ETRf_v1 female)', 'assembly' => 'GCA_014621495.2', 'gene_set' => 'MAKER_2020'],
+                'GCA_014656915.2_HELIXER_2026' => ['group' => 'site', 'label' => 'Helixer transcript models, 2026 (ETRm_v1 male)', 'assembly' => 'GCA_014656915.2', 'gene_set' => 'HELIXER_2026'],
+                'GCA_014656915.2_MAKER_2020' => ['group' => 'site', 'label' => 'MAKER transcript models, 2020 (ETRm_v1 male)', 'assembly' => 'GCA_014656915.2', 'gene_set' => 'MAKER_2020'],
             ],
         ],
         'Lampetra_richardsoni' => [
@@ -364,7 +364,7 @@ return [
             'sources' => [
                 'HELIXER_2026' => ['group' => 'site', 'label' => 'Helixer gene models, 2026', 'assembly' => 'GCA_050491395.1', 'gene_set' => 'HELIXER_2026'],
                 'HELIXER_2026_transcripts' => ['group' => 'site', 'label' => 'Helixer transcript models, 2026', 'assembly' => 'GCA_050491395.1', 'gene_set' => 'HELIXER_2026'],
-                'MAKER_2020' => ['group' => 'site', 'label' => 'MAKER gene models, 2020', 'assembly' => 'GCA_050491395.1', 'gene_set' => 'MAKER_2020'],
+                'MAKER_2020' => ['group' => 'site', 'label' => 'MAKER transcript models, 2020', 'assembly' => 'GCA_050491395.1', 'gene_set' => 'MAKER_2020'],
             ],
         ],
         'Bradypodion_pumilum' => [
@@ -374,7 +374,7 @@ return [
             'sources' => [
                 'HELIXER_2024' => ['group' => 'site', 'label' => 'Helixer gene models, 2024', 'assembly' => 'GCA_035047305.1', 'gene_set' => 'HELIXER_2024'],
                 'HELIXER_2024_transcripts' => ['group' => 'site', 'label' => 'Helixer transcript models, 2024', 'assembly' => 'GCA_035047305.1', 'gene_set' => 'HELIXER_2024'],
-                'TAFT_2026-06' => ['group' => 'site', 'label' => 'Taft gene models (June 2026)', 'assembly' => 'GCA_035047305.1', 'gene_set' => 'TAFT_2026-06'],
+                'TAFT_2026-06' => ['group' => 'site', 'label' => 'Taft transcript models (June 2026)', 'assembly' => 'GCA_035047305.1', 'gene_set' => 'TAFT_2026-06'],
             ],
         ],
         'Bradypodion_ventrale' => [
