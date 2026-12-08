@@ -39,6 +39,17 @@ $src_cell = function (string $s) use ($sources, $source_about): string {
           ['label' => 'Links', 'text' => 'IDs of genes on this site open their gene page. IDs from NCBI and WormBase ParaSite open there. Other IDs are plain text: their old websites no longer answer.'],
       ],
   ]], ['intro' => 'One gene, many names, one species: paste IDs and see what each is called in the other sources of that species.']);
+  // The downloads' columns (lib/crosswalk.php moop_crosswalk_pairs_tsv), from the table's and the whole-list card's headers.
+  echo help_modal('crosswalk-download-help', 'What is in the download', [[
+      'heading' => '',
+      'cards'   => [
+          ['label' => 'your_id, from_source', 'text' => 'The ID as you typed it, and the source it comes from.'],
+          ['label' => 'to_source, to_id', 'text' => 'An ID of the same gene in a source you ticked. These columns are left out when nothing is ticked.'],
+          ['label' => 'mapped_through', 'text' => 'The reference genes that both IDs map to. For Schmidtea mediterranea these are S3 genes on haplotype 1 (h1…) and haplotype 2 (h2…): the ID says which.'],
+          ['label' => 'description', 'text' => 'This site\'s description of the first of those genes.'],
+          ['label' => 'note', 'text' => 'Another name for your ID (a spelling, a gene name or a clone name), a locus or contig name that stands for several IDs, or why an ID reaches no gene.'],
+      ],
+  ]], ['intro' => 'One row for each pair of IDs: an ID you typed, and an ID of the same gene in a source you ticked. An ID with several matches takes several rows.']);
   ?>
 
   <?php if (!$organism): ?>
@@ -115,6 +126,7 @@ $src_cell = function (string $s) use ($sources, $source_about): string {
   <details class="card shadow-sm mt-3" id="cwBulk">
     <summary class="card-header py-2 tool-header" style="cursor:pointer;">
       <span class="fw-semibold"><i class="fa fa-file-download me-1"></i><?= t('More than %d IDs? Get the whole list as a file', $max_ids) ?></span>
+      <?= help_modal_trigger('crosswalk-download-help', '', 'What is in the download') ?>
     </summary>
     <div class="card-body">
       <p class="small mb-2"><?= t('Translate a list of any size, up to a whole transcriptome, into the sources ticked in step 2. The IDs come from the box in step 1, or from a text file with one ID per line.') ?></p>
@@ -140,6 +152,7 @@ $src_cell = function (string $s) use ($sources, $source_about): string {
       <span class="fw-semibold"><?= count($result['rows']) === 1 ? t('1 row') : t('%d rows', count($result['rows'])) ?></span>
       <?php if ($result['rows']): ?>
         <a class="btn btn-sm btn-light ms-auto" id="cwDownload" href="<?= htmlspecialchars(moop_url('tools/crosswalk.php') . '?' . http_build_query(['organism' => $organism, 'ids' => $ids_text, 'into' => $into, 'download' => 'tsv'])) ?>"><i class="fa fa-download me-1"></i><?= t('Download TSV') ?></a>
+        <?= help_modal_trigger('crosswalk-download-help', '', 'What is in the download') ?>
       <?php endif; ?>
     </div>
     <div class="card-body">
@@ -163,9 +176,19 @@ $src_cell = function (string $s) use ($sources, $source_about): string {
           <?php foreach ($result['aliases'] as $__typed => $__list): foreach ($__list as $__al):
               $__m = fn($s) => '<span class="font-monospace">' . htmlspecialchars((string) $s) . '</span>';
               $__ng = $__al['genes'] ? (int) reset($__al['genes']) : 0;
-              $__gs = $__al['genes'] ? (string) key($__al['genes']) : ''; ?>
+              $__gs = $__al['genes'] ? (string) key($__al['genes']) : '';
+              // The source of the ids it leads to: another data set means it only LINKS to them
+              // (SMU unigenes -> Dresden v4); the same source means it is another name for them.
+              $__to = '';
+              foreach ($result['rows'] as $__r) if (($__r['typed'] ?? '') === $__typed) { $__to = (string) $__r['query_source']; break; }
+              $__ids = array_slice($__al['ids'], 0, 3);
+              $__more = count($__al['ids']) - count($__ids); ?>
           <div>
-          <?php if ($__al['kind'] === 'synonym'): ?>
+          <?php if ($__to !== '' && $__to !== $__al['source']): ?>
+            <?= $__more > 0
+                ? t_markup('%s (%s) is linked to %s and %s more IDs in %s.', $__m($__typed), htmlspecialchars($__al['source']), implode(', ', array_map($__m, $__ids)), (string) $__more, htmlspecialchars($__to))
+                : t_markup('%s (%s) is linked to %s in %s.', $__m($__typed), htmlspecialchars($__al['source']), implode(', ', array_map($__m, $__ids)), htmlspecialchars($__to)) ?>
+          <?php elseif ($__al['kind'] === 'synonym'): ?>
             <?= t_markup('%s is another name for %s (%s).', $__m($__typed), $__m($__al['ids'][0] ?? ''), htmlspecialchars($__al['source'])) ?>
           <?php elseif ($__ng === 1): ?>
             <?= t_markup('%s is a group name in %s (a locus, or a contig with its probes): %s IDs, all on 1 gene of %s. Each ID has its own row.', $__m($__typed), htmlspecialchars($__al['source']), (string) count($__al['ids']), htmlspecialchars($__gs)) ?>

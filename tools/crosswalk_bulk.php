@@ -84,7 +84,6 @@ session_write_close();
 set_time_limit(900);
 while (ob_get_level()) ob_end_clean();
 
-$always = array_values(array_filter((array) ($cfg['always_show'] ?? []), 'is_string'));
 header('Content-Type: text/tab-separated-values; charset=utf-8');
 header('Content-Disposition: attachment; filename="' . addcslashes(moop_download_filename('id_translator', [$organism, 'whole_list'], 'tsv'), '"\\') . '"');
 header('Cache-Control: no-store');
@@ -95,7 +94,7 @@ foreach (array_chunk($ids, MOOP_CROSSWALK_BULK_BATCH) as $n => $batch) {
     $why = $r['not_found'] ? moop_crosswalk_unlinked($organism, $r['not_found']) : [];
     $nf  = [];
     foreach ($r['not_found'] as $id) $nf[$id] = $why[mb_strtolower($id)] ?? null;
-    echo moop_crosswalk_translate_tsv($organism, $r, $always, (bool) $into, ['not_found' => $nf, 'header' => $n === 0]);
+    echo moop_crosswalk_pairs_tsv($organism, $r, (bool) $into, ['not_found' => $nf, 'header' => $n === 0]);
     flush();
     unset($r, $why, $nf);
     if (connection_aborted()) break;                   // the visitor left: stop working for nobody

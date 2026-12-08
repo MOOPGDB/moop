@@ -43,8 +43,7 @@ if ($want_tsv && $result && $result['rows']) {
     $__why = moop_crosswalk_unlinked($organism, $result['not_found']);
     $__nf  = [];
     foreach ($result['not_found'] as $__id) $__nf[$__id] = $__why[mb_strtolower($__id)] ?? null;
-    echo moop_crosswalk_translate_tsv($organism, $result, array_values(array_filter((array) ($cfg['always_show'] ?? []), 'is_string')), (bool) $into,
-                                      ['not_found' => $__nf]);
+    echo moop_crosswalk_pairs_tsv($organism, $result, (bool) $into, ['not_found' => $__nf]);
     exit;
 }
 $tool_title = trim((string) ($cfg['name'] ?? '')) ?: 'Rosetta Stone ID Translator';

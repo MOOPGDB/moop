@@ -493,6 +493,28 @@ ok(($_t1->saveEditableConfig(['tools_disabled' => ['moopmart', 'rm -rf']], $_td)
    && $_tnew()->getArray('tools_disabled') === ['moopmart', 'genome_browser'],
    'an unknown tool id is refused and nothing is saved');
 
+// The settings change log (2026-12-08): every save appends a line to <metadata_path>/change_log/
+// site_config.log -- site data, beside Manage Groups' log -- and a log that cannot be written is SAID,
+// not silenced. It used to go into the code folder (<site>/change_log), where simrbase's web server
+// cannot write: no save there was ever logged, and nothing showed it.
+$_lg = $_tnew(); $_lgp = new ReflectionProperty($_lg, 'config'); $_lgp->setAccessible(true);
+$_lgc = $_lgp->getValue($_lg); $_lgc['metadata_path'] = "$_td/meta"; $_lgp->setValue($_lg, $_lgc);
+$_lgold = dirname($_td) . '/change_log/site_config.log';   // where the old code wrote (dirname of the config folder)
+$_lgsz = is_file($_lgold) ? filesize($_lgold) : -1;
+$_lgr = $_lg->saveEditableConfig(['tools_disabled' => ['moopmart']], $_td);
+$_lgf = "$_td/meta/change_log/site_config.log";
+clearstatcache();
+ok(($_lgr['success'] ?? false) && ($_lgr['log_warning'] ?? 'x') === '' && is_file($_lgf)
+   && preg_match('/UPDATE by \S+ \| Changed: tools_disabled \(1 entries\)$/', trim((string) file_get_contents($_lgf)))
+   && (fileperms($_lgf) & 0007) === 0 && (is_file($_lgold) ? filesize($_lgold) : -1) === $_lgsz,
+   'settings change log: written under metadata_path (not the code folder), says who, not world-readable');
+$_lgc['metadata_path'] = "$_td/meta/change_log/site_config.log/not_a_dir"; $_lgp->setValue($_lg, $_lgc);
+$_lgel = ini_set('error_log', '/dev/null');   // the failure is also sent to the error log -- expected here
+$_lgr = $_lg->saveEditableConfig(['tools_disabled' => ['genome_browser']], $_td);
+ini_set('error_log', (string) $_lgel);
+ok(($_lgr['success'] ?? false) && ($_lgr['log_warning'] ?? '') !== '' && strpos($_lgr['message'], 'change log could not be written') !== false,
+   'settings change log: when it cannot be written the save still succeeds, and the message SAYS the log failed');
+
 // Search-results columns: the admin page's list (moop_result_columns) must match the browser's
 // (RESULT_COLUMNS in js/modules/shared-results-table.js) -- same keys, same shipped defaults.
 $_js = (string) file_get_contents(dirname(__DIR__) . '/js/modules/shared-results-table.js');
@@ -5250,6 +5272,40 @@ ok(array_slice($_h, 4, 3) === ['from_id', 'typed_id', 'typed_id_kind'] && $_r1['
    'crosswalk/2 TSV: typed_id + typed_id_kind after from_id, also on the no-gene rows');
 ok(strpos(moop_crosswalk_translate_tsv('Test', moop_crosswalk_translate('Test', ['DN293829'], []), [], false), 'typed_id') === false,
    'crosswalk/1 TSV: columns unchanged (no typed_id)');
+// The downloads (2026-12-08): one row per PAIR of ids, the reference genes joining them in mapped_through.
+$_pt = function (array $typed, array $into) {
+    $r = moop_crosswalk_translate('Test3', $typed, $into);
+    $nf = []; foreach ($r['not_found'] as $id) $nf[$id] = moop_crosswalk_unlinked('Test3', [$id])[mb_strtolower($id)] ?? null;
+    $l = explode("\n", trim(moop_crosswalk_pairs_tsv('Test3', $r, (bool) $into, ['not_found' => $nf])));
+    $h = explode("\t", array_shift($l));
+    return array_map(fn($x) => array_combine($h, explode("\t", $x)), $l);
+};
+$_p = $_pt(['dd_3_0_1'], ['dd_Smes_v2']);
+ok(array_keys($_p[0] ?? []) === ['your_id', 'from_source', 'to_source', 'to_id', 'mapped_through', 'description', 'note']
+   && count($_p) === 1 && $_p[0]['your_id'] === 'dd_3_0_1' && $_p[0]['to_id'] === 'SMEST1.1' && $_p[0]['mapped_through'] === 'G1'
+   && strpos($_p[0]['note'], '= dd_Smed_v4_3_0_1 (another name') === 0,
+   'download: one row per pair (your ID, the matched ID, the genes joining them); a synonym says its main spelling');
+$_p = $_pt(['dd_19', 'nonesuch_9'], []);
+ok(array_keys($_p[0]) === ['your_id', 'from_source', 'mapped_through', 'description', 'note'] && count($_p) === 2
+   && $_p[0]['your_id'] === 'dd_19' && $_p[0]['mapped_through'] === 'G2 G3'
+   && strpos($_p[0]['note'], 'dd_Smed_v4_19_0_1, dd_Smed_v4_19_0_2') !== false
+   && $_p[1]['your_id'] === 'nonesuch_9' && strpos($_p[1]['note'], 'Not found:') === 0,
+   'download: a locus name is ONE id to the reader (its members merged, named in the note); an unknown id says "Not found"');
+// An alias in ANOTHER source only links to the stored id (SMU unigenes -> Dresden v4, 2026-12-08): it is
+// reported in its own source and as "linked to", never as another name of the Dresden v4 transcript.
+$_xdb = new PDO('sqlite:' . "$_xd/Test3/crosswalk.sqlite");
+$_xdb->exec("INSERT INTO alias VALUES ('SMU1', 'smu1', 'dd_Smed_v4_3_0_1', 'SMU', 'synonym', 'SMU')"); $_xdb = null;
+$_p = $_pt(['SMU1'], ['dd_Smes_v2']);
+ok(count($_p) === 1 && $_p[0]['from_source'] === 'SMU' && $_p[0]['to_id'] === 'SMEST1.1'
+   && strpos($_p[0]['note'], 'SMU1 is linked to dd_Smed_v4_3_0_1 (dd_Smed_v4)') === 0,
+   'download: an alias from another data set keeps its own source and is "linked to" the id, not "another name" for it');
+$_t = moop_crosswalk_translate('Test3', ['dd_3_0_1'], ['SMU']);
+$_m = moop_crosswalk_members('Test3', ['G1']);
+ok(array_values(array_filter(array_map(fn($r) => $r['mapped']['id'] ?? null, $_t['rows']))) === ['SMU1']
+   && in_array('SMU', array_column(array_filter($_m, fn($r) => $r['accession'] === 'SMU1'), 'source'), true)
+   && !in_array('SMU', array_column(array_filter($_m, fn($r) => $r['accession'] === 'dd_3_0_1'), 'source'), true),
+   'a source that exists only as links (SMU proteins): its ids can be translated INTO, and a gene lists them under SMU, '
+   . 'while a spelling (dd_3_0_1) stays under its own source');
 
 // A file that describes itself (meta.sources, 2026-12-08): no site_config entry needed. The organism's
 // display settings (crosswalk_display, site data) lay over it per source.

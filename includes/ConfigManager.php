@@ -1133,51 +1133,65 @@ class ConfigManager
             }
         }
         
-        // Log the change
-        $this->logConfigChange($data, $config_dir);
-        
+        // Log the change. A failed log does not undo the save, but it is reported, never silent.
+        $log_problem = $this->logConfigChange($data, $config_dir);
+
         return [
             'success' => true,
             'message' => 'Configuration saved successfully'
+                       . ($log_problem !== '' ? " (but the change log could not be written: $log_problem)" : ''),
+            'log_warning' => $log_problem,
         ];
     }
 
     /**
-     * Log configuration changes to change_log file
-     * 
-     * @param array $data The configuration data that was changed
-     * @param string $config_dir Directory containing change_log
-     * @return void
+     * Append one line per save to <metadata_path>/change_log/site_config.log -- the same folder as
+     * Manage Groups' log (lib/retire.php), in site data, covered by the permission check
+     * (lib/permission_check.php) and the site-data backup.
+     *
+     * Until 2026-12-08 this wrote to <site>/change_log/, i.e. into the CODE folder: on a site whose
+     * code folder the web server cannot write (simrbase) every save went unlogged with no sign of it
+     * (@-silenced), and on the others it only worked because their code folders were web-writable.
+     *
+     * Returns '' or what went wrong (the save itself has already succeeded; the caller says so).
      */
-    private function logConfigChange($data, $config_dir)
+    private function logConfigChange($data, $config_dir): string
     {
-        $log_dir = dirname($config_dir) . '/change_log';
-        
-        // Ensure log directory exists
-        if (!is_dir($log_dir)) {
-            @mkdir($log_dir, 0775, true);
-        }
-        
+        $meta = rtrim($this->getPath('metadata_path'), '/');
+        if ($meta === '') $meta = dirname($config_dir) . '/metadata';
+        $log_dir  = $meta . '/change_log';
         $log_file = $log_dir . '/site_config.log';
-        
-        $timestamp = date('Y-m-d H:i:s');
-        $username = get_username() ?? 'unknown';
-        
-        // Build changes description
-        $changes = [];
-        foreach ($data as $key => $value) {
-            if (is_array($value)) {
-                // For sequence types, show count
-                $changes[] = "$key (types: " . count($value) . ")";
-            } else {
-                $changes[] = "$key";
-            }
+
+        if (!is_dir($log_dir) && !@mkdir($log_dir, 02775, true) && !is_dir($log_dir)) {
+            error_log("MOOP: settings change log: cannot create $log_dir");
+            return "cannot create $log_dir";
         }
-        $changes_str = implode(', ', $changes);
-        
-        $log_entry = "[$timestamp] UPDATE by $username | Changed: $changes_str\n";
-        
-        @file_put_contents($log_file, $log_entry, FILE_APPEND);
+
+        // Who: the signed-in admin; from the command line, the system user running the script.
+        $username = (string) (get_username() ?? '');
+        if ($username === '' && PHP_SAPI === 'cli') {
+            $pw = function_exists('posix_getpwuid') ? posix_getpwuid(posix_geteuid()) : null;
+            $who = is_array($pw) ? (string) $pw['name'] : '';
+            if ($who === '') $who = (string) (getenv('USER') ?: getenv('LOGNAME') ?: get_current_user());
+            $username = 'cli:' . ($who !== '' ? $who : 'unknown');
+        }
+        if ($username === '') $username = 'unknown';
+
+        $changes = [];
+        foreach ((array) $data as $key => $value) {
+            $changes[] = is_array($value) ? "$key (" . count($value) . ' entries)' : (string) $key;
+        }
+        $entry = '[' . date('Y-m-d H:i:s') . "] UPDATE by $username | Changed: " . implode(', ', $changes) . "\n";
+
+        $new = !is_file($log_file);
+        if (@file_put_contents($log_file, $entry, FILE_APPEND | LOCK_EX) === false) {
+            error_log("MOOP: settings change log: cannot write $log_file");
+            return "cannot write $log_file";
+        }
+        // Group-writable, not world-readable: php-fpm (apache) and command-line scripts (smr, group
+        // apache) both append to it, whichever created it first.
+        if ($new) @chmod($log_file, 0660);
+        return '';
     }
 
     /**

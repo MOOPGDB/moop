@@ -653,11 +653,10 @@ if ($download_card === 'same_gene' && !empty($page_section['aka'])) {
     // Exactly what the ID Translator gives for this gene with every source ticked (same function,
     // same columns). The gene's own id first; a page whose gene is not in the crosswalk under its
     // own id (only its transcripts are) asks with those.
-    $__cw_always = array_values(array_filter((array) (moop_crosswalk_sources()[$organism_name]['always_show'] ?? []), 'is_string'));
     $__cw_into   = array_keys(moop_crosswalk_source_list($organism_name));
     $__cw = moop_crosswalk_translate($organism_name, [$feature_uniquename], $__cw_into);
     if (!$__cw['rows']) $__cw = moop_crosswalk_translate($organism_name, array_column($children, 'feature_uniquename'), $__cw_into);
-    $__tsv = moop_crosswalk_translate_tsv($organism_name, $__cw, $__cw_always, true);
+    $__tsv = moop_crosswalk_pairs_tsv($organism_name, $__cw, true);
 } elseif (($download_card === 'compgen' || $download_card === 'family') && $compgen_section) {
     $__tsv = moop_clade_homologs_tsv($compgen_section, $download_card === 'family' ? 'family' : 'orthologs');
 }
