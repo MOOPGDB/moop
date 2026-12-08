@@ -19,8 +19,15 @@
  * checks, rename; a failed build leaves the previous file).
  */
 
-/** docs/CROSSWALK_FORMAT.md -- a shipped file without this 'format' in meta is refused. */
+/** docs/CROSSWALK_FORMAT.md -- what scripts/build_crosswalk.php writes. */
 const MOOP_CROSSWALK_FORMAT = 'crosswalk/1';
+/**
+ * Every format pages can read; a shipped file with another 'format' in meta is refused.
+ * crosswalk/2 (compute, 2026-12-08): `map` holds each source's PRIMARY ids only; other names are in
+ * `alias` with kind 'synonym' (another name for one id) or 'group' (a name over several ids: a dd locus,
+ * an array contig over its probes). Both are read until every organism is rebuilt.
+ */
+const MOOP_CROSSWALK_FORMATS = ['crosswalk/1', 'crosswalk/2'];
 
 /**
  * Organisms with a crosswalk configured: [organism => ['hubs' => [hub => [file?, gene_set?, assembly?, transcripts?]],
@@ -161,7 +168,15 @@ function moop_crosswalk_check(string $organism): string {
         $idx = $db->query("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'map'")->fetchAll(PDO::FETCH_COLUMN);
         foreach (['m_acc', 'm_ref'] as $i) if (!in_array($i, $idx, true)) return $seen[$organism] = "index $i is missing (lookups would be slow)";
         $fmt = $db->query("SELECT value FROM meta WHERE key = 'format'")->fetchColumn();
-        if ($fmt !== MOOP_CROSSWALK_FORMAT) return $seen[$organism] = "meta 'format' is " . var_export($fmt, true) . ', expected ' . MOOP_CROSSWALK_FORMAT;
+        if (!in_array($fmt, MOOP_CROSSWALK_FORMATS, true)) return $seen[$organism] = "meta 'format' is " . var_export($fmt, true) . ', expected one of ' . implode(', ', MOOP_CROSSWALK_FORMATS);
+        if ($fmt === 'crosswalk/2') {
+            $cols = array_column($db->query('PRAGMA table_info(alias)')->fetchAll(PDO::FETCH_ASSOC), 'name');
+            foreach (['alias', 'alias_lc', 'accession', 'source', 'kind'] as $c) {
+                if (!in_array($c, $cols, true)) return $seen[$organism] = "table alias has no column $c";
+            }
+            $idx = $db->query("SELECT name FROM sqlite_master WHERE type = 'index' AND tbl_name = 'alias'")->fetchAll(PDO::FETCH_COLUMN);
+            foreach (['a_alias', 'a_acc'] as $i) if (!in_array($i, $idx, true)) return $seen[$organism] = "index $i is missing (lookups would be slow)";
+        }
     } catch (PDOException $e) {
         return $seen[$organism] = 'not a crosswalk file (' . $e->getMessage() . ')';
     }
@@ -283,22 +298,110 @@ function moop_crosswalk_row_visible(string $organism, string $hub, ?string $sour
  * $only_sources: use only these crosswalk sources (a record whose id is ambiguous across assemblies,
  * moop_crosswalk_record_sources()); null = every source.
  */
-function moop_crosswalk_genes(string $organism, array $accessions, ?array $only_sources = null): array {
+/** The crosswalk file's meta 'format' ('' = no usable file). Remembered per request. */
+function moop_crosswalk_format(string $organism): string {
+    static $memo = [];
+    if (array_key_exists($organism, $memo)) return $memo[$organism];
     $db = moop_crosswalk_open($organism);
-    $lc = array_values(array_unique(array_map('mb_strtolower', array_filter($accessions, 'strlen'))));
+    if (!$db) return $memo[$organism] = '';
+    try {
+        return $memo[$organism] = (string) $db->query("SELECT value FROM meta WHERE key = 'format'")->fetchColumn();
+    } catch (PDOException $e) {
+        return $memo[$organism] = '';
+    }
+}
+
+/** True for a crosswalk/2 file: other names live in `alias`, not in `map`. */
+function moop_crosswalk_has_aliases(string $organism): bool {
+    return moop_crosswalk_format($organism) === 'crosswalk/2';
+}
+
+/**
+ * crosswalk/2 -- the alias rows for these ids: [alias_lc => [['alias', 'accession', 'source', 'kind'], ...]],
+ * one per (alias, primary id it names). 'kind': 'synonym' (names one id) or 'group' (names several: a
+ * locus, a contig over its probes -- NOT one gene: 10% of dd_Smed_v4 loci span separate h1 genes).
+ * Only sources the viewer may see; $only_sources narrows further. crosswalk/1: [] (its aliases are map rows).
+ */
+function moop_crosswalk_alias_lookup(string $organism, array $accessions, ?array $only_sources = null): array {
+    if (!moop_crosswalk_has_aliases($organism)) return [];
+    $db = moop_crosswalk_open($organism);
+    $lc = array_values(array_unique(array_map('mb_strtolower', array_filter(array_map('strval', $accessions), 'strlen'))));
+    if (!$db || !$lc) return [];
+    $conf = moop_crosswalk_sources()[$organism]['sources'] ?? [];
+    $out = [];
+    foreach (array_chunk($lc, 500) as $chunk) {
+        $st = $db->prepare('SELECT DISTINCT alias, alias_lc, accession, source, kind FROM alias WHERE alias_lc IN ('
+                           . implode(',', array_fill(0, count($chunk), '?')) . ') ORDER BY source, accession');
+        $st->execute($chunk);
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            if ($only_sources !== null && !in_array($r['source'], $only_sources, true)) continue;
+            if (!moop_crosswalk_entry_visible($organism, (array) ($conf[$r['source']] ?? []))) continue;
+            $out[$r['alias_lc']][] = ['alias' => $r['alias'], 'accession' => $r['accession'], 'source' => $r['source'],
+                                      'kind' => $r['kind'] === 'group' ? 'group' : 'synonym'];
+        }
+    }
+    return $out;
+}
+
+/**
+ * crosswalk/2, the other direction -- the other names of these PRIMARY ids (exact spelling, as `map`
+ * stores them): [accession => [['alias', 'source', 'kind'], ...]]. crosswalk/1: [].
+ */
+function moop_crosswalk_aliases_of(string $organism, array $accessions): array {
+    if (!moop_crosswalk_has_aliases($organism)) return [];
+    $db  = moop_crosswalk_open($organism);
+    $ids = array_values(array_unique(array_filter(array_map('strval', $accessions), 'strlen')));
+    if (!$db || !$ids) return [];
+    $out = [];
+    foreach (array_chunk($ids, 500) as $chunk) {
+        $st = $db->prepare('SELECT DISTINCT alias, accession, source, kind FROM alias WHERE accession IN ('
+                           . implode(',', array_fill(0, count($chunk), '?')) . ')');
+        $st->execute($chunk);
+        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
+            $out[$r['accession']][] = ['alias' => $r['alias'], 'source' => $r['source'], 'kind' => $r['kind'] === 'group' ? 'group' : 'synonym'];
+        }
+    }
+    return $out;
+}
+
+/** Map rows for these lower-cased ids, as stored: [accession_lc => [['accession', 'source', 'ref_id', 'hub'], ...]] (visible rows only). */
+function moop_crosswalk_map_rows(string $organism, array $lc, ?array $only_sources = null): array {
+    $db = moop_crosswalk_open($organism);
+    $lc = array_values(array_unique(array_filter(array_map('strval', $lc), 'strlen')));
     if (!$db || !$lc) return [];
     $out = [];
     foreach (array_chunk($lc, 500) as $chunk) {
-        $st = $db->prepare('SELECT DISTINCT accession_lc, ref_id, hub, source FROM map WHERE accession_lc IN ('
+        $st = $db->prepare('SELECT DISTINCT accession_lc, accession, source, ref_id, hub FROM map WHERE accession_lc IN ('
                            . implode(',', array_fill(0, count($chunk), '?')) . ') ORDER BY hub, ref_id');
         $st->execute($chunk);
         foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) {
             if (!moop_crosswalk_row_visible($organism, $r['hub'], $r['source'])) continue;
             if ($only_sources !== null && !in_array($r['source'], $only_sources, true)) continue;
-            // DISTINCT included source: one accession under two sources must not repeat the gene.
-            $row = ['ref_id' => $r['ref_id'], 'hub' => $r['hub']];
-            if (!in_array($row, $out[$r['accession_lc']] ?? [], true)) $out[$r['accession_lc']][] = $row;
+            $out[$r['accession_lc']][] = ['accession' => $r['accession'], 'source' => $r['source'], 'ref_id' => $r['ref_id'], 'hub' => $r['hub']];
         }
+    }
+    return $out;
+}
+
+function moop_crosswalk_genes(string $organism, array $accessions, ?array $only_sources = null): array {
+    $lc = array_values(array_unique(array_map('mb_strtolower', array_filter($accessions, 'strlen'))));
+    if (!$lc || !moop_crosswalk_open($organism)) return [];
+    // crosswalk/2: an alias reaches the genes of the id(s) it names (a group: all of them, as the
+    // flattened crosswalk/1 did -- records citing a locus name keep reaching every gene of the locus).
+    $alias = moop_crosswalk_alias_lookup($organism, $lc, $only_sources);
+    $want  = $lc;
+    foreach ($alias as $rows) foreach ($rows as $a) $want[] = mb_strtolower($a['accession']);
+    $found = moop_crosswalk_map_rows($organism, $want, $only_sources);
+    $out = [];
+    foreach ($lc as $l) {
+        $rows = $found[$l] ?? [];
+        foreach ($alias[$l] ?? [] as $a) $rows = array_merge($rows, $found[mb_strtolower($a['accession'])] ?? []);
+        foreach ($rows as $r) {
+            // One accession under two sources (or two members on one gene) must not repeat the gene.
+            $row = ['ref_id' => $r['ref_id'], 'hub' => $r['hub']];
+            if (!in_array($row, $out[$l] ?? [], true)) $out[$l][] = $row;
+        }
+        if (isset($out[$l])) usort($out[$l], fn($a, $b) => [$a['hub'], $a['ref_id']] <=> [$b['hub'], $b['ref_id']]);
     }
     return $out;
 }
@@ -338,6 +441,21 @@ function moop_crosswalk_unlinked(string $organism, array $accessions, bool $via_
             $score = [($r['seqid'] ?? '') === '' ? 1 : 0, $rank[$asm] ?? 99];
             $k = $r['accession_lc'];
             if (!isset($out[$k]) || $score < $out[$k]['_score']) $out[$k] = $r + ['_score' => $score];
+        }
+    }
+    // crosswalk/2: `unlinked` holds primary ids; an alias takes its id's row (a group: the best member's).
+    if ($via_transcripts && ($missing = array_values(array_filter(array_map('strval', $accessions), fn($a) => $a !== '' && !isset($out[mb_strtolower($a)]))))
+        && ($alias = moop_crosswalk_alias_lookup($organism, $missing))) {
+        $members = [];
+        foreach ($alias as $rows) foreach ($rows as $a) $members[] = $a['accession'];
+        $mrow = moop_crosswalk_unlinked($organism, $members, false);
+        foreach ($alias as $k => $rows) {
+            foreach ($rows as $a) {
+                $r = $mrow[mb_strtolower($a['accession'])] ?? null;
+                if ($r === null) continue;
+                $score = [($r['seqid'] ?? '') === '' ? 1 : 0, $rank[(string) ($r['assembly'] ?? '')] ?? 99];
+                if (!isset($out[$k]) || $score < $out[$k]['_score']) $out[$k] = ['via' => $r['accession'], 'alias_kind' => $a['kind']] + $r + ['_score' => $score];
+            }
         }
     }
     if ($via_transcripts && ($missing = array_values(array_filter(array_map('strval', $accessions), fn($a) => $a !== '' && !isset($out[mb_strtolower($a)]))))) {
@@ -616,8 +734,11 @@ function moop_crosswalk_exclusions(string $organism, array $members, array $own 
 /**
  * Reverse lookup for a gene page: every accession mapped to any of $ref_ids (the gene and its
  * transcripts), [['accession', 'source', 'ref_id', 'hub'], ...] sorted by source then accession.
+ * crosswalk/2 with $with_aliases (the default): each id's other names too, as rows with 'alias_of'
+ * (the primary id) and 'kind' -- curated records, images and anatomy data cite `Contig1` or `dd_3_0_1`,
+ * which a crosswalk/1 map held as plain rows. The ID Translator passes false: primary ids only.
  */
-function moop_crosswalk_members(string $organism, array $ref_ids): array {
+function moop_crosswalk_members(string $organism, array $ref_ids, bool $with_aliases = true): array {
     $db = moop_crosswalk_open($organism);
     $ids = array_values(array_unique(array_filter($ref_ids, 'strlen')));
     if (!$db || !$ids) return [];
@@ -627,6 +748,19 @@ function moop_crosswalk_members(string $organism, array $ref_ids): array {
                            . implode(',', array_fill(0, count($chunk), '?')) . ')');
         $st->execute($chunk);
         foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) if (moop_crosswalk_row_visible($organism, $r['hub'], $r['source'])) $out[] = $r;
+    }
+    if ($with_aliases && $out && ($names = moop_crosswalk_aliases_of($organism, array_column($out, 'accession')))) {
+        $seen = [];
+        foreach ($out as $r) $seen[$r['accession'] . "\t" . $r['source'] . "\t" . $r['ref_id'] . "\t" . $r['hub']] = true;
+        foreach ($out as $r) {
+            foreach ($names[$r['accession']] ?? [] as $a) {
+                $k = $a['alias'] . "\t" . $r['source'] . "\t" . $r['ref_id'] . "\t" . $r['hub'];
+                if (isset($seen[$k])) continue;   // a group name over several ids of one gene: once
+                $seen[$k] = true;
+                $out[] = ['accession' => $a['alias'], 'source' => $r['source'], 'ref_id' => $r['ref_id'], 'hub' => $r['hub'],
+                          'alias_of' => $r['accession'], 'kind' => $a['kind']];
+            }
+        }
     }
     usort($out, fn($a, $b) => [$a['source'], $a['accession']] <=> [$b['source'], $b['accession']]);
     return $out;
@@ -782,7 +916,7 @@ function moop_crosswalk_id_link(string $organism, string $source, string $id): a
  * organism database. Read-only. Returns ['rows', 'not_found' => [typed ids], 'capped' => bool].
  */
 function moop_crosswalk_translate(string $organism, array $typed, array $into, int $max_rows = 5000): array {
-    $res = ['rows' => [], 'not_found' => [], 'capped' => false];
+    $res = ['rows' => [], 'not_found' => [], 'capped' => false, 'aliases' => []];
     $db  = moop_crosswalk_open($organism);
     if (!$db) return $res;
     $typed = array_values(array_unique(array_filter(array_map('trim', $typed), 'strlen')));
@@ -791,30 +925,52 @@ function moop_crosswalk_translate(string $organism, array $typed, array $into, i
     $always = array_values(array_filter((array) ($cfg['always_show'] ?? []), 'is_string'));
     $into  = array_values(array_unique(array_filter($into, 'is_string')));
 
-    // 1. The typed ids, as stored (their source), and the reference genes they reach.
-    $query = [];   // lc => [[accession, source, ref_id, hub], ...]
-    foreach (array_chunk(array_map('mb_strtolower', $typed), 500) as $chunk) {
-        $st = $db->prepare('SELECT DISTINCT accession_lc, accession, source, ref_id, hub FROM map WHERE accession_lc IN ('
-                           . implode(',', array_fill(0, count($chunk), '?')) . ')');
-        $st->execute($chunk);
-        foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) if (moop_crosswalk_row_visible($organism, $r['hub'], $r['source'])) $query[$r['accession_lc']][] = $r;
-    }
-    foreach ($typed as $t) if (!isset($query[mb_strtolower($t)])) $res['not_found'][] = $t;
-    if (!$query) return $res;
+    // 1. The typed ids, as stored (their source), and the reference genes they reach. crosswalk/2: a
+    //    typed name may also be an ALIAS -- then each id it names is looked up (a group: each member).
+    $typed_lc = array_map('mb_strtolower', $typed);
+    $alias    = moop_crosswalk_alias_lookup($organism, $typed_lc);
+    $want     = $typed_lc;
+    foreach ($alias as $rows) foreach ($rows as $a) $want[] = mb_strtolower($a['accession']);
+    $found = moop_crosswalk_map_rows($organism, $want);
     // Gene hubs (with a 'transcripts' source: h1, h2) are the reference genes. Another hub
     // (smed_20140614) is used only for an id that reaches no gene hub -- that is why it is a hub;
-    // otherwise it would repeat what the always_show column already says.
+    // otherwise it would repeat what the always_show column already says. Decided per stored id, so
+    // one member of a locus that reaches only SMED3 is not dropped because another reaches a gene.
     $is_gene_hub = fn(string $hub) => !empty($hubs[$hub]['transcripts']);
-    foreach ($query as $lc => $rows) {
+    foreach ($found as $lc => $rows) {
         $genes = array_values(array_filter($rows, fn($r) => $is_gene_hub($r['hub'])));
-        if ($genes) $query[$lc] = $genes;
+        if ($genes) $found[$lc] = $genes;
     }
+    $query = [];   // typed lc => [[accession, source, ref_id, hub, via], ...]; via = null or the alias row
+    foreach ($typed_lc as $lc) {
+        foreach ($found[$lc] ?? [] as $r) $query[$lc][] = $r + ['via' => null];
+        foreach ($alias[$lc] ?? [] as $a) foreach ($found[mb_strtolower($a['accession'])] ?? [] as $r) $query[$lc][] = $r + ['via' => $a];
+    }
+    foreach ($typed as $t) if (!isset($query[mb_strtolower($t)])) $res['not_found'][] = $t;
+    // What each alias stood for, for the page's note: [typed => [['alias', 'source', 'kind', 'ids', 'genes' => [hub => n]], ...]].
+    foreach ($typed as $t) {
+        $by = [];
+        foreach ($alias[mb_strtolower($t)] ?? [] as $a) {
+            $k = $a['source'] . "\t" . $a['alias'];
+            $by[$k] = ($by[$k] ?? ['alias' => $a['alias'], 'source' => $a['source'], 'kind' => $a['kind'], 'ids' => [], 'genes' => []]);
+            $by[$k]['ids'][] = $a['accession'];
+        }
+        foreach ($query[mb_strtolower($t)] ?? [] as $q) {
+            if ($q['via'] === null) continue;
+            $k = $q['via']['source'] . "\t" . $q['via']['alias'];
+            if (isset($by[$k])) $by[$k]['genes'][$q['hub']][$q['ref_id']] = true;
+        }
+        foreach ($by as &$b) { $b['ids'] = array_values(array_unique($b['ids'])); $b['genes'] = array_map('count', $b['genes']); }
+        unset($b);
+        if ($by) $res['aliases'][$t] = array_values($by);
+    }
+    if (!$query) return $res;
 
     // 2. Everything else mapped to those reference genes.
     $refs = [];
     foreach ($query as $rows) foreach ($rows as $r) $refs[$r['ref_id']] = true;
     $members = [];   // ref_id \t hub => source => [accessions]
-    foreach (moop_crosswalk_members($organism, array_keys($refs)) as $m) $members[$m['ref_id'] . "\t" . $m['hub']][$m['source']][] = $m['accession'];
+    foreach (moop_crosswalk_members($organism, array_keys($refs), false) as $m) $members[$m['ref_id'] . "\t" . $m['hub']][$m['source']][] = $m['accession'];
 
     // 3. Descriptions of the reference genes that are features here.
     $desc = [];
@@ -840,6 +996,8 @@ function moop_crosswalk_translate(string $organism, array $typed, array $into, i
             $ts_src = (string) ($hubs[$q['hub']]['transcripts'] ?? '');
             $base = [
                 'query' => $q['accession'], 'query_source' => $q['source'], 'query_link' => $link($q['source'], $q['accession']),
+                // What was typed, and how it led here ('' = it is the stored id; 'synonym' / 'group' = an alias).
+                'typed' => $t, 'typed_as' => $q['via']['kind'] ?? '',
                 'ref_id' => $q['ref_id'], 'hub' => $q['hub'], 'ref_link' => $link($q['hub'], $q['ref_id']),
                 'transcripts' => $ts_src !== '' ? array_map(fn($a) => $link($ts_src, $a), $members[$key][$ts_src] ?? []) : [],
                 'always' => [],
@@ -889,6 +1047,8 @@ function moop_crosswalk_visible_organisms(): array {
  * another source. A source's assembly + gene set are filled only when it is a gene set on this site
  * (arrays, ESTs, old transcriptomes have none); the source code always says where an id comes from.
  * Several ids in one cell are space-separated, as on screen. No to_ columns when nothing was mapped.
+ * crosswalk/2 adds typed_id + typed_id_kind after from_id: what was typed, and '' (it is the stored id),
+ * 'synonym' or 'group' (an alias; from_id is then the id it names -- a group gives one row per member).
  *
  * $opt (the ID Translator's downloads, 2026-12-08):
  *   'not_found' => [typed id => moop_crosswalk_unlinked() row or null]: adds no_gene_reason, and one
@@ -901,13 +1061,16 @@ function moop_crosswalk_translate_tsv(string $organism, array $result, array $al
     $cell = fn($s) => str_replace(["\t", "\r", "\n"], ' ', (string) $s);
     $ids  = fn(array $links) => implode(' ', array_column($links, 'id'));
     $why    = array_key_exists('not_found', $opt);
-    $head = array_merge(['organism', 'from_source', 'from_assembly', 'from_gene_set', 'from_id',
-                         'reference_assembly', 'reference_gene_set', 'reference_gene', 'reference_transcripts'],
+    $v2   = moop_crosswalk_has_aliases($organism);
+    $head = array_merge(['organism', 'from_source', 'from_assembly', 'from_gene_set', 'from_id'],
+                        $v2 ? ['typed_id', 'typed_id_kind'] : [],
+                        ['reference_assembly', 'reference_gene_set', 'reference_gene', 'reference_transcripts'],
                         $always, ['description'], $with_mapped ? ['to_source', 'to_assembly', 'to_gene_set', 'to_id'] : [],
                         $why ? ['no_gene_reason'] : []);
     $out = ($opt['header'] ?? true) ? implode("\t", array_map($cell, $head)) . "\n" : '';
     foreach ($result['rows'] as $r) {
         $row = array_merge([$organism, $r['query_source']], $site($r['query_source']), [$r['query']],
+                           $v2 ? [$r['typed'] ?? $r['query'], $r['typed_as'] ?? ''] : [],
                            $site($r['hub']), [$r['ref_id'], $ids($r['transcripts'])]);
         foreach ($always as $s) $row[] = $ids($r['always'][$s] ?? []);
         $row[] = $r['description'];
@@ -920,7 +1083,8 @@ function moop_crosswalk_translate_tsv(string $organism, array $result, array $al
         $width = count($head);
         foreach ((array) $opt['not_found'] as $id => $u) {
             $row = array_fill(0, $width, '');
-            $row[0] = $organism; $row[1] = (string) ($u['source'] ?? ''); $row[4] = (string) $id;
+            $row[0] = $organism; $row[1] = (string) ($u['source'] ?? ''); $row[4] = (string) (isset($u['alias_kind']) ? $u['via'] : $id);
+            if ($v2) { $row[5] = (string) $id; $row[6] = (string) ($u['alias_kind'] ?? ''); }
             $row[$width - 1] = moop_crosswalk_unlinked_reason($u);
             $out .= implode("\t", array_map($cell, $row)) . "\n";
         }

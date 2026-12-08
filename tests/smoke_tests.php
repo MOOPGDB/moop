@@ -5199,6 +5199,57 @@ $_SESSION = ['access_level' => 'ADMIN', 'username' => 'admin'];
 ok(count(moop_crosswalk_genes('Test', ['dd_Smed_v4_12_0_1', 'DN293829'])) === 2 && isset(moop_crosswalk_source_list('Test')['smed_20140614'])
    && moop_crosswalk_translate('Test', ['SMED30000001'], [])['not_found'] === [],
    'access: an admin sees every gene set');
+// crosswalk/2 (compute, 2026-12-08): map = primary ids only; other names in `alias` (synonym | group).
+@mkdir("$_xd/Test3");
+file_put_contents("$_xd/t3h1.mapping", $_xh . "dd_Smed_v4_3_0_1\tG1\tdd_Smed_v4\ndd_Smed_v4_19_0_1\tG2\tdd_Smed_v4\ndd_Smed_v4_19_0_2\tG3\tdd_Smed_v4\n"
+                                     . "SMEST1.1\tG1\tdd_Smes_v2\nSMEST2.1\tG2\tdd_Smes_v2\n");
+moop_crosswalk_build_from_files('Test3', ['H1' => "$_xd/t3h1.mapping"], "$_xd/Test3/crosswalk.sqlite");
+$_xdb = new PDO('sqlite:' . "$_xd/Test3/crosswalk.sqlite");
+$_xdb->exec("UPDATE meta SET value = 'crosswalk/2' WHERE key = 'format'");
+$_xdb->exec('CREATE TABLE alias (alias TEXT NOT NULL, alias_lc TEXT NOT NULL, accession TEXT NOT NULL, source TEXT NOT NULL, kind TEXT NOT NULL, rule TEXT)');
+$_xdb->exec('CREATE INDEX a_alias ON alias (alias_lc)'); $_xdb->exec('CREATE INDEX a_acc ON alias (accession, source)');
+$_xdb->exec("INSERT INTO alias VALUES ('dd_3_0_1', 'dd_3_0_1', 'dd_Smed_v4_3_0_1', 'dd_Smed_v4', 'synonym', 'r'),
+             ('dd_19', 'dd_19', 'dd_Smed_v4_19_0_1', 'dd_Smed_v4', 'group', 'truncate'),
+             ('dd_19', 'dd_19', 'dd_Smed_v4_19_0_2', 'dd_Smed_v4', 'group', 'truncate'),
+             ('dd_7_0_1', 'dd_7_0_1', 'dd_Smed_v4_7_0_1', 'dd_Smed_v4', 'synonym', 'r')");
+$_xdb->exec('CREATE TABLE unlinked (accession TEXT NOT NULL, accession_lc TEXT NOT NULL, source TEXT NOT NULL, reason TEXT NOT NULL,
+             assembly TEXT, seqid TEXT, start INTEGER, "end" INTEGER, strand TEXT)');
+$_xdb->exec("INSERT INTO unlinked VALUES ('dd_Smed_v4_7_0_1', 'dd_smed_v4_7_0_1', 'dd_Smed_v4', 'did_not_align', NULL, NULL, NULL, NULL, NULL)");
+$_xdb = null;
+@mkdir("$_xd/Bad2"); copy("$_xd/Test3/crosswalk.sqlite", "$_xd/Bad2/crosswalk.sqlite");
+$_xdb = new PDO('sqlite:' . "$_xd/Bad2/crosswalk.sqlite"); $_xdb->exec('DROP INDEX a_acc'); $_xdb = null;
+$_xn['crosswalk']['Test3'] = ['hubs' => ['H1' => ['transcripts' => 'h1_tx']]];
+$_xn['crosswalk']['Bad2']  = ['hubs' => ['H1' => []]];
+$_xrp->setValue($_xc, $_xn);
+ok(moop_crosswalk_check('Test3') === '' && moop_crosswalk_format('Test3') === 'crosswalk/2' && strpos(moop_crosswalk_check('Bad2'), 'a_acc') !== false,
+   'crosswalk/2: accepted; an alias table without its index is refused with the reason');
+ok(array_column(moop_crosswalk_genes('Test3', ['DD_3_0_1'])['dd_3_0_1'] ?? [], 'ref_id') === ['G1']
+   && array_column(moop_crosswalk_genes('Test3', ['dd_19'])['dd_19'] ?? [], 'ref_id') === ['G2', 'G3'],
+   'crosswalk/2: a synonym reaches its id\'s gene; a group name reaches every member\'s gene (records citing it keep working)');
+$_t = moop_crosswalk_translate('Test3', ['dd_3_0_1'], ['dd_Smed_v4', 'dd_Smes_v2']);
+ok(array_unique(array_column($_t['rows'], 'query')) === ['dd_Smed_v4_3_0_1'] && $_t['rows'][0]['typed'] === 'dd_3_0_1' && $_t['rows'][0]['typed_as'] === 'synonym'
+   && array_map(fn($r) => $r['mapped']['id'], $_t['rows']) === ['dd_Smed_v4_3_0_1', 'SMEST1.1']
+   && ($_t['aliases']['dd_3_0_1'][0]['ids'] ?? []) === ['dd_Smed_v4_3_0_1'] && $_t['not_found'] === [],
+   'crosswalk/2 translator: a synonym translates as its stored id; the "to" side lists primary ids only, no alias spellings');
+$_t = moop_crosswalk_translate('Test3', ['dd_19'], []);
+ok(array_column($_t['rows'], 'query') === ['dd_Smed_v4_19_0_1', 'dd_Smed_v4_19_0_2'] && array_column($_t['rows'], 'ref_id') === ['G2', 'G3']
+   && ($_t['aliases']['dd_19'][0]['kind'] ?? '') === 'group' && ($_t['aliases']['dd_19'][0]['genes'] ?? []) === ['H1' => 2],
+   'crosswalk/2 translator: a locus name gives one row per member, and says it spans 2 genes -- never one gene');
+$_m = moop_crosswalk_members('Test3', ['G1']);
+ok(array_column($_m, 'accession') === ['dd_3_0_1', 'dd_Smed_v4_3_0_1', 'SMEST1.1'] && ($_m[0]['alias_of'] ?? '') === 'dd_Smed_v4_3_0_1'
+   && array_column(moop_crosswalk_members('Test3', ['G1'], false), 'accession') === ['dd_Smed_v4_3_0_1', 'SMEST1.1'],
+   'crosswalk/2 members: a gene\'s ids include their other names (for records), or primary ids only on request');
+$_u = moop_crosswalk_unlinked('Test3', ['dd_7_0_1']);
+ok(($_u['dd_7_0_1']['via'] ?? '') === 'dd_Smed_v4_7_0_1' && $_u['dd_7_0_1']['alias_kind'] === 'synonym' && $_u['dd_7_0_1']['reason'] === 'did_not_align',
+   'crosswalk/2 "no gene": an alias takes the reason of the id it names');
+$_t = moop_crosswalk_translate('Test3', ['dd_3_0_1', 'dd_7_0_1'], ['dd_Smes_v2']);
+$_tsv = explode("\n", moop_crosswalk_translate_tsv('Test3', $_t, [], true, ['not_found' => ['dd_7_0_1' => $_u['dd_7_0_1']]]));
+$_h = explode("\t", $_tsv[0]); $_r1 = array_combine($_h, explode("\t", $_tsv[1])); $_r2 = array_combine($_h, explode("\t", $_tsv[2]));
+ok(array_slice($_h, 4, 3) === ['from_id', 'typed_id', 'typed_id_kind'] && $_r1['from_id'] === 'dd_Smed_v4_3_0_1' && $_r1['typed_id'] === 'dd_3_0_1'
+   && $_r1['typed_id_kind'] === 'synonym' && $_r2['from_id'] === 'dd_Smed_v4_7_0_1' && $_r2['typed_id'] === 'dd_7_0_1' && $_r2['no_gene_reason'] !== '',
+   'crosswalk/2 TSV: typed_id + typed_id_kind after from_id, also on the no-gene rows');
+ok(strpos(moop_crosswalk_translate_tsv('Test', moop_crosswalk_translate('Test', ['DN293829'], []), [], false), 'typed_id') === false,
+   'crosswalk/1 TSV: columns unchanged (no typed_id)');
 $_SESSION = $_xsess;
 $_xrp->setValue($_xc, $_xs);
 exec('rm -rf ' . escapeshellarg($_xd));

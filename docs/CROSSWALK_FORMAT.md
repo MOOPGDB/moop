@@ -38,11 +38,41 @@ CREATE TABLE meta (key TEXT PRIMARY KEY, value TEXT);
 
 | key | value |
 |---|---|
-| `format` | `crosswalk/1` — MOOP refuses a file without it (a wrong file gives a clear error, not odd results) |
+| `format` | `crosswalk/1` (or `crosswalk/2`, below) — MOOP refuses a file without it (a wrong file gives a clear error, not odd results) |
 | `organism` | the MOOP organism folder name, e.g. `Schmidtea_mediterranea` |
 | `built_at` | ISO 8601 time |
 | `hubs` | JSON object, hub -> rows loaded, e.g. `{"schMedS3h1_WBPS19":1203019}` |
 | `rows`, `accessions`, `genes`, `sources` | counts (informational) |
+
+## crosswalk/2 — main spellings in `map`, other names in `alias` (agreed 2026-12-08)
+
+`notes/CROSSWALK_RELATION_REPLY_FROM_COMPUTE_2026-12-08.md`. MOOP reads `/1` and `/2` (by `meta.format`) until
+every organism is rebuilt. Differences from `/1`:
+
+- `map` holds each source's **primary** ids only (the id as in the source's own FASTA).
+- Every other name is a row of `alias`, one row per (alias, primary id it names):
+
+```sql
+CREATE TABLE alias (
+  alias     TEXT NOT NULL,   -- the other name, as written (dd_3_0_1, isotig05429, EG403681, dd_19032)
+  alias_lc  TEXT NOT NULL,   -- lower(alias)
+  accession TEXT NOT NULL,   -- the primary id it names, exactly as in map.accession
+  source    TEXT NOT NULL,   -- that id's source (same as its map rows)
+  kind      TEXT NOT NULL,   -- 'synonym' = names ONE id; 'group' = names several (a locus, a contig over its probes)
+  rule      TEXT             -- the alias rule that made it (informational)
+);
+CREATE INDEX a_alias ON alias (alias_lc);
+CREATE INDEX a_acc   ON alias (accession, source);
+```
+
+- `meta.format` = `crosswalk/2`. MOOP refuses a `/2` file without the `alias` columns above or either index.
+- A **group is not one gene** (a dd_Smed_v4 locus can hold paralogs on separate genes): MOOP shows its members
+  as separate rows and says how many genes they reach.
+
+What MOOP does with it (`lib/crosswalk.php`): a typed id is looked up in `map` and in `alias`
+(`moop_crosswalk_alias_lookup`); the ID Translator's "to" side lists primary ids only; a gene's id list
+for records, images and anatomy data includes the other names (`moop_crosswalk_members`), because papers
+cite them; downloads gain `typed_id` + `typed_id_kind` after `from_id`.
 
 Hub names must match the organism's `crosswalk` entry in MOOP's configuration, which says which
 hubs link to MOOP gene pages (`gene_set`, `assembly`) and which link out. Schmidtea mediterranea:

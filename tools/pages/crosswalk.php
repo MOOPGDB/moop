@@ -157,6 +157,25 @@ $src_cell = function (string $s) use ($sources, $source_about): string {
           <?php endforeach; ?>
         </div>
       <?php endif; ?>
+      <?php if (!empty($result['aliases'])): ?>
+        <div class="alert alert-light border py-2 small" id="cwAliases">
+          <div class="mb-1"><?= t('Some IDs you typed are other names, translated through the ID they name:') ?></div>
+          <?php foreach ($result['aliases'] as $__typed => $__list): foreach ($__list as $__al):
+              $__m = fn($s) => '<span class="font-monospace">' . htmlspecialchars((string) $s) . '</span>';
+              $__ng = $__al['genes'] ? (int) reset($__al['genes']) : 0;
+              $__gs = $__al['genes'] ? (string) key($__al['genes']) : ''; ?>
+          <div>
+          <?php if ($__al['kind'] === 'synonym'): ?>
+            <?= t_markup('%s is another name for %s (%s).', $__m($__typed), $__m($__al['ids'][0] ?? ''), htmlspecialchars($__al['source'])) ?>
+          <?php elseif ($__ng === 1): ?>
+            <?= t_markup('%s is a group name in %s (a locus, or a contig with its probes): %s IDs, all on 1 gene of %s. Each ID has its own row.', $__m($__typed), htmlspecialchars($__al['source']), (string) count($__al['ids']), htmlspecialchars($__gs)) ?>
+          <?php else: ?>
+            <?= t_markup('%s is a group name in %s (a locus, or a contig with its probes): %s IDs on %s genes of %s. Each ID has its own row; they are not one gene.', $__m($__typed), htmlspecialchars($__al['source']), (string) count($__al['ids']), (string) $__ng, htmlspecialchars($__gs)) ?>
+          <?php endif; ?>
+          </div>
+          <?php endforeach; endforeach; ?>
+        </div>
+      <?php endif; ?>
       <?php if ($result['rows']): ?>
       <div class="table-responsive">
         <table class="table table-sm table-striped align-middle" id="cwResults" style="width:100%">
@@ -171,7 +190,7 @@ $src_cell = function (string $s) use ($sources, $source_about): string {
           <?php foreach ($result['rows'] as $r): ?>
             <tr>
               <td class="small"><?= $src_cell($r['query_source']) ?></td>
-              <td class="font-monospace small"><?= $a($r['query_link']) ?></td>
+              <td class="font-monospace small"><?= $a($r['query_link']) ?><?php if (($r['typed_as'] ?? '') !== ''): ?><div class="text-muted"><?= t('typed as %s', $r['typed']) ?></div><?php endif; ?></td>
               <td class="font-monospace small"><?= $a($r['ref_link']) ?></td>
               <td class="font-monospace small"><?= implode(' ', array_map($a, $r['transcripts'])) ?></td>
               <?php foreach ($always as $s): ?><td class="font-monospace small"><?= implode(' ', array_map($a, $r['always'][$s] ?? [])) ?></td><?php endforeach; ?>

@@ -45,7 +45,7 @@ $result = moop_crosswalk_translate($organism, $typed, $into, V1_TRANSLATE_MAX_RO
 // Same-gene download does. Rows then carry the transcript as from_id; JSON 'via' says which gene it
 // stood for. Bounded: at most V1_TRANSLATE_MAX_FALLBACK genes are looked up per call.
 const V1_TRANSLATE_MAX_FALLBACK = 50;
-$found_first = array_unique(array_column($result['rows'], 'query'));
+$found_first = array_unique(array_column($result['rows'], 'typed'));
 $via = [];
 $missing = array_values(array_diff($typed, $found_first));
 if ($missing) {
@@ -86,7 +86,7 @@ if ($format === 'tsv') {
 $lines = array_values(array_filter(explode("\n", $tsv), fn($l) => $l !== ''));
 $head  = $lines ? explode("\t", array_shift($lines)) : [];
 $rows  = array_map(fn($l) => array_combine($head, array_pad(explode("\t", $l), count($head), '')), $lines);
-$found = array_merge(array_unique(array_column($rows, 'from_id')), array_keys($via));
+$found = array_merge(array_unique(array_column($rows, 'from_id')), array_unique(array_column($rows, 'typed_id')), array_keys($via));
 $json(200, [
     'organism'  => $organism,
     'rows'      => $rows,
