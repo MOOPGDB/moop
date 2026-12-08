@@ -5081,8 +5081,12 @@ $_xn['crosswalk']['Test']['sources'] = ['smed_20140614' => ['label' => 'SMED3', 
                                         'bad' => ['label' => 'Bad', 'url' => 'javascript:alert({id})']];
 $_xrp->setValue($_xc, $_xn);
 $_t = moop_crosswalk_translate('Test', ['DN293829', 'nothing'], ['smed_20140614']);
-ok(count($_t['rows']) === 1 && $_t['rows'][0]['ref_id'] === 'h1SMcG0000008' && $_t['rows'][0]['mapped']['id'] === 'SMED30000001'
+ok($_t['rows'][0]['ref_id'] === 'h1SMcG0000008' && $_t['rows'][0]['mapped']['id'] === 'SMED30000001'
    && $_t['not_found'] === ['nothing'], 'translator: an id -> its gene -> the same gene\'s id in the ticked source; unknown ids listed');
+// Its h2 gene has no id in the ticked source: it still gets a row, "to" empty -- it used to vanish
+// (82 of 38,633 dd_Smed_v4 ids missing from a whole-set file, 2026-12-08).
+ok(count($_t['rows']) === 2 && $_t['rows'][1]['hub'] === 'H2' && $_t['rows'][1]['mapped'] === null && $_t['rows'][1]['mapped_source'] === '',
+   'translator: a gene with no id in the ticked sources keeps its row (to side empty), never dropped');
 ok(($_t['rows'][0]['always']['smed_20140614'][0]['id'] ?? '') === 'SMED30000001', 'translator: the always-shown source is filled for every gene');
 $_t = moop_crosswalk_translate('Test', ['dn293829'], []);
 ok(array_column($_t['rows'], 'hub') === ['H1', 'H2'] && $_t['rows'][0]['query'] === 'DN293829',

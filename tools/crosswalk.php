@@ -15,10 +15,7 @@ const MOOP_CROSSWALK_MAX_IDS  = 500;
 const MOOP_CROSSWALK_MAX_ROWS = 5000;
 
 // The organisms with a crosswalk this visitor may see; ?organism= picks one, else the first.
-$organisms = [];
-foreach (array_keys(moop_crosswalk_sources()) as $o) {
-    if (is_file(moop_crosswalk_file($o)) && (moop_session_is_admin() || is_public_organism($o) || has_access('COLLABORATOR', $o))) $organisms[] = $o;
-}
+$organisms = moop_crosswalk_visible_organisms();
 $organism = in_array($_GET['organism'] ?? '', $organisms, true) ? (string) $_GET['organism'] : ($organisms[0] ?? '');
 
 $sources  = $organism ? moop_crosswalk_source_list($organism) : [];
@@ -29,20 +26,26 @@ $too_many = count($typed) > MOOP_CROSSWALK_MAX_IDS;
 $typed    = array_slice($typed, 0, MOOP_CROSSWALK_MAX_IDS);
 
 $result = null;
+$want_tsv = ($_GET['download'] ?? '') === 'tsv';
 if ($organism && $typed) {
-    $result = moop_crosswalk_translate($organism, $typed, $into, MOOP_CROSSWALK_MAX_ROWS);
+    // The file also carries the one-to-one columns (counts); the screen table does not need them.
+    $result = moop_crosswalk_translate($organism, $typed, $into, MOOP_CROSSWALK_MAX_ROWS, $want_tsv);
 }
 $cfg = $organism ? moop_crosswalk_sources()[$organism] : [];
 
 // ?download=tsv: the same result as a file, written on the server by the one TSV writer the gene
 // page's "Same gene in this species" download also uses (organism, assembly, gene set columns; the
 // whole result, not the table's current page/sort; English headings in every language).
-if (($_GET['download'] ?? '') === 'tsv' && $result && $result['rows']) {
+if ($want_tsv && $result && $result['rows']) {
     require_once __DIR__ . '/../lib/download_filename.php';
     $__fn = moop_download_filename('id_translator', [$organism], 'tsv');
     header('Content-Type: text/tab-separated-values; charset=utf-8');
     header('Content-Disposition: attachment; filename="' . addcslashes($__fn, '"\\') . '"');
-    echo moop_crosswalk_translate_tsv($organism, $result, array_values(array_filter((array) ($cfg['always_show'] ?? []), 'is_string')), (bool) $into);
+    $__why = moop_crosswalk_unlinked($organism, $result['not_found']);
+    $__nf  = [];
+    foreach ($result['not_found'] as $__id) $__nf[$__id] = $__why[mb_strtolower($__id)] ?? null;
+    echo moop_crosswalk_translate_tsv($organism, $result, array_values(array_filter((array) ($cfg['always_show'] ?? []), 'is_string')), (bool) $into,
+                                      ['counts' => true, 'not_found' => $__nf]);
     exit;
 }
 $tool_title = trim((string) ($cfg['name'] ?? '')) ?: 'Rosetta Stone ID Translator';
@@ -56,6 +59,8 @@ echo render_display_page(__DIR__ . '/pages/crosswalk.php', [
     'always' => array_values(array_filter((array) ($cfg['always_show'] ?? []), 'is_string')),
     'source_about' => array_map(fn($c) => (string) ($c['about'] ?? ''), (array) ($cfg['sources'] ?? [])),
     'max_ids' => MOOP_CROSSWALK_MAX_IDS, 'max_rows' => MOOP_CROSSWALK_MAX_ROWS,
+    // The whole-list file (tools/crosswalk_bulk.php) asks a fresh Turnstile check of anonymous visitors.
+    'bulk_turnstile_key' => (($__ts = moop_human_check_config()) !== null && !is_logged_in()) ? $__ts['site_key'] : '',
     'examples'    => $organism ? moop_curated_examples($organism)['ids'] : [],
     'page_script' => [moop_url_base() . '/js/crosswalk.js', moop_url_base() . '/js/modules/example-fill.js'],
 ], $tool_title);

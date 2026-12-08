@@ -4,7 +4,7 @@
  * Variables: $organism, $organisms, $sources [name => label], $source_groups (lib: moop_crosswalk_source_groups),
  *            $ids_text, $into, $result (null before
  *            a search), $too_many, $tool_title, $always [source names], $source_about [name => url],
- *            $max_ids, $max_rows
+ *            $max_ids, $max_rows, $bulk_turnstile_key ('' = no human check on the whole-list file)
  */
 $self = moop_url_base() . '/tools/crosswalk.php';
 $a = function (array $l): string {   // one id, linked when it has somewhere to go
@@ -110,6 +110,29 @@ $src_cell = function (string $s) use ($sources, $source_about): string {
 
     <button type="submit" class="btn btn-moop-teal"><i class="fa fa-exchange-alt me-1"></i><?= t('Translate') ?></button>
   </form>
+
+  <?php /* The whole-list file: tools/crosswalk_bulk.php, sent by js/crosswalk.js with the IDs and ticks above. */ ?>
+  <details class="card shadow-sm mt-3" id="cwBulk">
+    <summary class="card-header py-2 tool-header" style="cursor:pointer;">
+      <span class="fw-semibold"><i class="fa fa-file-download me-1"></i><?= t('More than %d IDs? Get the whole list as a file', $max_ids) ?></span>
+    </summary>
+    <div class="card-body">
+      <p class="small mb-2"><?= t('Translate a list of any size, up to a whole transcriptome, into the sources ticked in step 2. The IDs come from the box in step 1, or from a text file with one ID per line.') ?></p>
+      <p class="small text-muted mb-2"><?= t('A large list takes a while: about a minute for 40,000 IDs. The file has one row per ID, reference gene and mapped ID, so it is long. It is meant for a spreadsheet or a script, not for reading.') ?></p>
+      <p class="small text-muted mb-3"><?= t('Two extra columns, reference_genes_for_from_id and reference_genes_for_to_id, say how many reference genes each ID reaches: 1 means it points at one gene only. IDs that reach no gene are listed with the reason.') ?></p>
+      <div class="mb-3" style="max-width:30rem;">
+        <label class="form-label small fw-semibold" for="cwBulkFile"><?= t('File of IDs (optional)') ?></label>
+        <input class="form-control form-control-sm" type="file" id="cwBulkFile" accept=".txt,.tsv,.csv,text/plain">
+        <div class="form-text"><?= t('Up to 2 MB. Leave empty to use the box in step 1.') ?></div>
+      </div>
+      <?php if ($bulk_turnstile_key !== ''): ?>
+        <div id="cwBulkCheck" class="mb-2" data-sitekey="<?= htmlspecialchars($bulk_turnstile_key) ?>"></div>
+      <?php endif; ?>
+      <button type="button" class="btn btn-moop-teal" id="cwBulkGo" data-url="<?= htmlspecialchars(moop_url('tools/crosswalk_bulk.php')) ?>"><i class="fa fa-download me-1"></i><?= t('Make the file') ?></button>
+      <div class="small mt-2" id="cwBulkStatus" role="status" aria-live="polite"></div>
+      <noscript><div class="small text-danger mt-2"><?= t('This needs JavaScript.') ?></div></noscript>
+    </div>
+  </details>
 
   <?php if ($result !== null): ?>
   <div class="card shadow-sm mt-4">

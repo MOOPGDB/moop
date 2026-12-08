@@ -83,9 +83,100 @@
             location.href = location.pathname + '?organism=' + encodeURIComponent(org.value) + (ids && ids.value ? '&ids=' + encodeURIComponent(ids.value) : '');
         });
 
+        initBulk(T);
+
         const table = document.getElementById('cwResults');
         if (!table) return;
         if (window.jQuery && jQuery.fn.DataTable) jQuery(table).DataTable({ pageLength: 25, order: [], autoWidth: false });
         // Download TSV is a plain link: the server writes the file (tools/crosswalk.php ?download=tsv).
     });
+
+    /**
+     * The whole-list file (tools/crosswalk_bulk.php). Sends the step-1 IDs (or the chosen file), the
+     * organism and the ticked sources by POST with the CSRF token and, for anonymous visitors, a
+     * FRESH Turnstile token (action 'rosetta_bulk'; the widget is drawn only when the section is
+     * opened). The file streams in batch by batch; the status line counts rows as they arrive, then
+     * the browser saves it. A refusal comes back as JSON and is shown here.
+     */
+    function initBulk(T) {
+        const box = document.getElementById('cwBulk'), go = document.getElementById('cwBulkGo');
+        const status = document.getElementById('cwBulkStatus'), form = document.getElementById('crosswalkForm');
+        if (!box || !go || !form) return;
+        const check = document.getElementById('cwBulkCheck');
+        const say = (msg, cls) => { status.textContent = msg; status.className = 'small mt-2 ' + (cls || ''); };
+        let widget = null, token = '', busy = false;
+        const ready = () => { go.disabled = busy || (!!check && !token); };
+
+        if (check) {
+            ready();
+            let loaded = false;
+            box.addEventListener('toggle', function () {
+                if (!box.open || loaded) return;
+                loaded = true;
+                window.moopCwBulkCheckLoaded = function () {
+                    widget = window.turnstile.render(check, {
+                        sitekey: check.dataset.sitekey, action: 'rosetta_bulk',
+                        callback: t => { token = t; ready(); },
+                        'expired-callback': () => { token = ''; ready(); },
+                        'error-callback': () => { token = ''; ready(); say(T('The check could not run in this browser. Reload the page to try again.'), 'text-danger'); }
+                    });
+                };
+                const s = document.createElement('script');
+                s.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?onload=moopCwBulkCheckLoaded&render=explicit';
+                s.async = true;
+                s.onerror = () => say(T('The check could not load. Your network may block challenges.cloudflare.com. Reload to try again.'), 'text-danger');
+                document.head.appendChild(s);
+            });
+        }
+
+        go.addEventListener('click', async function () {
+            const fd = new FormData();
+            const org = form.querySelector('[name=organism]');
+            fd.append('organism', org ? org.value : '');
+            form.querySelectorAll('input[name="into[]"]:checked').forEach(b => fd.append('into[]', b.value));
+            const file = document.getElementById('cwBulkFile');
+            if (file && file.files.length) fd.append('ids_file', file.files[0]);
+            else fd.append('ids', (document.getElementById('cwIds') || {}).value || '');
+            const meta = document.querySelector('meta[name="csrf-token"]');
+            if (meta) fd.append('csrf_token', meta.content);
+            if (check) fd.append('cf-turnstile-response', token);
+
+            busy = true; ready();
+            const t0 = Date.now();
+            say(T('Making the file…'), 'text-muted');
+            try {
+                const res = await fetch(go.dataset.url, { method: 'POST', body: fd, credentials: 'same-origin' });
+                if (!res.ok || (res.headers.get('Content-Type') || '').indexOf('application/json') === 0) {
+                    let msg = T('The file could not be made (error %s).', String(res.status));
+                    try { const j = await res.json(); if (j && j.error) msg = j.error; } catch (e) { /* not JSON: keep the generic message */ }
+                    throw new Error(msg);
+                }
+                const total = Number(res.headers.get('X-Moop-Ids')) || 0;
+                const name = ((res.headers.get('Content-Disposition') || '').match(/filename="([^"]+)"/) || [])[1] || 'id_translator.tsv';
+                // Read as it arrives, counting rows, so a minute-long wait shows it is working.
+                const reader = res.body.getReader(), parts = [];
+                let rows = -1;   // the header line is not a row
+                for (;;) {
+                    const { done, value } = await reader.read();
+                    if (done) break;
+                    parts.push(value);
+                    for (let i = 0; i < value.length; i++) if (value[i] === 10) rows++;
+                    say(T('Making the file for %s IDs: %s rows so far (%s s)…', total.toLocaleString(), Math.max(rows, 0).toLocaleString(),
+                          String(Math.round((Date.now() - t0) / 1000))), 'text-muted');
+                }
+                const url = URL.createObjectURL(new Blob(parts, { type: 'text/tab-separated-values' }));
+                const a = document.createElement('a');
+                a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 60000);
+                say(T('Done: %s rows for %s IDs, saved as %s.', Math.max(rows, 0).toLocaleString(), total.toLocaleString(), name), 'text-success');
+            } catch (e) {
+                say(e.message || T('The file could not be made.'), 'text-danger');
+            } finally {
+                busy = false;
+                // Each file needs a new check: the token just sent is spent.
+                if (check && widget !== null && window.turnstile) { token = ''; window.turnstile.reset(widget); }
+                ready();
+            }
+        });
+    }
 })();
