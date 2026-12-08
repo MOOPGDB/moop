@@ -161,4 +161,32 @@ function prepareSourceSelection($context, $sources_by_group, $accessible_sources
     return $result;
 }
 
-?>
+/**
+ * The gene set the visitor PICKED wins over the one they arrived with (2026-12-08).
+ *
+ * A page reached from a gene-set link carries that set as context (hidden context_* fields, and
+ * ?assembly=/gene_set= in the address), and prepareSourceSelection() selects from the context.
+ * That is right on arrival, wrong once the visitor picks another set in the selector: BLAST then
+ * refused the search ("database does not belong to the selected assembly") and Retrieve
+ * Sequences quietly took the sequences from the arrival set. Primer BLAST had its own copy of
+ * this rule; BLAST and Retrieve did not.
+ *
+ * The posted 'selected_source' (organism|assembly|gene_set, the selector's radio) is only a
+ * lookup key: it counts only if it names an entry of $accessible_sources, and everything else
+ * (paths, names) comes from that entry. Returns $selection with the four selected_* keys
+ * replaced, or unchanged when nothing valid was posted.
+ */
+function moop_apply_posted_source(array $selection, array $accessible_sources): array {
+    $posted = trim((string) ($_POST['selected_source'] ?? ''));
+    if ($posted === '') return $selection;
+    foreach ($accessible_sources as $s) {
+        if ($s['organism'] . '|' . $s['assembly'] . '|' . ($s['gene_set'] ?? '') !== $posted) continue;
+        return array_merge($selection, [
+            'selected_source'             => $posted,
+            'selected_organism'           => $s['organism'],
+            'selected_assembly_accession' => $s['assembly'],
+            'selected_assembly_name'      => $s['genome_name'] ?? $s['assembly'],
+        ]);
+    }
+    return $selection;
+}

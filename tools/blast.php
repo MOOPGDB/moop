@@ -96,6 +96,8 @@ $source_selection = prepareSourceSelection(
     $assembly_param,
     $organism_result['organisms']
 );
+// The gene set picked in the selector beats the one the visitor arrived with.
+$source_selection = moop_apply_posted_source($source_selection, $accessible_sources);
 
 // Extract selected values
 $filter_organisms = $source_selection['filter_organisms'];
