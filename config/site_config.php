@@ -344,6 +344,57 @@ return [
                 'T2T_helixer' => ['group' => 'site', 'label' => 'Helixer gene models (Tammar female v7)', 'assembly' => 'Tammar_Female_v7_Final_Haploid_plus_Y', 'gene_set' => 'T2T_helixer'],
             ],
         ],
+        // 2026-12-08: lampreys + chameleons. Entosphenus keys carry the accession (HELIXER_2026 / MAKER_2020 on both ETRf and ETRm).
+        'Entosphenus_tridentatus' => [
+            'name'   => 'Rosetta Stone',
+            'hubs'   => ['GCA_014621495.2_HELIXER_2026' => ['assembly' => 'GCA_014621495.2', 'gene_set' => 'HELIXER_2026', 'transcripts' => 'GCA_014621495.2_HELIXER_2026_transcripts']],
+            'source_groups' => ['site' => 'Gene sets on this site'],
+            'sources' => [
+                'GCA_014621495.2_HELIXER_2026' => ['group' => 'site', 'label' => 'Helixer gene models, 2026 (ETRf_v1 female)', 'assembly' => 'GCA_014621495.2', 'gene_set' => 'HELIXER_2026'],
+                'GCA_014621495.2_HELIXER_2026_transcripts' => ['group' => 'site', 'label' => 'Helixer transcript models, 2026 (ETRf_v1 female)', 'assembly' => 'GCA_014621495.2', 'gene_set' => 'HELIXER_2026'],
+                'GCA_014621495.2_MAKER_2020' => ['group' => 'site', 'label' => 'MAKER gene models, 2020 (ETRf_v1 female)', 'assembly' => 'GCA_014621495.2', 'gene_set' => 'MAKER_2020'],
+                'GCA_014656915.2_HELIXER_2026' => ['group' => 'site', 'label' => 'Helixer gene models, 2026 (ETRm_v1 male)', 'assembly' => 'GCA_014656915.2', 'gene_set' => 'HELIXER_2026'],
+                'GCA_014656915.2_MAKER_2020' => ['group' => 'site', 'label' => 'MAKER gene models, 2020 (ETRm_v1 male)', 'assembly' => 'GCA_014656915.2', 'gene_set' => 'MAKER_2020'],
+            ],
+        ],
+        'Lampetra_richardsoni' => [
+            'name'   => 'Rosetta Stone',
+            'hubs'   => ['HELIXER_2026' => ['assembly' => 'GCA_050491395.1', 'gene_set' => 'HELIXER_2026', 'transcripts' => 'HELIXER_2026_transcripts']],
+            'source_groups' => ['site' => 'Gene sets on this site'],
+            'sources' => [
+                'HELIXER_2026' => ['group' => 'site', 'label' => 'Helixer gene models, 2026', 'assembly' => 'GCA_050491395.1', 'gene_set' => 'HELIXER_2026'],
+                'HELIXER_2026_transcripts' => ['group' => 'site', 'label' => 'Helixer transcript models, 2026', 'assembly' => 'GCA_050491395.1', 'gene_set' => 'HELIXER_2026'],
+                'MAKER_2020' => ['group' => 'site', 'label' => 'MAKER gene models, 2020', 'assembly' => 'GCA_050491395.1', 'gene_set' => 'MAKER_2020'],
+            ],
+        ],
+        'Bradypodion_pumilum' => [
+            'name'   => 'Rosetta Stone',
+            'hubs'   => ['HELIXER_2024' => ['assembly' => 'GCA_035047305.1', 'gene_set' => 'HELIXER_2024', 'transcripts' => 'HELIXER_2024_transcripts']],
+            'source_groups' => ['site' => 'Gene sets on this site'],
+            'sources' => [
+                'HELIXER_2024' => ['group' => 'site', 'label' => 'Helixer gene models, 2024', 'assembly' => 'GCA_035047305.1', 'gene_set' => 'HELIXER_2024'],
+                'HELIXER_2024_transcripts' => ['group' => 'site', 'label' => 'Helixer transcript models, 2024', 'assembly' => 'GCA_035047305.1', 'gene_set' => 'HELIXER_2024'],
+                'TAFT_2026-06' => ['group' => 'site', 'label' => 'Taft gene models (June 2026)', 'assembly' => 'GCA_035047305.1', 'gene_set' => 'TAFT_2026-06'],
+            ],
+        ],
+        'Bradypodion_ventrale' => [
+            'name'   => 'Rosetta Stone',
+            'hubs'   => ['HELIXER_2024' => ['assembly' => 'GCA_035047345.1', 'gene_set' => 'HELIXER_2024', 'transcripts' => 'HELIXER_2024_transcripts']],
+            'source_groups' => ['site' => 'Gene sets on this site'],
+            'sources' => [
+                'HELIXER_2024' => ['group' => 'site', 'label' => 'Helixer gene models, 2024', 'assembly' => 'GCA_035047345.1', 'gene_set' => 'HELIXER_2024'],
+                'HELIXER_2024_transcripts' => ['group' => 'site', 'label' => 'Helixer transcript models, 2024', 'assembly' => 'GCA_035047345.1', 'gene_set' => 'HELIXER_2024'],
+            ],
+        ],
+        'Furcifer_pardalis' => [
+            'name'   => 'Rosetta Stone',
+            'hubs'   => ['HELIXER_2024' => ['assembly' => 'GCA_030440675.1', 'gene_set' => 'HELIXER_2024', 'transcripts' => 'HELIXER_2024_transcripts']],
+            'source_groups' => ['site' => 'Gene sets on this site'],
+            'sources' => [
+                'HELIXER_2024' => ['group' => 'site', 'label' => 'Helixer gene models, 2024', 'assembly' => 'GCA_030440675.1', 'gene_set' => 'HELIXER_2024'],
+                'HELIXER_2024_transcripts' => ['group' => 'site', 'label' => 'Helixer transcript models, 2024', 'assembly' => 'GCA_030440675.1', 'gene_set' => 'HELIXER_2024'],
+            ],
+        ],
     ],
 
     // ======== ONTOLOGIES (PAGE search: PLANA anatomy, BSPO spatial, ECO evidence) ========
