@@ -119,7 +119,7 @@ $src_cell = function (string $s) use ($sources, $source_about): string {
     <div class="card-body">
       <p class="small mb-2"><?= t('Translate a list of any size, up to a whole transcriptome, into the sources ticked in step 2. The IDs come from the box in step 1, or from a text file with one ID per line.') ?></p>
       <p class="small text-muted mb-2"><?= t('A large list takes a while: about a minute for 40,000 IDs. The file has one row per ID, reference gene and mapped ID, so it is long. It is meant for a spreadsheet or a script, not for reading.') ?></p>
-      <p class="small text-muted mb-3"><?= t('Two extra columns, reference_genes_for_from_id and reference_genes_for_to_id, say how many reference genes each ID reaches: 1 means it points at one gene only. IDs that reach no gene are listed with the reason.') ?></p>
+      <p class="small text-muted mb-3"><?= t('IDs that reach no gene are listed too, each with the reason.') ?></p>
       <div class="mb-3" style="max-width:30rem;">
         <label class="form-label small fw-semibold" for="cwBulkFile"><?= t('File of IDs (optional)') ?></label>
         <input class="form-control form-control-sm" type="file" id="cwBulkFile" accept=".txt,.tsv,.csv,text/plain">

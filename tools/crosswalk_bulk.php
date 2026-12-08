@@ -91,11 +91,11 @@ header('Cache-Control: no-store');
 header('X-Accel-Buffering: no');                       // nginx: pass each batch on as it comes
 header('X-Moop-Ids: ' . count($ids));                  // the page's progress line
 foreach (array_chunk($ids, MOOP_CROSSWALK_BULK_BATCH) as $n => $batch) {
-    $r   = moop_crosswalk_translate($organism, $batch, $into, PHP_INT_MAX, true);
+    $r   = moop_crosswalk_translate($organism, $batch, $into, PHP_INT_MAX);
     $why = $r['not_found'] ? moop_crosswalk_unlinked($organism, $r['not_found']) : [];
     $nf  = [];
     foreach ($r['not_found'] as $id) $nf[$id] = $why[mb_strtolower($id)] ?? null;
-    echo moop_crosswalk_translate_tsv($organism, $r, $always, (bool) $into, ['counts' => true, 'not_found' => $nf, 'header' => $n === 0]);
+    echo moop_crosswalk_translate_tsv($organism, $r, $always, (bool) $into, ['not_found' => $nf, 'header' => $n === 0]);
     flush();
     unset($r, $why, $nf);
     if (connection_aborted()) break;                   // the visitor left: stop working for nobody

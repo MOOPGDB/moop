@@ -28,8 +28,7 @@ $typed    = array_slice($typed, 0, MOOP_CROSSWALK_MAX_IDS);
 $result = null;
 $want_tsv = ($_GET['download'] ?? '') === 'tsv';
 if ($organism && $typed) {
-    // The file also carries the one-to-one columns (counts); the screen table does not need them.
-    $result = moop_crosswalk_translate($organism, $typed, $into, MOOP_CROSSWALK_MAX_ROWS, $want_tsv);
+    $result = moop_crosswalk_translate($organism, $typed, $into, MOOP_CROSSWALK_MAX_ROWS);
 }
 $cfg = $organism ? moop_crosswalk_sources()[$organism] : [];
 
@@ -45,7 +44,7 @@ if ($want_tsv && $result && $result['rows']) {
     $__nf  = [];
     foreach ($result['not_found'] as $__id) $__nf[$__id] = $__why[mb_strtolower($__id)] ?? null;
     echo moop_crosswalk_translate_tsv($organism, $result, array_values(array_filter((array) ($cfg['always_show'] ?? []), 'is_string')), (bool) $into,
-                                      ['counts' => true, 'not_found' => $__nf]);
+                                      ['not_found' => $__nf]);
     exit;
 }
 $tool_title = trim((string) ($cfg['name'] ?? '')) ?: 'Rosetta Stone ID Translator';

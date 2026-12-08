@@ -781,7 +781,7 @@ function moop_crosswalk_id_link(string $organism, string $source, string $id): a
  * (the hub's 'transcripts' source), the 'always_show' sources' ids, and its description from the
  * organism database. Read-only. Returns ['rows', 'not_found' => [typed ids], 'capped' => bool].
  */
-function moop_crosswalk_translate(string $organism, array $typed, array $into, int $max_rows = 5000, bool $with_counts = false): array {
+function moop_crosswalk_translate(string $organism, array $typed, array $into, int $max_rows = 5000): array {
     $res = ['rows' => [], 'not_found' => [], 'capped' => false];
     $db  = moop_crosswalk_open($organism);
     if (!$db) return $res;
@@ -833,20 +833,6 @@ function moop_crosswalk_translate(string $organism, array $typed, array $into, i
         } catch (PDOException $e) { /* descriptions are a nicety: the table still works without them */ }
     }
 
-    // 4. For the one-to-one columns (downloads only): how many reference genes of the same hub each
-    //    mapped-to id reaches. The typed side is already known from step 1.
-    $to_genes = [];   // accession_lc \t hub => [ref_id => true]
-    if ($with_counts && $into) {
-        $to_ids = [];
-        foreach ($query as $rows) foreach ($rows as $q) foreach ($into as $s) foreach ($members[$q['ref_id'] . "\t" . $q['hub']][$s] ?? [] as $a) $to_ids[mb_strtolower($a)] = true;
-        foreach (array_chunk(array_keys($to_ids), 500) as $chunk) {
-            $st = $db->prepare('SELECT DISTINCT accession_lc, source, ref_id, hub FROM map WHERE accession_lc IN ('
-                               . implode(',', array_fill(0, count($chunk), '?')) . ')');
-            $st->execute($chunk);
-            foreach ($st->fetchAll(PDO::FETCH_ASSOC) as $r) if (moop_crosswalk_row_visible($organism, $r['hub'], $r['source'])) $to_genes[$r['accession_lc'] . "\t" . $r['hub']][$r['ref_id']] = true;
-        }
-    }
-
     $link = fn(string $source, string $id) => ['id' => $id] + moop_crosswalk_id_link($organism, $source, $id);
     foreach ($typed as $t) {
         foreach ($query[mb_strtolower($t)] ?? [] as $q) {
@@ -860,13 +846,6 @@ function moop_crosswalk_translate(string $organism, array $typed, array $into, i
                 'description' => $desc[$q['ref_id']] ?? '',
             ];
             foreach ($always as $s) $base['always'][$s] = array_map(fn($a) => $link($s, $a), $members[$key][$s] ?? []);
-            if ($with_counts) {
-                // Genes of this hub the typed id reaches. NOT "ids of its source on this gene": many
-                // sources store one id under 2-3 spellings (uc_Smed_v2_Contig1 + Contig1, dd_Smed_v4_3_0_1
-                // + dd_3_0_1 + dd_3) with nothing marking them as one, so that count -- and any
-                // one-to-one call built on it -- would be inflated (2026-12-08; asked of compute).
-                $base['counts'] = ['genes_for_from' => count(array_unique(array_column(array_filter($query[mb_strtolower($t)], fn($r) => $r['hub'] === $q['hub']), 'ref_id')))];
-            }
             // No ticked source, or a gene that has none of them: one row with the "to" side empty.
             // Without the second case an id on such a gene vanished from table and file alike
             // (82 of 38,633 dd_Smed_v4 ids into dd_Smes_v2 + h2, 2026-12-08).
@@ -877,7 +856,6 @@ function moop_crosswalk_translate(string $organism, array $typed, array $into, i
                 foreach ($members[$key][$s] ?? [] as $a) {
                     if (count($res['rows']) >= $max_rows) { $res['capped'] = true; return $res; }
                     $row = $base + ['mapped_source' => $s, 'mapped' => $link($s, $a)];
-                    if ($with_counts) $row['counts'] += ['genes_for_to' => count($to_genes[mb_strtolower($a) . "\t" . $q['hub']] ?? [])];
                     $res['rows'][] = $row;
                 }
             }
@@ -913,10 +891,6 @@ function moop_crosswalk_visible_organisms(): array {
  * Several ids in one cell are space-separated, as on screen. No to_ columns when nothing was mapped.
  *
  * $opt (the ID Translator's downloads, 2026-12-08):
- *   'counts'    => true: the rows were made with $with_counts; adds reference_genes_for_from_id
- *                  [, reference_genes_for_to_id]: how many reference genes (of this row's genome)
- *                  each id reaches. 1 = it points at one gene only. No one_to_one column yet: that
- *                  also needs "ids of this source on the gene", which id aliases inflate (see translate).
  *   'not_found' => [typed id => moop_crosswalk_unlinked() row or null]: adds no_gene_reason, and one
  *                  row per such id (gene columns empty), so the file accounts for every id asked about.
  *   'header'    => false: rows only (the bulk download writes the header once, then batch after batch).
@@ -926,12 +900,10 @@ function moop_crosswalk_translate_tsv(string $organism, array $result, array $al
     $site = fn(string $src) => !empty($cfg[$src]['gene_set']) ? [(string) ($cfg[$src]['assembly'] ?? ''), (string) $cfg[$src]['gene_set']] : ['', ''];
     $cell = fn($s) => str_replace(["\t", "\r", "\n"], ' ', (string) $s);
     $ids  = fn(array $links) => implode(' ', array_column($links, 'id'));
-    $counts = !empty($opt['counts']);
     $why    = array_key_exists('not_found', $opt);
     $head = array_merge(['organism', 'from_source', 'from_assembly', 'from_gene_set', 'from_id',
                          'reference_assembly', 'reference_gene_set', 'reference_gene', 'reference_transcripts'],
                         $always, ['description'], $with_mapped ? ['to_source', 'to_assembly', 'to_gene_set', 'to_id'] : [],
-                        $counts ? array_merge(['reference_genes_for_from_id'], $with_mapped ? ['reference_genes_for_to_id'] : []) : [],
                         $why ? ['no_gene_reason'] : []);
     $out = ($opt['header'] ?? true) ? implode("\t", array_map($cell, $head)) . "\n" : '';
     foreach ($result['rows'] as $r) {
@@ -940,10 +912,6 @@ function moop_crosswalk_translate_tsv(string $organism, array $result, array $al
         foreach ($always as $s) $row[] = $ids($r['always'][$s] ?? []);
         $row[] = $r['description'];
         if ($with_mapped) $row = array_merge($row, [$r['mapped_source']], $site((string) $r['mapped_source']), [$r['mapped']['id'] ?? '']);
-        if ($counts) {
-            $c = $r['counts'] ?? [];
-            $row = array_merge($row, [$c['genes_for_from'] ?? ''], $with_mapped ? [$c['genes_for_to'] ?? ''] : []);
-        }
         if ($why) $row[] = '';
         $out .= implode("\t", array_map($cell, $row)) . "\n";
     }
