@@ -273,9 +273,11 @@ function moop_ontology_browser_available(): bool {
 function moop_crosswalk_available(): bool {
     static $yes = null;
     if ($yes !== null) return $yes;
+    // Any organism's crosswalk.sqlite (it describes itself: lib/crosswalk.php moop_crosswalk_sources()).
+    // A glob, not opening the files: this runs on every page, for the tool menu.
     $base = rtrim(ConfigManager::getInstance()->getPath('organism_data'), '/');
-    foreach (array_keys(ConfigManager::getInstance()->getArray('crosswalk', [])) as $org) {
-        if (moop_plain_name((string) $org) && is_file("$base/$org/crosswalk.sqlite")) return $yes = true;
+    foreach (glob("$base/*/crosswalk.sqlite") ?: [] as $f) {
+        if (moop_plain_name(basename(dirname($f)))) return $yes = true;
     }
     return $yes = false;
 }

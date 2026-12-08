@@ -37,18 +37,114 @@ const MOOP_CROSSWALK_FORMATS = ['crosswalk/1', 'crosswalk/2'];
  */
 function moop_crosswalk_sources(): array {
     $cm = ConfigManager::getInstance();
-    // What people see -- title, groups, source names and links, the every-gene column -- can be
-    // edited on Admin -> Rosetta Stone (admin/manage_crosswalk.php), saved as 'crosswalk_display'.
-    // The hubs and build folder stay in site_config.php: they are server paths, never web-edited.
-    $display = moop_crosswalk_display_check($cm->getArray('crosswalk_display', []));
-    if (is_string($display)) $display = [];
+    $base    = rtrim($cm->getPath('organism_data'), '/');
+    $legacy  = $cm->getArray('crosswalk', []);
+    $raw_display = $cm->getArray('crosswalk_display', []);
+    // Called many times per page (gene pages, search): built once per request and config.
+    static $memo = [];
+    $key = md5(serialize([$base, $legacy, $raw_display]));
+    if (isset($memo[$key])) return $memo[$key];
+
+    // 1. What each file says about itself (meta.sources, written by compute's builder since 2026-12-08):
+    //    hubs, each source's MOOP gene set, id type and default label. This is the normal case.
+    // 2. A site_config 'crosswalk' entry: only for a file WITHOUT meta.sources, or for a local build
+    //    ('folder', scripts/build_crosswalk.php). The file's own description wins.
+    // 3. What people see -- title, groups, names, links, the every-gene column -- can be changed on
+    //    Admin -> Rosetta Stone, saved as 'crosswalk_display' (site data), laid over 1 or 2.
     $out = [];
-    foreach ($cm->getArray('crosswalk', []) as $org => $s) {
-        if (is_array($s) && !empty($s['hubs']) && moop_plain_name((string) $org)) {
-            $out[$org] = array_merge($s, $display[$org] ?? []);
-        }
+    foreach ($legacy as $org => $s) {
+        if (is_array($s) && !empty($s['hubs']) && moop_plain_name((string) $org)) $out[(string) $org] = $s;
     }
+    foreach (glob("$base/*/crosswalk.sqlite") ?: [] as $f) {
+        $org = basename(dirname($f));
+        if (!moop_plain_name($org)) continue;
+        $e = moop_crosswalk_file_entry($f);
+        if ($e !== null) $out[$org] = $e + (isset($out[$org]['folder']) ? ['folder' => $out[$org]['folder']] : []);
+    }
+    ksort($out, SORT_NATURAL | SORT_FLAG_CASE);
+    $display = moop_crosswalk_display_check($raw_display);
+    if (is_string($display)) $display = [];
+    foreach ($out as $org => $s) if (isset($display[$org])) $out[$org] = moop_crosswalk_apply_display($s, $display[$org]);
+    return $memo[$key] = $out;
+}
+
+/**
+ * A crosswalk entry built from the file's own meta.sources (docs/CROSSWALK_FORMAT.md, "meta.sources"),
+ * or null when the file has none (or is not a crosswalk). Hubs in meta.hubs order; sources: each hub's
+ * own source then its transcripts, then gene sets on this site, then the rest, by name. Groups default
+ * to "Gene sets on this site" / "Microarrays"; anything else is the admin's (crosswalk_display).
+ */
+function moop_crosswalk_file_entry(string $file): ?array {
+    try {
+        $db = new PDO('sqlite:' . $file, null, null, [PDO::SQLITE_ATTR_OPEN_FLAGS => PDO::SQLITE_OPEN_READONLY]);
+        $m  = $db->query("SELECT key, value FROM meta WHERE key IN ('format', 'hubs', 'sources', 'ambiguous_ids')")
+                 ->fetchAll(PDO::FETCH_KEY_PAIR);
+    } catch (PDOException $e) { return null; }
+    $src = json_decode((string) ($m['sources'] ?? ''), true);
+    if (!in_array($m['format'] ?? '', MOOP_CROSSWALK_FORMATS, true) || !is_array($src) || !$src) return null;
+    $name_ok = fn($v) => is_string($v) && preg_match('/^[A-Za-z0-9_.-]{1,100}$/', $v);
+
+    $order = array_keys((array) json_decode((string) ($m['hubs'] ?? ''), true));
+    foreach ($src as $k => $x) if (!empty($x['hub']) && !in_array($k, $order, true)) $order[] = $k;
+    $hubs = [];
+    foreach ($order as $h) {
+        $x = (array) ($src[$h] ?? []);
+        if (!$name_ok((string) $h) || empty($x['hub'])) continue;
+        $hubs[$h] = [];
+        if ($name_ok($x['assembly'] ?? null) && $name_ok($x['gene_set'] ?? null)) $hubs[$h] += ['assembly' => $x['assembly'], 'gene_set' => $x['gene_set']];
+        if ($name_ok($x['transcripts'] ?? null)) $hubs[$h]['transcripts'] = $x['transcripts'];
+    }
+    if (!$hubs) return null;
+
+    $first = [];
+    foreach ($hubs as $h => $c) { $first[] = $h; if (isset($c['transcripts'])) $first[] = $c['transcripts']; }
+    $names = array_keys($src);
+    sort($names, SORT_NATURAL | SORT_FLAG_CASE);
+    $on_site = array_filter($names, fn($k) => !empty($src[$k]['gene_set']));
+    $names = array_values(array_unique(array_merge(array_intersect($first, $names), $on_site, $names)));
+
+    $sources = []; $groups = [];
+    foreach ($names as $k) {
+        $x = (array) $src[$k];
+        if (!$name_ok((string) $k)) continue;
+        $e = ['label' => trim((string) ($x['label'] ?? '')) ?: (string) $k];
+        if ($name_ok($x['assembly'] ?? null) && $name_ok($x['gene_set'] ?? null)) {
+            $e += ['assembly' => $x['assembly'], 'gene_set' => $x['gene_set'], 'group' => 'site'];
+            $groups['site'] = 'Gene sets on this site';
+        } elseif (($x['ids'] ?? '') === 'probes') {
+            $e['group'] = 'array';
+            $groups['array'] = 'Microarrays';
+        }
+        if (is_string($x['ids'] ?? null)) $e['ids'] = $x['ids'];
+        $sources[(string) $k] = $e;
+    }
+    $out = ['name' => 'Rosetta Stone', 'hubs' => $hubs, 'source_groups' => $groups, 'sources' => $sources];
+    $amb = json_decode((string) ($m['ambiguous_ids'] ?? ''), true);
+    if (is_array($amb) && $amb) $out['ambiguous_ids'] = $amb;
     return $out;
+}
+
+/**
+ * Lay saved admin settings over an entry: title, groups and every-gene column replace; sources merge
+ * per source (a source keeps what the file says unless the admin set it), in the admin's order, with
+ * any source the admin has not seen yet (a rebuild added it) after them. The file's gene set is never
+ * dropped: it says which MOOP gene set the ids belong to, and a private set's ids are hidden by it
+ * (moop_crosswalk_entry_visible). A gene set links to its gene pages; an outside link is used only by a
+ * source that is not on this site (moop_crosswalk_id_link checks gene_set first).
+ */
+function moop_crosswalk_apply_display(array $entry, array $d): array {
+    foreach (['name', 'source_groups', 'always_show'] as $k) if (array_key_exists($k, $d)) $entry[$k] = $d[$k];
+    if (isset($d['sources'])) {
+        $base = (array) ($entry['sources'] ?? []);
+        $merged = [];
+        foreach ($d['sources'] as $k => $x) {
+            $e = (array) ($base[$k] ?? []);
+            unset($e['group']);   // the admin's group (or none = "Other") once the admin has saved this source
+            $merged[$k] = array_merge($e, $x);
+        }
+        $entry['sources'] = $merged + $base;
+    }
+    return $entry;
 }
 
 /** Keys of a crosswalk entry that Admin -> Rosetta Stone may change (everything else is site_config.php). */

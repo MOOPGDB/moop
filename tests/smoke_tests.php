@@ -5250,6 +5250,41 @@ ok(array_slice($_h, 4, 3) === ['from_id', 'typed_id', 'typed_id_kind'] && $_r1['
    'crosswalk/2 TSV: typed_id + typed_id_kind after from_id, also on the no-gene rows');
 ok(strpos(moop_crosswalk_translate_tsv('Test', moop_crosswalk_translate('Test', ['DN293829'], []), [], false), 'typed_id') === false,
    'crosswalk/1 TSV: columns unchanged (no typed_id)');
+
+// A file that describes itself (meta.sources, 2026-12-08): no site_config entry needed. The organism's
+// display settings (crosswalk_display, site data) lay over it per source.
+@mkdir("$_xd/Self"); copy("$_xd/Test3/crosswalk.sqlite", "$_xd/Self/crosswalk.sqlite");
+$_xdb = new PDO('sqlite:' . "$_xd/Self/crosswalk.sqlite");
+$_xdb->prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('sources', ?)")->execute([json_encode([
+    'dd_Smed_v4' => ['ids' => 'transcripts', 'label' => 'Dresden v4'],
+    'H1'         => ['hub' => true, 'ids' => 'genes', 'assembly' => 'asmH1', 'gene_set' => 'gsH1', 'transcripts' => 'h1_tx', 'label' => 'H1 genes'],
+    'GPL1'       => ['ids' => 'probes', 'label' => ''],
+    'h1_tx'      => ['ids' => 'transcripts', 'assembly' => 'asmH1', 'gene_set' => 'gsH1', 'label' => 'H1 transcripts'],
+])]);
+$_xdb->prepare("INSERT OR REPLACE INTO meta (key, value) VALUES ('ambiguous_ids', ?)")->execute([json_encode(['pattern' => '/^contig\d+$/i'])]);
+$_xdb = null;
+$_xn['crosswalk'] = [];   // nothing in site_config
+$_xrp->setValue($_xc, $_xn);
+$_e = moop_crosswalk_sources()['Self'] ?? [];
+ok(($_e['hubs'] ?? null) === ['H1' => ['assembly' => 'asmH1', 'gene_set' => 'gsH1', 'transcripts' => 'h1_tx']]
+   && array_keys($_e['sources']) === ['H1', 'h1_tx', 'dd_Smed_v4', 'GPL1']
+   && $_e['sources']['GPL1']['label'] === 'GPL1' && $_e['sources']['GPL1']['group'] === 'array' && $_e['sources']['H1']['group'] === 'site'
+   && ($_e['ambiguous_ids']['pattern'] ?? '') === '/^contig\d+$/i',
+   'a self-describing file: hubs, gene sets, groups and order from the file alone (hub, its transcripts, site sets, rest); no label = its name');
+ok(!isset(moop_crosswalk_sources()['Test3']) && isset(moop_crosswalk_sources()['Self']),
+   'a file without meta.sources and no site_config entry is not offered (nothing says what its hubs are)');
+$_xn['crosswalk_display'] = ['Self' => ['name' => 'ID Translator', 'sources' => [
+    'dd_Smed_v4' => ['label' => 'Rink lab, Dresden v4', 'group' => 'site'],
+    'H1'         => ['url' => 'https://example.org/{id}'],
+]]];
+$_xrp->setValue($_xc, $_xn);
+$_e = moop_crosswalk_sources()['Self'] ?? [];
+ok($_e['name'] === 'ID Translator' && array_keys($_e['sources']) === ['dd_Smed_v4', 'H1', 'h1_tx', 'GPL1']
+   && $_e['sources']['dd_Smed_v4']['label'] === 'Rink lab, Dresden v4' && $_e['sources']['dd_Smed_v4']['ids'] === 'transcripts'
+   && $_e['sources']['H1']['label'] === 'H1 genes' && $_e['sources']['H1']['gene_set'] === 'gsH1' && !isset($_e['sources']['H1']['group']),
+   'admin settings lay over the file per source: their order first, the rest after; the file\'s label stays unless changed, and its '
+   . 'gene set is NEVER dropped (it decides who may see the ids), even when an outside link is saved');
+unset($_xn['crosswalk_display']);
 $_SESSION = $_xsess;
 $_xrp->setValue($_xc, $_xs);
 exec('rm -rf ' . escapeshellarg($_xd));
