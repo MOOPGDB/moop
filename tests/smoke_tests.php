@@ -5212,6 +5212,24 @@ ok(count(moop_crosswalk_search_hint('Test', 'DN293829')) === 1 && (moop_crosswal
 ok(array_column(moop_crosswalk_members('Test', ['h1SMcG0000008']), 'accession') === ['DN293829'],
    'access: gene page "Same gene" list -- the private gene set\'s id is left out, the public EST stays');
 ok(!isset(moop_crosswalk_source_list('Test')['smed_20140614']), 'access: a private gene set is not offered as a source to translate into');
+// "see alignments" (2026-12-08): the genome browser at the reference gene with the From and To IDs'
+// mapping tracks on -- only when the viewer would see every one of those tracks. Track ids are
+// rosettastone_<hub GENE SET>_<source> (hub H1's gene set is gsH1), as the rosettastone workflow writes them.
+@mkdir("$_xd/meta/jbrowse2-configs/tracks/Test/asmH1/gff", 0777, true);
+file_put_contents("$_xd/Test/asmH1/gsH1/feature_coords.tsv", "h1SMcG0000008\th1SMcG0000008\tchr1\t1000\t3000\t+\n");
+$_bt = fn($src, $lvl) => file_put_contents("$_xd/meta/jbrowse2-configs/tracks/Test/asmH1/gff/rosettastone_gsH1_$src.json",
+    json_encode(['trackId' => "tr_$src", 'metadata' => ['management_track_id' => "rosettastone_gsH1_$src", 'access_level' => $lvl]]));
+$_bt('ncbi', 'ADMIN'); $_bt('dd', 'PUBLIC');
+$_br = fn($from, $to, $hub = 'H1') => ['hub' => $hub, 'ref_id' => 'h1SMcG0000008', 'query_source' => $from, 'mapped_source' => $to];
+$_bl = moop_crosswalk_browser_links('Test', [$_br('dd', ''), $_br('dd', 'ncbi'), $_br('dd', 'h1_tx'), $_br('dd', 'gsH1', 'H2'), $_br('dd', 'nosuch')]);
+ok(strpos($_bl[0], 'jbrowse2.php?organism=Test&assembly=asmH1&loc=chr1%3A500-3500&sessionTrackId=tr_dd') !== false
+   && $_bl[1] === '' && strpos($_bl[2], 'sessionTrackId=tr_dd') !== false && strpos($_bl[2], 'h1_tx') === false
+   && $_bl[3] === '' && $_bl[4] === '',
+   'see alignments: gene locus + margin, the From track on; none when a track is restricted (ncbi = admins), missing, or the hub is not here; the hub\'s own transcripts need no track');
+$_SESSION = ['access_level' => 'ADMIN', 'username' => 'admin'];
+ok(strpos(moop_crosswalk_browser_links('Test', [$_br('dd', 'ncbi')])[0], 'sessionTrackId=tr_dd%2Ctr_ncbi') !== false,
+   'see alignments: an admin, who sees the restricted track, gets both tracks');
+$_SESSION = ['access_level' => 'PUBLIC'];
 file_put_contents("$_xd/meta/organism_assembly_groups.json", json_encode([
     ['organism' => 'Test', 'assembly' => 'asmH1', 'gene_set' => 'gsH1', 'groups' => ['Lab']]]));
 $_SESSION = ['access_level' => 'PUBLIC', 'username' => 'fresh-memo'];

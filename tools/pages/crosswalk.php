@@ -36,6 +36,7 @@ $src_cell = function (string $s) use ($sources, $source_about): string {
           ['label' => 'How an ID is translated', 'text' => 'The sequences of every source were aligned to this species\' reference genome. An ID maps to a reference gene when its alignment overlaps one of that gene\'s exons (on the same strand, where the source has one) by at least 100 bases, or matches an exon exactly. IDs that reach the same reference gene are treated as the same gene.'],
           ['label' => 'Microarray probes, older IDs', 'text' => 'Probes are too short for that: they map where they align at 95% identity or better and touch an exon. For some species, a few older IDs that do not align at all keep an earlier mapping onto a transcriptome.'],
           ['label' => 'What the table shows', 'text' => 'For each ID: the source it comes from, its reference gene with that gene\'s transcripts and description, and the IDs of the same gene in the sources you ticked. Nothing ticked: just the reference genes.'],
+          ['label' => 'See alignments', 'text' => 'Under a reference gene: opens the genome browser at that gene, with the alignments of the From and To IDs shown as tracks. Use it to check a translation, for example whether both IDs cover the same exons. It appears where those alignments are in the genome browser.'],
           ['label' => 'Links', 'text' => 'IDs of genes on this site open their gene page. IDs from NCBI and WormBase ParaSite open there. Other IDs are plain text: their old websites no longer answer.'],
       ],
   ]], ['intro' => 'One gene, many names, one species: paste IDs and see what each is called in the other sources of that species.']);
@@ -210,17 +211,23 @@ $src_cell = function (string $s) use ($sources, $source_about): string {
             <?php if ($into): ?><th><?= t('To source') ?></th><th><?= t('To ID') ?></th><?php endif; ?>
           </tr></thead>
           <tbody>
-          <?php foreach ($result['rows'] as $r): ?>
+          <?php foreach ($result['rows'] as $__i => $r): ?>
             <tr>
               <td class="small"><?= $src_cell($r['query_source']) ?></td>
               <td class="font-monospace small"><?= $a($r['query_link']) ?><?php if (($r['typed_as'] ?? '') !== ''): ?><div class="text-muted"><?= t('typed as %s', $r['typed']) ?></div><?php endif; ?></td>
-              <td class="font-monospace small"><?= $a($r['ref_link']) ?></td>
+              <td class="font-monospace small"><?= $a($r['ref_link']) ?><?php if (($browser_links[$__i] ?? '') !== ''): ?>
+                <div><a class="text-nowrap" href="<?= htmlspecialchars($browser_links[$__i]) ?>" target="_blank" rel="noopener" title="<?= t('Open the genome browser at this gene, with the alignments of the From and To IDs shown') ?>"><i class="fa fa-map-marker-alt"></i> <?= t('see alignments') ?></a></div><?php endif; ?></td>
               <td class="font-monospace small"><?= implode(' ', array_map($a, $r['transcripts'])) ?></td>
               <?php foreach ($always as $s): ?><td class="font-monospace small"><?= implode(' ', array_map($a, $r['always'][$s] ?? [])) ?></td><?php endforeach; ?>
               <td class="small"><?= htmlspecialchars($r['description']) ?></td>
               <?php if ($into): ?>
+                <?php if ($r['mapped']): ?>
                 <td class="small"><?= $src_cell($r['mapped_source']) ?></td>
-                <td class="font-monospace small"><?= $r['mapped'] ? $a($r['mapped']) : '' ?></td>
+                <td class="font-monospace small"><?= $a($r['mapped']) ?></td>
+                <?php else: /* the gene has no ID in any ticked source: say so, not a blank (the download's note says the same). Two cells: DataTables refuses a colspan in the body. */ ?>
+                <td class="small text-muted">&mdash;</td>
+                <td class="small text-muted"><?= t('None of the chosen sources has an ID on this gene.') ?></td>
+                <?php endif; ?>
               <?php endif; ?>
             </tr>
           <?php endforeach; ?>

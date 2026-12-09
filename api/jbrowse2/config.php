@@ -292,53 +292,21 @@ function loadFilteredTracks($organism, $assembly, $user_access_level) {
     // Compared case-insensitively: track JSONs store 'Public' (11 of 12 TrackTypes default
     // to that literal) while the ladder is keyed 'PUBLIC'. Unknown levels fail CLOSED.
     // Single source of truth: lib/functions_access.php.
-    $user_level_value = granted_access_level_value($user_access_level);
-
     foreach ($track_files as $track_file) {
         $track_def = loadJsonFile($track_file, []);
-
         if (!$track_def) continue;
+        // Who may see it: one rule, shared with pages that link here with a track turned on.
+        if (!moop_jbrowse_track_visible($organism, $assembly, $track_def, $user_access_level)) continue;
 
-        // A gene set's own track (gene models): visible exactly when the gene set is -- the
-        // site's rule. Its stored access_level is written 'PUBLIC' at registration and is not
-        // a decision anyone made, so it is not consulted for these.
+        // A gene set's own track: clicking a gene offers its gene page (details panel + right-click
+        // menu, the latter via js/jbrowse-plugin-moop-gene-page.js). Added here, not stored, so the
+        // address follows a site move without re-registering any track.
         $track_gene_set = (string)($track_def['metadata']['gene_set'] ?? '');
         if ($track_gene_set !== '') {
-            if (!moop_jbrowse_can_open_gene_set($organism, $assembly, $track_gene_set)) continue;
-            // Clicking a gene offers its gene page (details panel + right-click menu, the latter
-            // via js/jbrowse-plugin-moop-gene-page.js). Added here, not stored, so the address
-            // follows a site move without re-registering any track.
             $track_def['formatDetails'] = moop_jbrowse_gene_page_details($organism, $assembly, $track_gene_set);
-            $track_with_tokens = addTokensToTrack($track_def, $organism, $assembly);
-            if ($track_with_tokens) $filtered_tracks[] = $track_with_tokens;
-            continue;
         }
-
-        // Other tracks (RNA-seq, etc. -- curated per track in the track sheets): the assembly is
-        // already known to be open to this viewer; the track's own access_level narrows further.
-        // No level set = admins only (fails closed); nothing is PUBLIC unless it says so.
-        $track_access_level = $track_def['metadata']['access_level'] ?? null;
-        $track_level_value = required_access_level_value($track_access_level);
-
-        // PERMISSION CHECK: User must have sufficient access level
-        // Example: PUBLIC user (1) cannot see COLLABORATOR tracks (2)
-        if ($user_level_value < $track_level_value) {
-            continue;
-        }
-
-        // COLLABORATOR-SPECIFIC CHECK: Must have explicit assembly access
-        if (normalize_access_level($user_access_level) === 'COLLABORATOR' && $track_level_value >= 2) {
-            $user_access = get_user_access();   // not $_SESSION directly: honours "view as public"
-            if (!isset($user_access[$organism][$assembly])) {
-                continue;
-            }
-        }
-        
         $track_with_tokens = addTokensToTrack($track_def, $organism, $assembly);
-
-        if ($track_with_tokens) {
-            $filtered_tracks[] = $track_with_tokens;
-        }
+        if ($track_with_tokens) $filtered_tracks[] = $track_with_tokens;
     }
 
     // What the browser sees of each track's metadata: the sheet's descriptive fields, flat,

@@ -608,6 +608,87 @@ function moop_crosswalk_no_gene_html(string $organism, ?array $row): string {
     return $html;
 }
 
+/**
+ * The Rosetta Stone mapping tracks this viewer may see on one hub, as [source => JBrowse trackId].
+ * Registered from the rosettastone workflow as `rosettastone_<hub gene set>_<source>`, in the hub
+ * assembly's track folder (the folder gives the assembly, so two assemblies' gene sets may share a
+ * name). The hub's GENE SET, not its crosswalk key: they differ for Entosphenus
+ * (hub GCA_014621495.2_HELIXER_2026, gene set HELIXER_2026).
+ */
+function moop_crosswalk_mapping_tracks(string $organism, string $hub): array {
+    static $memo = [];
+    $h = moop_crosswalk_sources()[$organism]['hubs'][$hub] ?? [];
+    $asm = (string) ($h['assembly'] ?? ''); $gs = (string) ($h['gene_set'] ?? '');
+    if ($asm === '' || $gs === '') return [];
+    $k = "$organism\t$hub\t" . get_access_level();
+    if (isset($memo[$k])) return $memo[$k];
+    require_once __DIR__ . '/jbrowse/config_functions.php';
+    $dir = rtrim(ConfigManager::getInstance()->getPath('metadata_path'), '/') . "/jbrowse2-configs/tracks/$organism/$asm";
+    $prefix = "rosettastone_{$gs}_";
+    $out = [];
+    foreach (glob("$dir/*/*.json") ?: [] as $f) {
+        if (strpos(basename($f), $prefix) !== 0) continue;
+        $def = json_decode((string) @file_get_contents($f), true);
+        $mid = (string) ($def['metadata']['management_track_id'] ?? '');
+        if (!is_array($def) || empty($def['trackId']) || strpos($mid, $prefix) !== 0) continue;
+        if (!moop_jbrowse_track_visible($organism, $asm, $def, get_access_level())) continue;
+        $out[substr($mid, strlen($prefix))] = (string) $def['trackId'];
+    }
+    return $memo[$k] = $out;
+}
+
+/**
+ * For each translation row, a genome-browser link that shows HOW the two IDs were matched: the
+ * reference gene, with the "from" and "to" IDs' alignment tracks turned on. '' when the viewer
+ * could not see all of that (a missing or restricted mapping track, a gene set they may not open,
+ * a gene with no coordinates) -- a half-empty view would say "no alignment" when there is one.
+ * An ID of the hub's own gene set or transcripts needs no track: the gene track shows it.
+ *
+ * @return array<int, string>  row index => URL or ''
+ */
+function moop_crosswalk_browser_links(string $organism, array $rows): array {
+    $out = array_fill_keys(array_keys($rows), '');
+    $hubs = moop_crosswalk_sources()[$organism]['hubs'] ?? [];
+    require_once __DIR__ . '/jbrowse/config_functions.php';
+    require_once __DIR__ . '/feature_coords.php';
+    $by_hub = [];
+    foreach ($rows as $i => $r) $by_hub[(string) $r['hub']][$i] = $r;
+    $base = rtrim(ConfigManager::getInstance()->getPath('organism_data'), '/') . '/' . $organism;
+    foreach ($by_hub as $hub => $hub_rows) {
+        $h = $hubs[$hub] ?? [];
+        $asm = (string) ($h['assembly'] ?? ''); $gs = (string) ($h['gene_set'] ?? '');
+        // The same visibility as the row itself; the coordinates below exist only for a gene set
+        // registered in the genome browser (feature_coords.tsv is written at registration).
+        if ($asm === '' || $gs === '' || !moop_crosswalk_row_visible($organism, $hub)) continue;
+        $tracks = moop_crosswalk_mapping_tracks($organism, $hub);
+        if (!$tracks) continue;   // no mapping tracks on this hub: nothing to show beyond the gene page
+        $own = array_filter([$gs, (string) ($h['transcripts'] ?? '')], 'strlen');
+        $refs = array_values(array_unique(array_column($hub_rows, 'ref_id')));
+        $loc = moop_feature_coords_by_gene("$base/$asm/$gs", $refs);
+        $left = array_values(array_diff($refs, array_keys($loc)));
+        if ($left) foreach (moop_feature_coords_by_feature("$base/$asm/$gs", $left) as $id => $c) $loc[$id] = $c;
+        foreach ($hub_rows as $i => $r) {
+            $c = $loc[$r['ref_id']] ?? null;
+            if (!$c) continue;
+            $ids = [];
+            foreach (array_filter([(string) $r['query_source'], (string) ($r['mapped_source'] ?? '')], 'strlen') as $src) {
+                if (in_array($src, $own, true)) continue;
+                if (!isset($tracks[$src])) continue 2;
+                $ids[] = $tracks[$src];
+            }
+            if (!$ids) continue;   // both sides are the reference gene set itself: the gene page says it all
+            // A margin on each side: a mapped transcript often runs past the gene's ends.
+            $pad = max(500, (int) round(($c['end'] - $c['start']) * 0.2));
+            $out[$i] = moop_url('jbrowse2.php') . '?' . http_build_query([
+                'organism' => $organism, 'assembly' => $asm,
+                'loc' => $c['chr'] . ':' . max(1, $c['start'] - $pad) . '-' . ($c['end'] + $pad),
+                'sessionTrackId' => implode(',', array_values(array_unique($ids))),
+            ]);
+        }
+    }
+    return $out;
+}
+
 /** A reference gene as a link target: gene page if its hub's genes are in this MOOP, else ''. */
 function moop_crosswalk_gene_url(string $organism, string $ref_id, string $hub): string {
     $h = moop_crosswalk_sources()[$organism]['hubs'][$hub] ?? [];

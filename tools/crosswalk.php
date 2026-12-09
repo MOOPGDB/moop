@@ -53,6 +53,8 @@ echo render_display_page(__DIR__ . '/pages/crosswalk.php', [
     'source_groups' => $organism ? moop_crosswalk_source_groups($organism) : [],
     'into' => $into, 'result' => $result, 'too_many' => $too_many, 'tool_title' => $tool_title,
     // Why each untranslated id reaches no gene, and where it aligned (crosswalk `unlinked`, 2026-11-19).
+    // Per row: the genome browser at the reference gene with both IDs' alignment tracks on ('' = none).
+    'browser_links' => ($result && $result['rows']) ? moop_crosswalk_browser_links($organism, $result['rows']) : [],
     'not_found_why' => ($result && $result['not_found']) ? moop_crosswalk_unlinked($organism, $result['not_found']) : [],
     'always' => array_values(array_filter((array) ($cfg['always_show'] ?? []), 'is_string')),
     'source_about' => array_map(fn($c) => (string) ($c['about'] ?? ''), (array) ($cfg['sources'] ?? [])),

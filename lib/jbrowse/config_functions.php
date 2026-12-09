@@ -48,6 +48,28 @@ function moop_jbrowse_can_open_gene_set(string $organism, string $assembly, stri
 }
 
 /**
+ * May this viewer see this registered track -- the ONE rule, used by the browser's own track list
+ * (api/jbrowse2/config.php loadFilteredTracks()) and by pages that link into the browser with a
+ * track turned on (the Rosetta Stone's mapping tracks), so a link never promises a track the
+ * browser then leaves out.
+ *
+ * A gene set's own track (metadata.gene_set): visible exactly when the gene set is. Any other
+ * track: its access_level (no level = admins only, fails closed); a COLLABORATOR also needs the
+ * assembly in their own access list for a track above PUBLIC.
+ */
+function moop_jbrowse_track_visible(string $organism, string $assembly, array $track_def, $user_access_level): bool {
+    $track_gene_set = (string)($track_def['metadata']['gene_set'] ?? '');
+    if ($track_gene_set !== '') return moop_jbrowse_can_open_gene_set($organism, $assembly, $track_gene_set);
+    $track_level_value = required_access_level_value($track_def['metadata']['access_level'] ?? null);
+    if (granted_access_level_value($user_access_level) < $track_level_value) return false;
+    if (normalize_access_level($user_access_level) === 'COLLABORATOR' && $track_level_value >= 2) {
+        $user_access = get_user_access();   // not $_SESSION directly: honours "view as public"
+        if (!isset($user_access[$organism][$assembly])) return false;
+    }
+    return true;
+}
+
+/**
  * A gene track's "formatDetails": one extra line, "Gene page", in the panel JBrowse opens when a
  * visitor clicks a gene -- a link to tools/parent.php for the clicked feature.
  *
