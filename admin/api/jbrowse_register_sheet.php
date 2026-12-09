@@ -65,6 +65,8 @@ try {
     if (empty($lines)) {
         throw new RuntimeException('Sheet is empty');
     }
+    $dup = GoogleSheetsParser::duplicateColumnsError($content);
+    if ($dup !== '') throw new RuntimeException($dup);
     
     // Parse header
     $header = str_getcsv(trim($lines[0]), "\t");

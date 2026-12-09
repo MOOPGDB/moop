@@ -228,3 +228,30 @@ function addTokenToAdapterUrls($adapter, $organism, $assembly, $track_access_lev
     }
     return $adapter;
 }
+
+/**
+ * Is this web address there? For track registration: which index (.tbi or .csi) sits beside a
+ * track file on the tracks server. A tracks-server address is asked SIGNED, exactly as the
+ * browser would fetch it (the server refuses an unsigned request); any other address as is.
+ *
+ * true  = it answered with the file (200/206)
+ * false = it answered "no such file" (404; tracks.php answers 400 for a path that does not exist)
+ * null  = no clear answer (unreachable, a timeout, refused) -- the caller must not read that as "missing"
+ */
+function moop_jbrowse_remote_file_status(string $uri, string $organism, string $assembly): ?bool {
+    if (!preg_match('#^https?://#i', $uri) || !function_exists('curl_init')) return null;
+    try {
+        $signed = addTokenToAdapterUrls(['f' => ['uri' => $uri]], $organism, $assembly, 'PUBLIC', false)['f']['uri'];
+    } catch (Throwable $e) {
+        return null;   // no signing key: cannot ask the tracks server
+    }
+    $ch = curl_init($signed);
+    curl_setopt_array($ch, [CURLOPT_RANGE => '0-0', CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => true,
+                            CURLOPT_MAXREDIRS => 3, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 15]);
+    curl_exec($ch);
+    $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+    curl_close($ch);
+    if ($code === 200 || $code === 206) return true;
+    if ($code === 404 || $code === 400) return false;
+    return null;
+}

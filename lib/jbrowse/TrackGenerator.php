@@ -169,6 +169,10 @@ class TrackGenerator
     {
         // Download sheet content
         $content = $this->sheetsParser->download($sheetId, $gid);
+
+        // A doubled column name: refuse, never read (the copies overwrite each other -> 0 tracks).
+        $dup = GoogleSheetsParser::duplicateColumnsError($content);
+        if ($dup !== '') throw new RuntimeException($dup);
         
         // Parse tracks
         $tracks = $this->sheetsParser->parseTracks($content, $organism, $assembly);

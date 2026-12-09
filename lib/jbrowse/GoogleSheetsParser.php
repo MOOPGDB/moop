@@ -116,6 +116,55 @@ class GoogleSheetsParser
     }
 
     /**
+     * Column names that appear more than once in the header row, as a message per name naming the
+     * sheet columns ("TRACK_PATH appears 2 times (columns W, AG)"). Empty = none.
+     *
+     * Columns are read by name, so a second copy silently replaces the first: on 2026-12-08 a tab
+     * whose header was pasted in twice had its TRACK_PATH values in column W and an empty second
+     * TRACK_PATH in AG, and the sync read every row as having no file -- 0 tracks, no error. A sync
+     * now refuses such a tab instead. Blank headers and "#" columns are not read, so not counted.
+     *
+     * @param string $content The sheet as TSV
+     * @return list<string>
+     */
+    public static function duplicateColumns(string $content): array
+    {
+        $first = strtok($content, "\n");
+        if ($first === false) return [];
+        $header = str_getcsv(rtrim($first, "\r"), "\t");
+        $header[0] = preg_replace('/^\xEF\xBB\xBF/', '', (string) $header[0]);
+        $where = [];   // normalized name => [[shown name, column letter], ...]
+        foreach ($header as $i => $raw) {
+            $name = self::normalizeColumnName($raw);
+            if ($name === '' || $name[0] === '#') continue;
+            $where[$name][] = [trim((string) $raw), self::columnLetter($i)];
+        }
+        $out = [];
+        foreach ($where as $hits) {
+            if (count($hits) < 2) continue;
+            $out[] = $hits[0][0] . ' appears ' . count($hits) . ' times (columns ' . implode(', ', array_column($hits, 1)) . ')';
+        }
+        return $out;
+    }
+
+    /** A 0-based column number as the sheet's letters: 0 = A, 25 = Z, 26 = AA. */
+    public static function columnLetter(int $i): string
+    {
+        $s = '';
+        for ($i++; $i > 0; $i = intdiv($i - 1, 26)) $s = chr(65 + ($i - 1) % 26) . $s;
+        return $s;
+    }
+
+    /** The refusal for a sheet with doubled column names, or '' when there are none. */
+    public static function duplicateColumnsError(string $content): string
+    {
+        $d = self::duplicateColumns($content);
+        return $d ? 'The sheet has a column name more than once: ' . implode('; ', $d)
+                    . '. Columns are read by name, so the copies would overwrite each other. Delete the extra columns and sync again.'
+                  : '';
+    }
+
+    /**
      * Download Google Sheet as TSV
      * 
      * @param string $sheetId Google Sheet ID

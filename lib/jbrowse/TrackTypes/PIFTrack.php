@@ -65,8 +65,8 @@ class PIFTrack extends BaseTrack implements TrackTypeInterface
             }
             
             $tbiPath = $path . '.tbi';
-            if (!file_exists($tbiPath)) {
-                $errors[] = "TBI index not found: $tbiPath";
+            if (!file_exists($tbiPath) && !file_exists("$path.csi")) {
+                $errors[] = "Tabix index not found (.tbi or .csi): $tbiPath";
             }
         }
         
@@ -114,13 +114,8 @@ class PIFTrack extends BaseTrack implements TrackTypeInterface
         
         $isRemote = preg_match('/^https?:\/\//i', $filePath);
         
-        if ($isRemote) {
-            $pifUri = $filePath;
-            $tbiUri = $filePath . '.tbi';
-        } else {
-            $pifUri = $this->pathResolver->toWebUri($filePath);
-            $tbiUri = $this->pathResolver->toWebUri($filePath . '.tbi');
-        }
+        $pifUri = $isRemote ? $filePath : $this->pathResolver->toWebUri($filePath);
+        $index  = $this->tabixIndex($filePath, $organism, (string) $assembly2);
         
         $metadata = [
             'trackId' => $browserTrackId,
@@ -143,10 +138,10 @@ class PIFTrack extends BaseTrack implements TrackTypeInterface
                     ],
                     'index' => [
                         'location' => [
-                            'uri' => $tbiUri,
+                            'uri' => $index['uri'],
                             'locationType' => 'UriLocation'
                         ],
-                        'indexType' => 'TBI'
+                        'indexType' => $index['type']
                     ]
                 ],
                 'metadata' => [

@@ -1003,6 +1003,37 @@ ok(array_column($_sp, 'category', 'name') === [
 ok(array_column(moop_jbrowse_order_tracks($_sp, ['Gene Models' => 0, 'Gene Expression' => 1]), 'name') === ['genes', 'z-combo', 'g1', 'lone'],
    'Grouped tracks is listed before Individual tracks');
 
+// Tabix index (2026-12-08): a .tbi if there is one, else a .csi (made for a sequence over 512 Mb, the
+// tammar wallaby's chr1). Every sheet track type used to write .tbi whatever was there.
+require_once dirname(__DIR__) . '/lib/jbrowse/TrackTypes/GFFTrack.php';
+require_once dirname(__DIR__) . '/lib/jbrowse/TrackTypes/BEDTrack.php';
+$_ix = sys_get_temp_dir() . '/moop_ix_' . getmypid(); @mkdir($_ix);
+foreach (['both.gff3.gz', 'both.gff3.gz.tbi', 'both.gff3.gz.csi', 'csi.gff3.gz', 'csi.gff3.gz.csi', 'none.gff3.gz', 'b.bed.gz', 'b.bed.gz.csi'] as $_f) touch("$_ix/$_f");
+$_gff = new GFFTrack($_ts_resolver, ConfigManager::getInstance());
+$_ixm = fn($h, $f) => $h->buildMetadata("$_ix/$f", ['organism' => 'OrgA', 'assembly' => 'GCA_1', 'track_id' => 't'])['adapter']['index'];
+try { $_i1 = $_ixm($_gff, 'both.gff3.gz'); $_i2 = $_ixm($_gff, 'csi.gff3.gz'); } catch (Exception $e) { $_i1 = $_i2 = ['indexType' => 'threw: ' . $e->getMessage()]; }
+ok($_i1['indexType'] === 'TBI' && substr($_i1['location']['uri'], -4) === '.tbi'
+   && $_i2['indexType'] === 'CSI' && substr($_i2['location']['uri'], -4) === '.csi',
+   'track index: .tbi when there is one, else the .csi (and the config says which)');
+$_ie = ''; try { $_ixm($_gff, 'none.gff3.gz'); } catch (Exception $e) { $_ie = $e->getMessage(); }
+ok(strpos($_ie, 'No index beside') === 0, 'track index: no .tbi and no .csi is an error, never a guessed .tbi');
+ok($_gff->validate(['track_id' => 't', 'name' => 'n', 'TRACK_PATH' => "$_ix/csi.gff3.gz"])['valid'] === true,
+   'track index: a GFF with only a .csi passes the check before registration');
+try { $_ib = $_ixm(new BEDTrack($_ts_resolver, ConfigManager::getInstance()), 'b.bed.gz')['indexType']; } catch (Exception $e) { $_ib = 'threw'; }
+ok($_ib === 'CSI',
+   'track index: the same rule for every tabix track type (BED here)');
+array_map('unlink', glob("$_ix/*")); @rmdir($_ix);
+
+// A column name twice in a sheet: refused, never read (the copies overwrite each other; a tab synced to 0 tracks, 2026-12-08).
+ok(GoogleSheetsParser::columnLetter(0) === 'A' && GoogleSheetsParser::columnLetter(25) === 'Z' && GoogleSheetsParser::columnLetter(28) === 'AC'
+   && GoogleSheetsParser::columnLetter(702) === 'AAA', 'column letters: A, Z, AC, AAA');
+$_dup = GoogleSheetsParser::duplicateColumns("TRACK_ID\tNAME\tTRACK_PATH\tNotes\ttrack path\t#x\t#x\t\t\nt1\tn\thttps://x/a.bw\t\t\n");
+ok($_dup === ['TRACK_PATH appears 2 times (columns C, E)'],
+   'duplicate columns: found by the name the code reads ("track path" = TRACK_PATH); "#" and blank columns are not counted');
+ok(GoogleSheetsParser::duplicateColumnsError("TRACK_ID\tNAME\tTRACK_PATH\nt\tn\tp\n") === ''
+   && strpos(GoogleSheetsParser::duplicateColumnsError("A\tA\n"), 'Delete the extra columns') !== false,
+   'duplicate columns: no message for a clean header; a message that says what to do for a doubled one');
+
 // And no track type may grow its own list again.
 $_ts_lists = [];
 foreach (glob(dirname(__DIR__) . '/lib/jbrowse/TrackTypes/*.php') as $_ts_file) {

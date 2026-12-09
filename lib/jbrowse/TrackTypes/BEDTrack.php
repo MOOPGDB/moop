@@ -71,8 +71,8 @@ class BEDTrack extends BaseTrack implements TrackTypeInterface
         // Check for TBI index
         if ($this->requiresIndex()) {
             $tbiPath = $this->findTbiIndex($filePath);
-            if (!$tbiPath) {
-                $errors[] = "Tabix index not found. Create with: tabix -p bed $filePath";
+            if (!$tbiPath && !file_exists("$filePath.csi")) {
+                $errors[] = "Tabix index not found (.tbi or .csi). Create with: tabix -p bed $filePath";
             }
         }
         
@@ -205,17 +205,8 @@ class BEDTrack extends BaseTrack implements TrackTypeInterface
         
         $isRemote = (bool) preg_match('/^https?:\/\//i', $filePath);
         
-        if ($isRemote) {
-            $bedUri = $filePath;
-            $tbiUri = $filePath . '.tbi';
-        } else {
-            $tbiPath = $this->findTbiIndex($filePath);
-            if (!$tbiPath) {
-                throw new Exception("TBI index not found for $filePath");
-            }
-            $bedUri = $this->pathResolver->toWebUri($filePath);
-            $tbiUri = $this->pathResolver->toWebUri($tbiPath);
-        }
+        $bedUri = $isRemote ? $filePath : $this->pathResolver->toWebUri($filePath);
+        $index  = $this->tabixIndex($filePath, $organism, $assembly, [preg_replace('/\.bed(\.gz)?$/i', '.tbi', $filePath)]);
         
         // Get BED statistics (local only)
         $stats = $isRemote ? ['feature_count' => 'remote'] : $this->getBedStats($filePath, $skipStats);
@@ -235,10 +226,10 @@ class BEDTrack extends BaseTrack implements TrackTypeInterface
                 ],
                 'index' => [
                     'location' => [
-                        'uri' => $tbiUri,
+                        'uri' => $index['uri'],
                         'locationType' => 'UriLocation'
                     ],
-                    'indexType' => 'TBI'
+                    'indexType' => $index['type']
                 ]
             ],
             'displays' => [

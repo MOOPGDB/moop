@@ -44,6 +44,11 @@ class VCFTrack extends BaseTrack implements TrackTypeInterface
         
         $filePath = $trackData['TRACK_PATH'];
         
+        // Remote URLs cannot be validated with file_exists — skip local checks (as GFF and BED do)
+        if (preg_match('/^https?:\/\//i', $filePath)) {
+            return ['valid' => true, 'errors' => []];
+        }
+        
         // Check file exists
         if (!file_exists($filePath)) {
             $errors[] = "VCF file not found: $filePath";
@@ -66,8 +71,8 @@ class VCFTrack extends BaseTrack implements TrackTypeInterface
         // Check for TBI index
         if ($this->requiresIndex()) {
             $tbiPath = $this->findTbiIndex($filePath);
-            if (!$tbiPath) {
-                $errors[] = "Tabix index not found. Create with: tabix -p vcf $filePath";
+            if (!$tbiPath && !file_exists("$filePath.csi")) {
+                $errors[] = "Tabix index not found (.tbi or .csi). Create with: tabix -p vcf $filePath";
             }
         }
         
@@ -201,23 +206,11 @@ class VCFTrack extends BaseTrack implements TrackTypeInterface
             : '';   // not set = admins only; never a default PUBLIC
         $skipStats = $options['skip_stats'] ?? false;
         
-        // Find TBI index
-        $tbiPath = $this->findTbiIndex($filePath);
-        if (!$tbiPath) {
-            throw new Exception("TBI index not found for $filePath");
-        }
-        
-        // Determine if remote or local
-        $isRemote = preg_match('/^https?:\/\//i', $filePath);
-        
-        // Get URIs for web access
-        if ($isRemote) {
-            $vcfUri = $filePath;
-            $tbiUri = $filePath . '.tbi';
-        } else {
-            $vcfUri = $this->pathResolver->toWebUri($filePath);
-            $tbiUri = $this->pathResolver->toWebUri($tbiPath);
-        }
+        // Determine if remote or local. (Until 2026-12-08 the .tbi was looked for on DISK first, so
+        // a VCF on the tracks server could never register.)
+        $isRemote = (bool) preg_match('/^https?:\/\//i', $filePath);
+        $vcfUri = $isRemote ? $filePath : $this->pathResolver->toWebUri($filePath);
+        $index  = $this->tabixIndex($filePath, $organism, $assembly, [preg_replace('/\.vcf\.gz$/i', '.tbi', $filePath)]);
         
         // Get VCF statistics
         $stats = $this->getVcfStats($filePath, $skipStats);
@@ -237,9 +230,10 @@ class VCFTrack extends BaseTrack implements TrackTypeInterface
                 ],
                 'index' => [
                     'location' => [
-                        'uri' => $tbiUri,
+                        'uri' => $index['uri'],
                         'locationType' => 'UriLocation'
-                    ]
+                    ],
+                    'indexType' => $index['type']
                 ]
             ],
             'displays' => [

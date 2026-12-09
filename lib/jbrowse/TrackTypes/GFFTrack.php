@@ -71,8 +71,8 @@ class GFFTrack extends BaseTrack implements TrackTypeInterface
         // Check for TBI index
         if ($this->requiresIndex()) {
             $tbiPath = $this->findTbiIndex($filePath);
-            if (!$tbiPath) {
-                $errors[] = "Tabix index not found. Create with: tabix -p gff $filePath";
+            if (!$tbiPath && !file_exists("$filePath.csi")) {
+                $errors[] = "Tabix index not found (.tbi or .csi). Create with: tabix -p gff $filePath";
             }
         }
         
@@ -165,17 +165,8 @@ class GFFTrack extends BaseTrack implements TrackTypeInterface
         
         $isRemote = (bool) preg_match('/^https?:\/\//i', $filePath);
         
-        if ($isRemote) {
-            $gffUri = $filePath;
-            $tbiUri = $filePath . '.tbi';
-        } else {
-            $tbiPath = $this->findTbiIndex($filePath);
-            if (!$tbiPath) {
-                throw new Exception("TBI index not found for $filePath");
-            }
-            $gffUri = $this->pathResolver->toWebUri($filePath);
-            $tbiUri = $this->pathResolver->toWebUri($tbiPath);
-        }
+        $gffUri = $isRemote ? $filePath : $this->pathResolver->toWebUri($filePath);
+        $index  = $this->tabixIndex($filePath, $organism, $assembly, [preg_replace('/\.gff3?(\.gz)?$/i', '.tbi', $filePath)]);
         
         $metadata = [
             'trackId' => $browserTrackId,
@@ -191,10 +182,10 @@ class GFFTrack extends BaseTrack implements TrackTypeInterface
                 ],
                 'index' => [
                     'location' => [
-                        'uri' => $tbiUri,
+                        'uri' => $index['uri'],
                         'locationType' => 'UriLocation'
                     ],
-                    'indexType' => 'TBI'
+                    'indexType' => $index['type']
                 ]
             ],
             'displays' => [
