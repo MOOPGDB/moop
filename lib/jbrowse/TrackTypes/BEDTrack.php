@@ -111,7 +111,7 @@ class BEDTrack extends BaseTrack implements TrackTypeInterface
             
             return true;
         } catch (Exception $e) {
-            error_log("VCF track generation failed: " . $e->getMessage());
+            error_log("BED track generation failed: " . $e->getMessage());
             return false;
         }
     }

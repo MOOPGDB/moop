@@ -227,13 +227,6 @@ class MCScanTrack extends BaseTrack implements TrackTypeInterface
             ]
         ];
         
-        // Add optional metadata to config
-        foreach ($optionalFields as $field) {
-            if (isset($options[$field]) && !empty($options[$field])) {
-                $metadata['config']['metadata'][$field] = $options[$field];
-            }
-        }
-        
         return $metadata;
     }
     
