@@ -159,8 +159,32 @@ person would:
 - [Gene record]({$api('gene.php?organism={organism}&id={id}')}): one gene as a record -- location, transcripts and proteins, name and how it was named, annotations (GO, domains, predicted subcellular location, ...), expression calls, orthologs and gene family in related species, other IDs. `id` may be a gene, transcript, CDS or protein ID; the record is always the gene. `format=md` gives Markdown to read or quote. `go_sources=panther,oma` limits GO terms to those sources (eggnog, panther, oma, interpro). HTTP 300 = the ID is in more than one gene set: pick one of the `choices`.
 - [Find an ID]({$api('id_search.php?q={id}')}): which organism / assembly / gene set holds an ID (or IDs starting with it).
 - [All annotations of a gene]({$api('annotations.php?organism={organism}&uniquename={id}')}): the full table as CSV (the gene record's lists are capped at 100 per type).
-- [Translate IDs]({$api('translate.php?organism={organism}&ids={id1},{id2}')}): the same genes under their other IDs (other assemblies, older transcriptomes, array probes). Gene or transcript IDs; a gene ID is translated through its transcripts (`via` says which). Up to 500 IDs; `format=tsv`. With `organism` alone: which ID sources exist.
+- [Translate IDs]({$api('translate.php?organism={organism}&ids={id1},{id2}')}): the same genes under their other IDs (other assemblies, older transcriptomes, array probes). Takes gene or transcript IDs AND other names of them -- database IDs and clone names such as zebrafish `ZDB-GENE-...` or `si:ch211-...` (see "Other IDs and names" below). A gene ID is translated through its transcripts (`via` says which). Up to 500 IDs; `into=` keeps only some sources; `format=tsv`. With `organism` alone: which ID sources exist. Use this FIRST for any ID or name the gene record does not take (it answers 404 for a clone name): each row's `reference_gene` is a gene ID the gene record accepts.
 - [Orthologs for a gene list]({$api('orthologs.php?organism={organism}&ids={id1},{id2}')}): orthologs in related species, up to 200 IDs; `family=1` adds the rest of each gene family; `format=tsv`.
+
+## Other IDs and names (the ID translator)
+
+Some organisms have an ID translator (the site calls it the Rosetta Stone): it links the IDs of every
+gene set, older transcriptome and array of the organism to one reference gene set. Read a translate
+answer this way:
+
+- Each row: the ID as typed (`typed_id`), the source ID it stands for (`from_id`, `from_source`,
+  `from_assembly`, `from_gene_set`), and the reference gene it reaches (`reference_gene`,
+  `reference_transcripts`, `reference_gene_set`, `description`).
+- `typed_id_kind` says what the typed ID was. Empty: a source's own ID. `synonym`: another name for that
+  one ID. `group`: a name over several IDs -- a database gene ID or clone name that covers several
+  transcripts -- so it returns a row for each; tell the person the name covered several.
+- The link to the reference gene is made by aligning each sequence to the genome and finding the gene
+  whose coding sequence it overlaps. It is not the other source's own claim that the two are the same
+  gene. When the reference gene has a different database ID of its own (for zebrafish, a different
+  `ZDB-GENE`) or the gene belongs to a family of near-identical copies, say that the ID reaches this
+  gene by position, and that the two sources may name different family members.
+- `not_found` lists every ID with no translation. Those the site knows but that reach no gene are listed
+  again in `no_gene`, with the `reason` (not protein-coding, did not align, aligned where no gene is
+  annotated ...) and, when it aligned, where (`aligned_at`). Report that reason. Never call such an ID
+  "unknown" or "not a real ID". Only an ID in `not_found` and not in `no_gene` is absent from the data.
+- The gene record's `also_known_as` lists the IDs and names from every source that reach the gene, the
+  same way (by position), with their `source`.
 
 ## Protein domains and KEGG pathways
 
