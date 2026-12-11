@@ -207,7 +207,7 @@
                         $asm_path   = $data['path'] . '/' . $mismatch['assembly_dir'];
                         // existing_gs_dirs + gs_feature_count (an empty leftover row vs undeployed data) are
                         // looked up in organism_modal_db_data(), not queried from here.
-                        ['existing_gs_dirs' => $existing_gs_dirs, 'gs_feature_count' => $gs_feature_count]
+                        ['existing_gs_dirs' => $existing_gs_dirs, 'gs_feature_count' => $gs_feature_count, 'name_uses' => $name_uses]
                             = $gene_set_mismatch_details[$mismatch['assembly_dir'] . '/' . $mismatch['gene_set_name']];
                       ?>
                       <span class="badge bg-warning text-dark">Gene set in DB, no directory</span>
@@ -230,29 +230,27 @@
                           <i class="fa fa-info-circle text-secondary"></i>
                           This gene set has <strong><?= number_format($gs_feature_count) ?> features</strong> in the database,
                           so its data directory is expected but missing. Restore/copy the
-                          <code><?= htmlspecialchars($mismatch['gene_set_name']) ?>/</code> directory, or rename an existing one to match below.
+                          <code><?= htmlspecialchars($mismatch['gene_set_name']) ?>/</code> directory.
                         </div>
                       <?php endif; ?>
                       <?php if (!empty($existing_gs_dirs)): ?>
-                        <div class="mt-2 p-2 border rounded bg-light">
-                          <p class="mb-1 small"><strong>Rename an existing directory to match:</strong></p>
-                          <div class="d-flex gap-2 align-items-center flex-wrap">
-                            <select id="gsOldDirName<?= $gs_safe_id ?>" class="form-select form-select-sm" style="max-width:200px;">
-                              <option value="">— select current dir —</option>
-                              <?php foreach ($existing_gs_dirs as $d): ?>
-                                <option value="<?= htmlspecialchars($d) ?>"><?= htmlspecialchars($d) ?></option>
-                              <?php endforeach; ?>
-                            </select>
-                            <span class="text-muted small">→</span>
-                            <input id="gsNewDirName<?= $gs_safe_id ?>" type="text" class="form-control form-control-sm" style="max-width:200px;" value="<?= htmlspecialchars($mismatch['gene_set_name']) ?>" readonly>
-                            <button type="button" class="btn btn-info btn-sm" data-action="org-rename-geneset" data-organism="<?= htmlspecialchars($organism) ?>" data-assembly="<?= htmlspecialchars($mismatch['assembly_dir']) ?>" data-safe-id="<?= htmlspecialchars($gs_safe_id) ?>">
-                              <i class="fa fa-exchange-alt"></i> Rename
-                            </button>
-                          </div>
-                          <div id="gsRenameResult<?= $gs_safe_id ?>" class="mt-2 d-none"></div>
+                        <?php foreach ($existing_gs_dirs as $d): ?>
+                        <div class="mt-2 p-2 border rounded bg-light small">
+                          <p class="mb-1">
+                            If the folder <code><?= htmlspecialchars($d) ?>/</code> is this gene set under an older name, renaming the
+                            folder alone would leave the old name in these places:
+                          </p>
+                          <ul class="mb-1">
+                            <?php foreach ($name_uses[$d] as $use): ?><li><?= htmlspecialchars($use) ?></li><?php endforeach; ?>
+                          </ul>
+                          <p class="mb-0 text-muted">
+                            So MOOP no longer renames gene sets. Have the pipeline ship the gene set as
+                            <code><?= htmlspecialchars($mismatch['gene_set_name']) ?></code> (it rebuilds the parts marked "built by the
+                            pipeline"), set its groups and genome-browser tracks, then <strong>Retire</strong>
+                            <code><?= htmlspecialchars($d) ?></code> in the assembly dialog.
+                          </p>
                         </div>
-                      <?php else: ?>
-                        <div class="mt-1"><small class="text-muted fst-italic">No candidate directories found in <code><?= htmlspecialchars($mismatch['assembly_dir']) ?>/</code> to rename.</small></div>
+                        <?php endforeach; ?>
                       <?php endif; ?>
                     <?php else: ?>
                       <span class="badge bg-warning text-dark">Name mismatch</span>

@@ -347,81 +347,6 @@ function renameAssemblyDirectory(button, organism, safeAsmId) {
     });
 }
 
-function renameGeneSetDirectory(button, organism, assembly, safeId) {
-
-    const oldDir = document.getElementById('gsOldDirName' + safeId).value;
-    const newDir = document.getElementById('gsNewDirName' + safeId).value;
-    const resultDiv = document.getElementById('gsRenameResult' + safeId);
-
-    if (!oldDir || !newDir) {
-        resultDiv.innerHTML = '<div class="alert alert-warning">Please select a current directory name</div>';
-        resultDiv.classList.remove('d-none');
-        return;
-    }
-
-    if (oldDir === newDir) {
-        resultDiv.innerHTML = '<div class="alert alert-warning">Current and new names are the same</div>';
-        resultDiv.classList.remove('d-none');
-        return;
-    }
-
-    // It moves real data on disk at once -- ask first (2026-11-25).
-    if (!confirm('Rename the gene set folder of ' + organism + ' (assembly ' + assembly + ')?\n\n  ' + oldDir + '  ->  ' + newDir +
-                 '\n\nThe folder is renamed on disk straight away. Only the folder changes: anything that ' +
-                 'still refers to the old name is not updated.')) {
-        return;
-    }
-
-    button.disabled = true;
-    button.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Renaming...';
-    resultDiv.classList.add('d-none');
-
-    fetch('manage_organisms.php', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: 'action=rename_gene_set&organism=' + encodeURIComponent(organism) +
-              '&assembly=' + encodeURIComponent(assembly) +
-              '&old_name=' + encodeURIComponent(oldDir) +
-              '&new_name=' + encodeURIComponent(newDir)
-    })
-    .then(response => response.json())
-    .then(data => {
-        button.disabled = false;
-
-        let alertClass = data.success ? 'alert-success' : 'alert-danger';
-        let html = '<div class="alert ' + alertClass + '">';
-        html += '<strong>' + (data.success ? '✓ Success!' : '✗ Failed!') + '</strong><br>';
-        html += '<p>' + data.message + '</p>';
-
-        if (data.command) {
-            html += '<div class="alert alert-info mt-2 small">';
-            html += '<strong>Run this command on the server:</strong><br>';
-            html += '<code class="text-break">' + escapeHtml(data.command) + '</code><br>';
-            html += '<small class="mt-2 d-block text-muted">After running the command, refresh this page to verify the fix.</small>';
-            html += '</div>';
-        }
-
-        html += '</div>';
-
-        if (data.success) {
-            button.innerHTML = '<i class="fa fa-check"></i> Renamed!';
-            button.classList.remove('btn-info');
-            button.classList.add('btn-success');
-        } else {
-            button.innerHTML = '<i class="fa fa-exchange-alt"></i> Try Again';
-        }
-
-        resultDiv.innerHTML = html;
-        resultDiv.classList.remove('d-none');
-    })
-    .catch(error => {
-        button.disabled = false;
-        button.innerHTML = '<i class="fa fa-exchange-alt"></i> Rename';
-        resultDiv.innerHTML = '<div class="alert alert-danger">Error: ' + error + '</div>';
-        resultDiv.classList.remove('d-none');
-    });
-}
-
 // Uses escapeHtml from utilities.js (loaded globally in layout.php)
 
 /**
@@ -869,7 +794,6 @@ document.addEventListener('click', function (e) {
   switch (d.action) {
     case 'org-fix-db-perms':    fixDatabasePermissions(btn, d.organism); break;
     case 'org-rename-assembly': renameAssemblyDirectory(btn, d.organism, d.safeId); break;
-    case 'org-rename-geneset':  renameGeneSetDirectory(btn, d.organism, d.assembly, d.safeId); break;
   }
 });
 

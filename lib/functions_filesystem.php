@@ -497,46 +497,6 @@ function renameAssemblyDirectory($organism_dir, $old_name, $new_name) {
 }
 
 /**
- * Rename a gene set directory within an assembly directory
- *
- * @param string $organism_dir - Path to organism directory
- * @param string $assembly - Assembly directory name
- * @param string $old_name - Current gene set directory name
- * @param string $new_name - Target gene set directory name
- * @return array - ['success' => bool, 'message' => string, 'command' => string]
- */
-function renameGeneSetDirectory($organism_dir, $assembly, $old_name, $new_name) {
-    if (!validateDirectoryName($assembly) || !validateDirectoryName($old_name) || !validateDirectoryName($new_name)) {
-        return buildDirectoryResult(false, 'Invalid directory name (contains path separators)');
-    }
-
-    $assembly_path = "$organism_dir/$assembly";
-
-    if (!is_dir($assembly_path)) {
-        return buildDirectoryResult(false, "Assembly directory '$assembly' not found");
-    }
-
-    $old_path = "$assembly_path/$old_name";
-    $new_path = "$assembly_path/$new_name";
-
-    if (!is_dir($old_path)) {
-        return buildDirectoryResult(false, "Gene set directory '$old_name' not found in '$assembly'");
-    }
-
-    if (is_dir($new_path) || file_exists($new_path)) {
-        return buildDirectoryResult(false, "Directory '$new_name' already exists in '$assembly'");
-    }
-
-    $command = "cd " . escapeshellarg($assembly_path) . " && mv " . escapeshellarg($old_name) . " " . escapeshellarg($new_name);
-
-    if (@rename($old_path, $new_path)) {
-        return buildDirectoryResult(true, "Successfully renamed '$old_name' to '$new_name'", $command);
-    } else {
-        return buildDirectoryResult(false, 'Web server lacks permission to rename directory.', $command);
-    }
-}
-
-/**
  * Recursively remove directory
  *
  * Helper function to delete a directory and all its contents

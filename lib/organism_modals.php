@@ -106,9 +106,17 @@ function organism_modal_db_data($organism, $data, $organism_data): ?array {
                 $gs_feature_count = null;
             }
         }
+        // For each other folder: everywhere its name is still used, which a folder rename would not
+        // change (moop_gene_set_name_uses(); the web stopped renaming gene sets 2026-12-11).
+        require_once __DIR__ . '/retire.php';
+        $name_uses = [];
+        foreach ($existing_gs_dirs as $d) {
+            $name_uses[$d] = moop_gene_set_name_uses($organism, $mismatch['assembly_dir'], $d, ConfigManager::getInstance());
+        }
         $gene_set_mismatch_details[$mismatch['assembly_dir'] . '/' . $mismatch['gene_set_name']] = [
             'existing_gs_dirs' => $existing_gs_dirs,
             'gs_feature_count' => $gs_feature_count,
+            'name_uses'        => $name_uses,
         ];
     }
 

@@ -509,3 +509,70 @@ function moop_retire_rmdir_empty(string $dir): void {
     foreach (glob("$dir/*", GLOB_ONLYDIR) ?: [] as $sub) moop_retire_rmdir_empty($sub);
     @rmdir($dir);
 }
+
+/**
+ * Everywhere this site still uses a gene set's name -- the list an admin needs before renaming it.
+ *
+ * A gene-set name is not just its folder. It is also the database row, the groups entry (who may
+ * see it, whether it is public), the genome-browser gene track, the crosswalk and the clade
+ * orthology files; the last three are built by the compute pipeline. Renaming only the folder left
+ * every one of those on the old name (Danio RS_2025_04 -> RS_2026_07, 2026-12-10), so the web no
+ * longer renames gene sets: the real rename is the pipeline shipping the set under its new name,
+ * then Retire of the old one. This list is what that page shows instead of a Rename button.
+ *
+ * @return list<string> one plain-English line per place, '' never
+ */
+function moop_gene_set_name_uses(string $organism, string $assembly, string $gene_set, ConfigManager $config): array {
+    $uses = [];
+    $t = ['level' => 'gene_set', 'organism' => $organism, 'assembly' => $assembly, 'gene_set' => $gene_set];
+    if (!moop_retire_valid_name($organism) || !moop_retire_valid_name($assembly) || !moop_retire_valid_name($gene_set)) return $uses;
+
+    $organism_data = $config->getPath('organism_data');
+    if (is_dir("$organism_data/$organism/$assembly/$gene_set")) $uses[] = "Its data folder, organisms/$organism/$assembly/$gene_set/";
+    if (moop_retire_in_database($t, $config)) $uses[] = "A gene set in the organism's database (organism.sqlite)";
+
+    $f = moop_retire_facts($t, $config);
+    if ($f['group_entries']) $uses[] = 'Groups and public/private setting (Manage Groups)';
+    if (array_filter(array_keys($f['moves']), fn($k) => strpos($k, 'jbrowse/') === 0) || $f['primary']) {
+        $uses[] = 'The genome browser gene track and search index (Manage JBrowse)';
+    }
+
+    // Crosswalk (Rosetta Stone): the hub, or one of its sources, is this gene set.
+    require_once __DIR__ . '/crosswalk.php';
+    if ($cw = moop_crosswalk_connect($organism)) {
+        try {
+            $meta = $cw->query("SELECT key, value FROM meta WHERE key IN ('hubs', 'sources')")->fetchAll(PDO::FETCH_KEY_PAIR);
+            $hubs = json_decode($meta['hubs'] ?? '{}', true) ?: [];
+            $in_sources = false;
+            foreach (json_decode($meta['sources'] ?? '{}', true) ?: [] as $name => $s) {
+                if ($name === $gene_set || (($s['gene_set'] ?? '') === $gene_set && ($s['assembly'] ?? '') === $assembly)) $in_sources = true;
+            }
+            if (isset($hubs[$gene_set]) || $in_sources) $uses[] = 'The ID translator (crosswalk.sqlite, built by the pipeline)';
+        } catch (PDOException $e) {
+            // An unreadable crosswalk is reported by its own check (Admin -> Rosetta Stone).
+        }
+    }
+
+    // Clade orthology files that list this gene set as a member.
+    require_once __DIR__ . '/clade_homologs.php';
+    foreach (moop_clades_open() as $clade => $db) {
+        try {
+            $st = $db->prepare('SELECT 1 FROM member WHERE organism = ? AND assembly = ? AND gene_set = ? LIMIT 1');
+            $st->execute([$organism, $assembly, $gene_set]);
+            if ($st->fetchColumn()) $uses[] = "Orthologs in related species, clade $clade (built by the pipeline)";
+        } catch (PDOException $e) {
+            // An older clade format without member.assembly: not this check's to report.
+        }
+    }
+
+    // Site settings that name gene sets: a mention of the organism and the exact name together.
+    $metadata = $config->getPath('metadata_path');
+    foreach (['access_rules.json' => 'Access rules for analyses and pages', 'gene_page_tracks.json' => 'Gene page genome-browser picture',
+              'expression_overrides.json' => 'Expression data settings'] as $file => $label) {
+        $text = is_file("$metadata/$file") ? (string) file_get_contents("$metadata/$file") : '';
+        if ($text !== '' && strpos($text, '"' . $organism) !== false && strpos($text, '"' . $gene_set . '"') !== false) $uses[] = "$label ($file)";
+    }
+    $display = json_encode($config->getArray('crosswalk_display', []));
+    if (strpos($display, $organism) !== false && strpos($display, '"' . $gene_set . '"') !== false) $uses[] = 'ID translator display settings (Admin -> Rosetta Stone)';
+    return $uses;
+}
