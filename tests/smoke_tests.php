@@ -6086,6 +6086,26 @@ ok(moop_gtp_region(['chr' => 'c', 'start' => 10000, 'end' => 20000, 'strand' => 
 ok(moop_gtp_region(['chr' => 'c', 'start' => 100, 'end' => 300, 'strand' => '+'], 0, 0, 4000) === ['chr' => 'c', 'start' => 1, 'end' => 4000],
    'a short gene is widened, but never past the ends of its sequence');
 
+// --- Download names from gene-set sources (lib/download_filename.php, 2026-12-11) ---
+group('Download names name the gene set');
+require_once __DIR__ . '/../lib/download_filename.php';
+$_one = [['organism' => 'Danio_rerio', 'assembly' => 'GCF_049306965.2', 'gene_set' => 'RS_2026_07']];
+ok(moop_download_gene_set_scope($_one) === ['Danio_rerio', 'GCF_049306965.2', 'RS_2026_07'],
+   'one gene set is named organism + assembly + gene set');
+ok(moop_download_gene_set_scope(array_merge($_one, $_one)) === ['Danio_rerio', 'GCF_049306965.2', 'RS_2026_07'],
+   'the same gene set twice is still one gene set');
+ok(moop_download_gene_set_scope(array_merge($_one, [['organism' => 'Danio_rerio', 'assembly' => 'GCA_000002035.4', 'gene_set' => '20260404']])) === ['Danio_rerio'],
+   'two gene sets of one organism are named by the organism');
+ok(moop_download_gene_set_scope(array_merge($_one, [['organism' => 'Nothobranchius_furzeri', 'assembly' => 'GCF_043380555.1', 'gene_set' => 'RS_2024_12']])) === ['2-organisms'],
+   'several organisms are counted, not named after one');
+ok(moop_download_what('kegg_map04310', 'moopmart') === 'kegg_map04310' && moop_download_what('GO:0007507_genes', 'moopmart') === 'GO_0007507_genes',
+   'a caller hint names the file, reduced to filename-safe characters');
+ok(moop_download_what('../../x"; y', 'moopmart') === 'x_y' && moop_download_what('', 'moopmart') === 'moopmart' && moop_download_what(null, 'moopmart') === 'moopmart',
+   'an unsafe or missing hint cannot escape the name; empty falls back');
+$_fn = moop_download_filename('gene_table', array_merge(moop_download_gene_set_scope($_one), ['']), 'tsv');
+ok(preg_match('/^gene_table_Danio_rerio_GCF_049306965\.2_RS_2026_07_\d{4}-\d{2}-\d{2}\.tsv$/', $_fn) === 1,
+   'the gene set page Gene table file: ' . $_fn);
+
 // ----------------------------------------------------------------------------
 echo "\n" . str_repeat('-', 60) . "\n";
 echo "Smoke tests: $PASS passed, $FAIL failed\n";

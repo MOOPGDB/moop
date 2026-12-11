@@ -48,7 +48,7 @@ function moop_kegg_genes_download_html(array $scope, string $pathway): string {
     }
     $keys = $by_scope[$sk];
     if (!$keys) return '';
-    $fields = ['output_format' => 'tsv', 'ann_format' => 'wide', 'sources[]' => array_keys($keys),
+    $fields = ['output_format' => 'tsv', 'ann_format' => 'wide', 'download_name' => 'kegg_' . $pathway, 'sources[]' => array_keys($keys),
                'ann_criteria_type[]' => '', 'ann_criteria_src[]' => MOOP_KEGG_PATHWAY_SOURCE, 'ann_criteria_acc[]' => $pathway,
                'ann_criteria_kw[]' => '', 'ann_criteria_sub[]' => '0', 'annotation_columns[]' => MOOP_KEGG_GENE_COLUMNS];
     $h = '<form method="post" action="' . htmlspecialchars(moop_url('api/moopmart_export.php')) . '" class="d-inline">' . csrf_input_field();

@@ -87,3 +87,40 @@ function moop_download_scope_label(array $organisms, string $group = ''): string
     if ($group !== '') return moop_filename_part($group);
     return $n . '-organisms';
 }
+
+/**
+ * The scope parts for a download built from gene-set sources ({organism, assembly, gene_set}).
+ *
+ * A gene-set name alone ("v1", "20260404", "RS_2024_12") does not identify anything -- the same
+ * name can sit under two assemblies -- so one gene set is named by all three parts:
+ *
+ *   one gene set           ['Danio_rerio', 'GCF_049306965.2', 'RS_2026_07']
+ *   one organism, several  ['Danio_rerio']
+ *   several organisms      ['15-organisms']   (moop_download_scope_label)
+ *
+ * @param array $sources Each with 'organism', 'assembly' and 'gene_set'
+ * @return string[]
+ */
+function moop_download_gene_set_scope(array $sources): array
+{
+    $sets = [];
+    foreach ($sources as $s) {
+        $sets[($s['organism'] ?? '') . '|' . ($s['assembly'] ?? '') . '|' . ($s['gene_set'] ?? '')] = $s;
+    }
+    if (count($sets) === 1) {
+        $s = reset($sets);
+        return [(string) ($s['organism'] ?? ''), (string) ($s['assembly'] ?? ''), (string) ($s['gene_set'] ?? '')];
+    }
+    return [moop_download_scope_label(array_column($sources, 'organism'))];
+}
+
+/**
+ * What a download is, from a caller's hint ('gene_table', 'kegg_map04310', 'GO_0007507_genes'),
+ * else $default. The hint arrives in a request, so it is reduced to filename-safe characters and
+ * capped; an empty result falls back to $default.
+ */
+function moop_download_what(?string $hint, string $default): string
+{
+    $hint = moop_filename_part(substr((string) $hint, 0, 60));
+    return $hint !== '' ? $hint : $default;
+}

@@ -201,6 +201,7 @@
                   <?= csrf_input_field() ?>
                   <input type="hidden" name="sources[]" value="<?= htmlspecialchars($organism_name . '|' . $genome_accession . '|' . $gene_set_name) ?>">
                   <input type="hidden" name="output_format" value="tsv">
+                  <input type="hidden" name="download_name" value="gene_table">
                   <?php /* No feature_columns[] = every MOOPmart column, one row per transcript. */ ?>
                   <button type="submit" class="btn btn-sm fw-semibold text-white"
                           style="border-radius: 16px; background-color: #6f42c1; border-color: #6f42c1;"

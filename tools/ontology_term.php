@@ -146,7 +146,7 @@ if ($gene_rows) {
         foreach ((moop_load_annotation_sources_cache($o) ?? [])[MOOP_GO_ANNOTATION_TYPE] ?? [] as $src) $go_sources[$src['name']] = true;
     }
     $gene_download = ['action' => moop_url('api/moopmart_export.php'), 'fields' => [
-        'output_format' => 'tsv', 'ann_format' => 'wide',
+        'output_format' => 'tsv', 'ann_format' => 'wide', 'download_name' => $term['id'] . '_genes',
         'ann_criteria_src[]' => '', 'ann_criteria_acc[]' => $term['id'], 'ann_criteria_kw[]' => '',   // + ann_criteria_sub[] per button
         'annotation_columns[]' => array_keys($go_sources)]];
     foreach ($gene_rows as &$g) $g['source_key'] = $g['organism'] . '|' . $g['assembly'] . '|' . $g['gene_set'];

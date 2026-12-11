@@ -160,13 +160,15 @@ $organismChunks = function (string $org, array $org_data) use (
 };
 
 $ext      = $output_format === 'fasta' ? 'fa' : 'tsv';
-// A MOOPmart export can span several organisms, so naming it after one would be a lie and
-// naming it after none loses the provenance entirely. moop_download_scope_label() gives the
-// organism when there is exactly one and "N-organisms" when there are more. The old name --
-// moopmart_tsv_20260730_224455 -- said neither, and used the only Ymd_His date in the app.
+// Named after what was exported and from where. One gene set is organism + assembly + gene set
+// (a gene-set name alone, "v1" or "20260404", identifies nothing); several gene sets of one
+// organism are the organism; several organisms are "N-organisms". Callers outside MOOPmart send
+// download_name (the gene set page's "Gene table", a KEGG pathway, a GO term), because to a visitor
+// those files are not MOOPmart exports. A FASTA names its sequence type; ".tsv" already says TSV.
+// (Until 2026-12-11 every caller got moopmart_<Organism>_tsv_<date>, which named no gene set.)
 $filename = moop_download_filename(
-    'moopmart',
-    [moop_download_scope_label(array_keys($by_organism)), $output_format],
+    moop_download_what($_POST['download_name'] ?? null, 'moopmart'),
+    array_merge(moop_download_gene_set_scope($selected), [$output_format === 'fasta' ? $fasta_mode : '']),
     $ext
 );
 
