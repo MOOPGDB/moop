@@ -171,6 +171,11 @@ header('Expires: 0');
 // ob_end_clean() rather than ob_end_flush(): nothing legitimate is in that buffer at this
 // point, and flushing stray bytes ahead of a FASTA would corrupt it. Headers are unaffected
 // — header() queues them independently of the output buffer.
+// Access is decided. Release the session lock BEFORE streaming (2026-12-11): a slow or stalled
+// download otherwise holds the lock for as long as it runs, and every other request from that
+// visitor waits on it, each holding a php-fpm worker. On 2026-12-08 one visitor's FASTA
+// downloads held 11 of 50 workers for up to 5 hours this way. Same fix as api/download_zip.php.
+if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
 while (ob_get_level() > 0) {
     ob_end_clean();
 }

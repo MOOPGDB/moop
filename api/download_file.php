@@ -157,5 +157,10 @@ header('Content-Length: ' . filesize($file_path));
 header('Cache-Control: no-store');
 header('Pragma: no-cache');
 
+// Access is decided. Release the session lock BEFORE streaming (2026-12-11): a slow or stalled
+// download otherwise holds the lock for as long as it runs, and every other request from that
+// visitor waits on it, each holding a php-fpm worker. On 2026-12-08 one visitor's FASTA
+// downloads held 11 of 50 workers for up to 5 hours this way. Same fix as api/download_zip.php.
+if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
 readfile($file_path);
 exit;

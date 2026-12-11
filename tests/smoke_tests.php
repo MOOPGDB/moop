@@ -3622,6 +3622,11 @@ ok($_nv['out'] === 3 && $_nv['out_v'] === 2 && $_nv['in'] === 1 && $_nv['in_v'] 
 ok(isset($_us['view']['gene_set']['Nv/A1/G1'], $_us['view']['organism']['Sm']) && $_us['search']['organism']['Sm']['out'] === 1,
    'gene-set level is counted; a multi-organism page counts each organism; searches count by organism');
 ok(($_us['blast']['organism']['Nv']['out'] ?? 0) === 1, 'a BLAST counts when it runs (POST), not when the form is opened; 404s are not counted');
+// A scraper redirected to the human check (302, visitor turned_away) never saw the page (2026-12-11).
+$_ta = $_mk('tools/organism.php', 'Ta', '6.6.6.6', 'PUBLIC', '', '', 302) + ['visitor' => 'turned_away'];
+$_us_ta = moop_metrics_usage([$_ta, $_ta, $_mk('tools/organism.php', 'Ta', '7.7.7.7') + ['visitor' => 'human']]);
+ok(($_us_ta['view']['organism']['Ta']['out'] ?? 0) === 1 && $_us_ta['view']['organism']['Ta']['out_v'] === 1,
+   'requests the human check turned away are not counted as views');
 $_mu = moop_metrics_usage_merge([$_us, $_us]);
 ok($_mu['view']['organism']['Nv']['out'] === 6 && $_mu['view']['organism']['Nv']['out_v'] === 4, 'merged days add requests and visitor-days');
 $_d1 = moop_metrics_summarise([['script' => 'a.php', 'ms' => 100, 'peak_mb' => 10, 'status' => 200, 'user' => '', 'ip' => 'x', 'level' => 'PUBLIC']], 5);

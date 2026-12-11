@@ -155,9 +155,9 @@ function moop_metrics_record(): void {
         'params'  => $script === 'tools/not_found.php' ? moop_metrics_not_found_param((string) ($_SERVER['REQUEST_URI'] ?? ''))
                      : ($notable ? moop_metrics_params($_GET + $_POST) : ''),
         'visitor' => isset($GLOBALS['moop_human_check_outcome']) ? 'turned_away' : (string) ($GLOBALS['moop_verified_crawler']
-                     ?? (function_exists('moop_human_verified') && session_status() === PHP_SESSION_ACTIVE
+                     ?? (function_exists('moop_human_verified') && session_id() !== ''
                          && empty($_SESSION['logged_in']) && moop_human_verified() ? 'human' : '')),
-        'sid'     => session_status() === PHP_SESSION_ACTIVE && session_id() !== '' ? substr(sha1(session_id()), 0, 12) : '',
+        'sid'     => session_id() !== '' ? substr(sha1(session_id()), 0, 12) : '',
         'nav'     => ($_SERVER['REQUEST_METHOD'] ?? '') === 'GET'
                      && strcasecmp($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '', 'XMLHttpRequest') !== 0
                      && stripos($_SERVER['HTTP_ACCEPT'] ?? '', 'text/html') !== false ? '1' : '',
@@ -415,6 +415,10 @@ function moop_metrics_usage(iterable $rows): array {
     $seen = [];
     foreach ($rows as $r) {
         if (!$r || $r['org'] === '' || $r['status'] >= 400) continue;
+        // Turned away by the human check (a 302 to verify-human.php): it never saw the page.
+        // Counting these made Smed show ~3,800 'views' in the week to 12-10 where 116 pages
+        // were actually served (2026-12-11).
+        if (($r['visitor'] ?? '') === 'turned_away') continue;
         $kind = moop_metrics_usage_kind($r['script'], $r['method']);
         if ($kind === null) continue;
         $side = $r['level'] !== 'PUBLIC' ? 'in' : 'out';
@@ -971,7 +975,7 @@ function moop_metrics_build_daily(?int $now = null, ?string $dir = null): int {
         $out = "$dir/daily-{$m[1]}.json";
         // v2 (2026-11-23) added 'visitors', v3 visits/errors/agents, v4 gate + person level, v6 form bots (2026-11-30), v7 gate 'not_found' (2026-12-02), v8 gate 'one_page' (2026-12-02), v9 not_found_paths (2026-12-03); older summaries are rebuilt once, while their log is kept.
         if (is_file($out) && filemtime($out) >= filemtime($log)
-            && (json_decode((string) file_get_contents($out), true)['v'] ?? 1) >= 9) continue;
+            && (json_decode((string) file_get_contents($out), true)['v'] ?? 1) >= 10) continue;
         $rows = function () use ($log) {
             $fh = fopen($log, 'r');
             while ($fh && ($line = fgets($fh)) !== false) {
@@ -983,7 +987,7 @@ function moop_metrics_build_daily(?int $now = null, ?string $dir = null): int {
         $summary['usage'] = moop_metrics_usage($rows());
         $summary['visitors'] = moop_metrics_visitors($rows());
         unset($summary['visitors']['agents']['_burst']);
-        $summary['v'] = 9;
+        $summary['v'] = 10;   // 10: usage skips turned-away requests (2026-12-11)
         $summary['date'] = $m[1];
         $summary['skipped'] = moop_metrics_skipped($m[1], $dir);
         $tmp = tempnam($dir, '.daily.');
