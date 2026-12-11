@@ -225,13 +225,9 @@ $src_cell = function (string $s) use ($sources, $source_about): string {
                   $__zk = $r['ref_id'] . "\t" . $r['hub'] . "\t" . $__z['gene'] . "\t" . $__z['zdb'] . "\t" . implode(',', $__z['hub_zdb']);
                   if (isset($__zseen[$__zk])) continue;
                   $__zseen[$__zk] = true;
-                  $__rec = fn(string $name, string $zdb) => ($name !== '' ? htmlspecialchars($name) . ' ' : '')
-                      . '(<a href="https://zfin.org/' . rawurlencode($zdb) . '" target="_blank" rel="noopener">' . htmlspecialchars($zdb) . '</a>)'; ?>
+                ?>
                 <div class="moop-callout-attention cw-zfin-note rounded px-2 py-1 mt-1">
-                  <i class="fa fa-exclamation-triangle"></i>
-                  <?= t_markup('ZFIN does not match: %s is linked to ZFIN gene %s, but %s is linked to a different ZFIN gene, %s. Check ZFIN before treating them as the same gene.',
-                        htmlspecialchars($__z['gene']), $__rec($__z['name'], $__z['zdb']), htmlspecialchars($__z['ref_id']),
-                        implode(' / ', array_map(fn($zz) => $__rec($__z['hub_name'], $zz), $__z['hub_zdb']))) ?>
+                  <i class="fa fa-exclamation-triangle"></i> <?= moop_crosswalk_zfin_html($__z) ?>
                 </div>
                 <?php endforeach; ?></td>
               <td class="font-monospace small"><?= implode(' ', array_map($a, $r['transcripts'])) ?></td>

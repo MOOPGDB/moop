@@ -1155,6 +1155,15 @@ footer .footer-meta {
    sentence reads in the body font and wraps (2026-12-11). */
 .cw-zfin-note { font-family: var(--bs-body-font-family); white-space: normal; max-width: 28rem; }
 
+/* A header badge that needs a look (gene page Rosetta Stone block: "ZFIN does not match"), amber
+   like the callout it points to, readable while the block is closed (2026-12-11). */
+.moop-badge-attention {
+  background-color: var(--moop-attention-wash);
+  border: 1px solid var(--moop-attention-border-soft);
+  color: var(--moop-attention-text);
+  font-weight: 600;
+}
+
 /* field_help(..., lines: true): a popover whose text is a short list keeps its line breaks (2026-11-19). */
 .field-help-lines .popover-body { white-space: pre-line; }
 

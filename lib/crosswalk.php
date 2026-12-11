@@ -1117,22 +1117,8 @@ function moop_crosswalk_translate(string $organism, array $typed, array $into, i
  * @return array<int, list<array{id: string, gene: string, name: string, zdb: string, ref_id: string, hub_name: string, hub_zdb: list<string>}>>
  */
 function moop_crosswalk_zfin_flags(string $organism, array $rows): array {
-    $db = $rows ? moop_crosswalk_open($organism) : null;
-    if (!$db) return [];
-    if (!moop_crosswalk_has_zfin_check($organism)) return [];
-    try {
-        $by = [];   // accession \t source \t ref_id \t hub => one entry per ZFIN pair
-        foreach ($db->query('SELECT accession, source, ref_id, hub, ensembl_gene, name_this_source, zfin_this_source, name_hub, zfin_hub FROM zfin_mismatch') as $m) {
-            $hub_zdb = array_values(array_filter(array_map('trim', explode(',', (string) $m['zfin_hub'])), 'strlen'));
-            $by[$m['accession'] . "\t" . $m['source'] . "\t" . $m['ref_id'] . "\t" . $m['hub']][] = [
-                'id' => (string) $m['accession'], 'gene' => (string) $m['ensembl_gene'],
-                'name' => (string) $m['name_this_source'], 'zdb' => (string) $m['zfin_this_source'],
-                'ref_id' => (string) $m['ref_id'], 'hub_name' => (string) $m['name_hub'], 'hub_zdb' => $hub_zdb,
-            ];
-        }
-    } catch (PDOException $e) {
-        return [];   // a crosswalk without the table, or an older one: nothing to flag
-    }
+    $by = $rows ? moop_crosswalk_zfin_index($organism) : [];
+    if (!$by) return [];
     $out = [];
     foreach ($rows as $i => $r) {
         $hit = [];
@@ -1147,6 +1133,47 @@ function moop_crosswalk_zfin_flags(string $organism, array $rows): array {
     return $out;
 }
 
+/**
+ * The organism's zfin_mismatch rows, keyed "accession \t source \t ref_id \t hub" (a crosswalk pair) =>
+ * list of ['id', 'gene', 'name', 'zdb', 'ref_id', 'hub_name', 'hub_zdb' => list]. [] = no ZFIN check.
+ */
+function moop_crosswalk_zfin_index(string $organism): array {
+    static $memo = [];
+    if (array_key_exists($organism, $memo)) return $memo[$organism];
+    $by = [];
+    if (moop_crosswalk_has_zfin_check($organism) && ($db = moop_crosswalk_open($organism))) {
+        try {
+            foreach ($db->query('SELECT accession, source, ref_id, hub, ensembl_gene, name_this_source, zfin_this_source, name_hub, zfin_hub FROM zfin_mismatch') as $m) {
+                $by[$m['accession'] . "\t" . $m['source'] . "\t" . $m['ref_id'] . "\t" . $m['hub']][] = [
+                    'id' => (string) $m['accession'], 'gene' => (string) $m['ensembl_gene'],
+                    'name' => (string) $m['name_this_source'], 'zdb' => (string) $m['zfin_this_source'],
+                    'ref_id' => (string) $m['ref_id'], 'hub_name' => (string) $m['name_hub'],
+                    'hub_zdb' => array_values(array_filter(array_map('trim', explode(',', (string) $m['zfin_hub'])), 'strlen')),
+                ];
+            }
+        } catch (PDOException $e) {
+            $by = [];   // an older crosswalk: nothing to flag
+        }
+    }
+    return $memo[$organism] = $by;
+}
+
+/**
+ * The ZFIN disagreements among a gene's crosswalk pairs (moop_crosswalk_members() rows) -- the gene
+ * page's Rosetta Stone block. One entry per gene pair, however many transcripts repeat it.
+ */
+function moop_crosswalk_zfin_for_members(string $organism, array $members): array {
+    $by = moop_crosswalk_zfin_index($organism);
+    if (!$by) return [];
+    $out = [];
+    foreach ($members as $m) {
+        foreach ($by[$m['accession'] . "\t" . $m['source'] . "\t" . $m['ref_id'] . "\t" . $m['hub']] ?? [] as $z) {
+            $out[$z['ref_id'] . "\t" . $z['gene'] . "\t" . $z['zdb'] . "\t" . implode(',', $z['hub_zdb'])] = $z;
+        }
+    }
+    return array_values($out);
+}
+
 /** Does this organism's crosswalk carry the ZFIN check (table zfin_mismatch)? */
 function moop_crosswalk_has_zfin_check(string $organism): bool {
     static $memo = [];
@@ -1159,6 +1186,15 @@ function moop_crosswalk_has_zfin_check(string $organism): bool {
         }
     }
     return $memo[$organism];
+}
+
+/** One ZFIN disagreement as HTML, both ZFIN records linked (ID Translator rows, gene page Rosetta Stone block). */
+function moop_crosswalk_zfin_html(array $m): string {
+    $rec = fn(string $name, string $zdb) => ($name !== '' ? htmlspecialchars($name) . ' ' : '')
+        . '(<a href="https://zfin.org/' . rawurlencode($zdb) . '" target="_blank" rel="noopener">' . htmlspecialchars($zdb) . '</a>)';
+    return t_markup('ZFIN does not match: %s is linked to ZFIN gene %s, but %s is linked to a different ZFIN gene, %s. Check ZFIN before treating them as the same gene.',
+                    htmlspecialchars($m['gene']), $rec($m['name'], $m['zdb']), htmlspecialchars($m['ref_id']),
+                    implode(' / ', array_map(fn($z) => $rec($m['hub_name'], $z), $m['hub_zdb'])));
 }
 
 /** One ZFIN disagreement as a plain sentence (downloads, API). The page builds the same sentence with links. */

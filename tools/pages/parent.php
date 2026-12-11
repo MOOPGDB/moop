@@ -1018,6 +1018,9 @@
             <?php $__aka_lead = $__n_ids !== 1 ? t_plain('This gene has %d ids in other assemblies, gene sets and data sets of this species (Rosetta Stone).', $__n_ids)
                                                 : t_plain('This gene has %d id in another assembly, gene set or data set of this species (Rosetta Stone).', 1); ?>
             <span class="badge rounded-pill section-count ms-2" title="<?= htmlspecialchars($__aka_lead) ?>"><?= (int) $__n_ids ?></span>
+            <?php if (!empty($page_section['zfin'])): /* seen while the block is closed; the details are inside */ ?>
+            <span class="badge moop-badge-attention ms-2" title="<?= t('Two of these sources link this gene to different ZFIN genes. Open this section for details.') ?>"><i class="fa fa-exclamation-triangle"></i> <?= t('ZFIN does not match') ?></span>
+            <?php endif; ?>
             <form method="POST" action="" class="ms-auto">
                 <?= csrf_input_field() ?>
                 <input type="hidden" name="download_card" value="same_gene">
@@ -1030,6 +1033,9 @@
         <div class="collapse" id="sameGeneSection">
             <div class="card-body">
                 <p class="small mb-2"><a href="<?= htmlspecialchars(moop_url('tools/crosswalk.php') . '?' . http_build_query(['organism' => $organism_name, 'ids' => $feature_uniquename])) ?>"><i class="fas fa-exchange-alt me-1" aria-hidden="true"></i><?= t('Translate this gene, or many ids at once, in the Rosetta Stone ID Translator') ?></a></p>
+                <?php foreach ($page_section['zfin'] ?? [] as $__z): /* moop_crosswalk_zfin_for_members() */ ?>
+                <div class="moop-callout-attention rounded px-2 py-1 mb-2 small"><i class="fa fa-exclamation-triangle"></i> <?= moop_crosswalk_zfin_html($__z) ?></div>
+                <?php endforeach; ?>
                 <div class="table-responsive">
                     <table class="table table-sm align-middle small mb-0">
                         <thead><tr><th><?= t('Source') ?></th><th><?= t('Ids') ?></th></tr></thead>

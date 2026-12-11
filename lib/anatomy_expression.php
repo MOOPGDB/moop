@@ -727,6 +727,8 @@ function moop_gene_page_section(string $organism, string $gene_id, array $child_
         'labels'    => moop_ontology_labels($ids, moop_ontology_by_purpose('anatomy'))
                      + moop_ontology_labels(array_column($cur, 'evidence_id'), moop_ontology_by_purpose('evidence')),
         'aka'       => array_values(array_filter($members, fn($m) => !in_array($m['accession'], $self, true))),
+        // Pairs whose two sources link to different ZFIN genes (Danio; shown in the Rosetta Stone block).
+        'zfin'      => moop_crosswalk_zfin_for_members($organism, $members),
         'name'      => (string) (moop_crosswalk_sources()[$organism]['name'] ?? ''),
         'source'    => (string) (moop_page_sources()[$organism]['source'] ?? ''),
         'source_url'=> (string) (moop_page_sources()[$organism]['source_url'] ?? ''),

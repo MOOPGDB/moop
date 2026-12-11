@@ -5337,6 +5337,10 @@ ok(strpos($_zr['zfin_disagrees'] ?? '', 'ZDB-GENE-1') !== false && strpos($_zr['
    && strpos(moop_crosswalk_translate_tsv('Test', moop_crosswalk_translate('Test', ['DN293829'], []), [], false), 'zfin_disagrees') === false
    && strpos(moop_crosswalk_pairs_tsv('Test3', $_z1, false), 'ZFIN does not match') !== false,
    'ZFIN check: the API file has a zfin_disagrees column (only where the crosswalk has the check); the download says it in the note');
+$_zm = moop_crosswalk_zfin_for_members('Test3', moop_crosswalk_members('Test3', ['G1', 'G2']));
+ok(count($_zm) === 1 && $_zm[0]['ref_id'] === 'G1' && strpos(moop_crosswalk_zfin_html($_zm[0]), 'href="https://zfin.org/ZDB-GENE-2"') !== false
+   && moop_crosswalk_zfin_for_members('Test', moop_crosswalk_members('Test', ['h1G1'])) === [],
+   'ZFIN check: the gene page Rosetta Stone block gets each disagreeing pair once, with ZFIN links; none without the table');
 // The downloads (2026-12-08): one row per PAIR of ids, the reference genes joining them in mapped_through.
 $_pt = function (array $typed, array $into) {
     $r = moop_crosswalk_translate('Test3', $typed, $into);
