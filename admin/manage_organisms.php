@@ -103,26 +103,6 @@ handleAdminAjax(function($action) use ($organisms) {
         return true;
     }
     
-    // Handle rename assembly
-    if ($action === 'rename_assembly' && isset($_POST['organism']) && isset($_POST['old_name']) && isset($_POST['new_name'])) {
-        $organism = $_POST['organism'];
-        $old_name = $_POST['old_name'];
-        $new_name = $_POST['new_name'];
-        
-        
-        
-        if (!isset($organisms[$organism])) {
-            echo json_encode(['success' => false, 'message' => 'Organism not found']);
-            return true;
-        }
-        
-        $organism_dir = $organisms[$organism]['path'];
-        $result = renameAssemblyDirectory($organism_dir, $old_name, $new_name);
-        
-        echo json_encode($result);
-        return true;
-    }
-    
     // Handle save metadata
     if ($action === 'save_metadata' && isset($_POST['organism'])) {
         $organism = $_POST['organism'];

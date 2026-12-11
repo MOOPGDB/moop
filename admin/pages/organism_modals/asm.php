@@ -60,50 +60,32 @@
         </div>
 
         <?php if ($has_db_mismatch): ?>
-          <h6 class="fw-bold mb-2"><i class="fa fa-tools"></i> Rename Assembly Directory</h6>
+          <h6 class="fw-bold mb-2"><i class="fa fa-tools"></i> Folder name does not match the database</h6>
           <div class="card border-warning">
             <div class="card-header bg-warning bg-opacity-25">
-              <h6 class="mb-0"><i class="fa fa-exclamation-circle"></i> Action Needed: Rename existing directory to match database</h6>
+              <h6 class="mb-0"><i class="fa fa-exclamation-circle"></i> The folder <code><?= htmlspecialchars($assembly) ?></code> matches no genome record</h6>
             </div>
             <div class="card-body small">
-              <p class="mb-3">If you have an assembly directory with the wrong name, you can rename it to match the database records.</p>
-              <div class="row mb-3">
-                <div class="col-md-4">
-                  <label for="oldDirName<?= htmlspecialchars($safe_asm_id) ?>" class="form-label">Current Directory Name</label>
-                  <select class="form-select form-select-sm" id="oldDirName<?= htmlspecialchars($safe_asm_id) ?>">
-                    <option value="">-- Select directory to rename --</option>
-                    <?php
-                      foreach ($assembly_dir_options as $dir) {
-                        echo '<option value="' . htmlspecialchars($dir) . '">' . htmlspecialchars($dir) . '</option>';
-                      }
-                    ?>
-                  </select>
-                </div>
-                <div class="col-md-4">
-                  <label for="newDirName<?= htmlspecialchars($safe_asm_id) ?>" class="form-label">Rename To</label>
-                  <select class="form-select form-select-sm" id="newDirName<?= htmlspecialchars($safe_asm_id) ?>">
-                    <option value="">-- Select new name --</option>
-                    <?php
-                      foreach ($assembly_validation['genomes'] as $genome) {
-                        echo '<optgroup label="Genome ' . htmlspecialchars($genome['genome_id']) . '">';
-                        if (!empty($genome['genome_name'])) {
-                          echo '<option value="' . htmlspecialchars($genome['genome_name']) . '">name: ' . htmlspecialchars($genome['genome_name']) . '</option>';
-                        }
-                        if (!empty($genome['genome_accession'])) {
-                          echo '<option value="' . htmlspecialchars($genome['genome_accession']) . '">accession: ' . htmlspecialchars($genome['genome_accession']) . '</option>';
-                        }
-                        echo '</optgroup>';
-                      }
-                    ?>
-                  </select>
-                </div>
-                <div class="col-md-4 d-flex align-items-end">
-                  <button type="button" class="btn btn-info btn-sm w-100" data-action="org-rename-assembly" data-organism="<?= htmlspecialchars($organism) ?>" data-safe-id="<?= htmlspecialchars($safe_asm_id) ?>">
-                    <i class="fa fa-exchange-alt"></i> Rename
-                  </button>
-                </div>
-              </div>
-              <div id="renameResult<?= htmlspecialchars($safe_asm_id) ?>" class="d-none"></div>
+              <?php if (!empty($assembly_validation['genomes'])): ?>
+                <p class="mb-1">The database's genomes for this organism are named:</p>
+                <ul class="mb-3">
+                  <?php foreach ($assembly_validation['genomes'] as $genome): ?>
+                    <li><?= htmlspecialchars(assembly_label($genome['genome_name'] ?? '', $genome['genome_accession'] ?? '')) ?></li>
+                  <?php endforeach; ?>
+                </ul>
+              <?php endif; ?>
+              <?php if ($asm_name_uses): ?>
+                <p class="mb-1">If this folder is one of those under an older name, renaming the folder alone would leave
+                  <code><?= htmlspecialchars($assembly) ?></code> in these places:</p>
+                <ul class="mb-2">
+                  <?php foreach ($asm_name_uses as $use): ?><li><?= htmlspecialchars($use) ?></li><?php endforeach; ?>
+                </ul>
+              <?php endif; ?>
+              <p class="mb-0 text-muted">
+                So MOOP no longer renames assemblies. Have the pipeline ship the assembly under the name the database uses
+                (it rebuilds the parts marked "built by the pipeline"), set its groups and genome-browser tracks, then
+                <strong>Retire</strong> <code><?= htmlspecialchars($assembly) ?></code> below.
+              </p>
 
               <hr class="my-3">
 

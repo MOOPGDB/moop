@@ -265,88 +265,6 @@ function removeMetadataParagraph(button) {
     }
 }
 
-// (button, ...) rather than (event, ...): event.target was the <i> icon when the click landed
-// on it, so the icon -- not the button -- got disabled and relabelled.
-function renameAssemblyDirectory(button, organism, safeAsmId) {
-    
-    const elementId = safeAsmId || organism;
-    
-    const oldDir = document.getElementById('oldDirName' + elementId).value;
-    const newDir = document.getElementById('newDirName' + elementId).value;
-    const resultDiv = document.getElementById('renameResult' + elementId);
-    
-    if (!oldDir || !newDir) {
-        resultDiv.innerHTML = '<div class="alert alert-warning">Please select both current and new directory names</div>';
-        resultDiv.classList.remove('d-none');
-        return;
-    }
-    
-    if (oldDir === newDir) {
-        resultDiv.innerHTML = '<div class="alert alert-warning">Current and new names are the same</div>';
-        resultDiv.classList.remove('d-none');
-        return;
-    }
-
-    // It moves real data on disk at once -- ask first (2026-11-25).
-    if (!confirm('Rename the assembly folder of ' + organism + '?\n\n  ' + oldDir + '  ->  ' + newDir +
-                 '\n\nThe folder is renamed on disk straight away. Only the folder changes: anything that ' +
-                 'still refers to the old name is not updated.')) {
-        return;
-    }
-
-    button.disabled = true;
-    button.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Renaming...';
-    resultDiv.classList.add('d-none');
-    
-    fetch('manage_organisms.php', {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/x-www-form-urlencoded'
-        },
-        body: 'action=rename_assembly&organism=' + encodeURIComponent(organism) + 
-              '&old_name=' + encodeURIComponent(oldDir) + 
-              '&new_name=' + encodeURIComponent(newDir)
-    })
-    .then(response => response.json())
-    .then(data => {
-        button.disabled = false;
-        
-        let alertClass = data.success ? 'alert-success' : 'alert-danger';
-        let html = '<div class="alert ' + alertClass + '">';
-        html += '<strong>' + (data.success ? '✓ Success!' : '✗ Failed!') + '</strong><br>';
-        html += '<p>' + data.message + '</p>';
-        
-        if (data.command) {
-            html += '<div class="alert alert-info mt-2 small">';
-            html += '<strong>Run this command on the server:</strong><br>';
-            html += '<code class="text-break">' + escapeHtml(data.command) + '</code><br>';
-            html += '<small class="mt-2 d-block text-muted">After running the command, refresh this page to verify the fix.</small>';
-            html += '</div>';
-        }
-        
-        html += '</div>';
-        
-        if (data.success) {
-            button.innerHTML = '<i class="fa fa-check"></i> Renamed!';
-            button.classList.remove('btn-info');
-            button.classList.add('btn-success');
-            document.getElementById('oldDirName' + elementId).value = '';
-            document.getElementById('newDirName' + elementId).value = '';
-        } else {
-            button.innerHTML = '<i class="fa fa-exchange-alt"></i> Try Again';
-        }
-        
-        resultDiv.innerHTML = html;
-        resultDiv.classList.remove('d-none');
-    })
-    .catch(error => {
-        button.disabled = false;
-        button.innerHTML = '<i class="fa fa-exchange-alt"></i> Rename';
-        resultDiv.innerHTML = '<div class="alert alert-danger">Error: ' + error + '</div>';
-        resultDiv.classList.remove('d-none');
-    });
-}
-
 // Uses escapeHtml from utilities.js (loaded globally in layout.php)
 
 /**
@@ -793,7 +711,6 @@ document.addEventListener('click', function (e) {
   const d = btn.dataset;
   switch (d.action) {
     case 'org-fix-db-perms':    fixDatabasePermissions(btn, d.organism); break;
-    case 'org-rename-assembly': renameAssemblyDirectory(btn, d.organism, d.safeId); break;
   }
 });
 

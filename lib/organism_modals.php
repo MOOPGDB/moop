@@ -95,11 +95,11 @@ function organism_modal_db_data($organism, $data, $organism_data): ?array {
             try {
                 $_dbh  = getDbConnection($data['db_file']);
                 $_stmt = $_dbh->prepare(
-                    'SELECT COUNT(*) FROM feature f
-                     JOIN gene_set gs ON gs.gene_set_id = f.gene_set_id
-                     WHERE gs.gene_set_name = ?'
+                    'SELECT COUNT(*) FROM feature WHERE gene_set_id = ?'
                 );
-                $_stmt->execute([$mismatch['gene_set_name']]);
+                // By id: the same gene-set name can exist under two assemblies (e.g. a release
+                // label reused), and counting by name added both together.
+                $_stmt->execute([$mismatch['gene_set_id']]);
                 $gs_feature_count = (int) $_stmt->fetchColumn();
                 $_dbh = null;
             } catch (PDOException $e) {
@@ -282,7 +282,15 @@ function organism_modal_asm_data($organism, $assembly, $data, $sequence_types, $
         }
     }
 
-    return compact('organism', 'assembly', 'data', 'sequence_types', 'groups_data', 'organism_data', 'safe_asm_id', 'assembly_validation', 'assembly_path', 'genome_fa_path', 'fai_info', 'modal_has_missing_fai', 'assembly_groups', 'has_db_mismatch', 'db_mismatch_messages', 'matching_genome', 'assembly_display', 'gene_set_dirs_live', 'asm_level_files', 'gs_level_types', 'gs_fasta_status', 'gs_missing_labels', 'gs_blast_status', 'is_missing_live', 'modal_has_missing_blast', 'assembly_dir_options');
+    // An assembly folder that matches no genome record: everywhere its name is still used, which a
+    // folder rename would not change (moop_name_uses(); the web stopped renaming assemblies 2026-12-11).
+    $asm_name_uses = [];
+    if ($has_db_mismatch) {
+        require_once __DIR__ . '/retire.php';
+        $asm_name_uses = moop_name_uses(['level' => 'assembly', 'organism' => $organism, 'assembly' => $assembly], ConfigManager::getInstance());
+    }
+
+    return compact('organism', 'assembly', 'data', 'sequence_types', 'groups_data', 'organism_data', 'safe_asm_id', 'assembly_validation', 'assembly_path', 'genome_fa_path', 'fai_info', 'modal_has_missing_fai', 'assembly_groups', 'has_db_mismatch', 'db_mismatch_messages', 'matching_genome', 'assembly_display', 'gene_set_dirs_live', 'asm_level_files', 'gs_level_types', 'gs_fasta_status', 'gs_missing_labels', 'gs_blast_status', 'is_missing_live', 'modal_has_missing_blast', 'assembly_dir_options', 'asm_name_uses');
 }
 
 /** Overall-status modal. */

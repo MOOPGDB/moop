@@ -78,40 +78,6 @@ function is_gene_set_dir(string $dir): bool {
 }
 
 /**
- * Validate directory name for security
- * 
- * Prevents path traversal attacks by checking for invalid characters
- * 
- * @param string $name - Directory name to validate
- * @return bool - True if valid, false if contains path separators or traversal attempts
- */
-function validateDirectoryName($name) {
-    return strpos($name, '/') === false && 
-           strpos($name, '..') === false &&
-           $name !== '.' && 
-           $name !== '..' &&
-           $name !== 'organism.json';
-}
-
-/**
- * Build standardized directory operation result
- * 
- * Factory function for consistent result array structure across directory operations
- * 
- * @param bool $success - Operation success status
- * @param string $message - Result message
- * @param string $command - Optional manual command if operation failed (for admin execution)
- * @return array - Result array with success, message, and command
- */
-function buildDirectoryResult($success, $message, $command = '') {
-    return [
-        'success' => $success,
-        'message' => $message,
-        'command' => $command
-    ];
-}
-
-/**
  * Validate assembly directories match database records
  * 
  * Checks that for each genome in the database, there is a corresponding directory
@@ -211,6 +177,7 @@ function validateAssemblyDirectories($dbFile, $organism_data_dir) {
                         $result['valid'] = false;
                         $result['mismatches'][] = [
                             'type'           => 'missing_gene_set_directory',
+                            'gene_set_id'    => $gs['gene_set_id'],
                             'genome_name'    => $name,
                             'genome_accession' => $accession,
                             'assembly_dir'   => $found_dir,
@@ -448,52 +415,6 @@ function validateAssemblyFastaFiles($organism_dir, $sequence_types) {
     }
     
     return $result;
-}
-
-/**
- * Rename an assembly directory
- * 
- * Renames a directory within an organism folder from old_name to new_name
- * Used to align directory names with genome_name or genome_accession
- * Returns manual command if automatic rename fails
- * 
- * @param string $organism_dir - Path to organism directory
- * @param string $old_name - Current directory name
- * @param string $new_name - New directory name
- * @return array - ['success' => bool, 'message' => string, 'command' => string (if manual fix needed)]
- */
-function renameAssemblyDirectory($organism_dir, $old_name, $new_name) {
-    if (!is_dir($organism_dir)) {
-        return buildDirectoryResult(false, 'Organism directory not found');
-    }
-    
-    // Validate both names for security
-    if (!validateDirectoryName($old_name) || !validateDirectoryName($new_name)) {
-        return buildDirectoryResult(false, 'Invalid directory name (contains path separators)');
-    }
-    
-    $old_path = "$organism_dir/$old_name";
-    $new_path = "$organism_dir/$new_name";
-    
-    // Validate old directory exists
-    if (!is_dir($old_path)) {
-        return buildDirectoryResult(false, "Directory '$old_name' not found");
-    }
-    
-    // Check new name doesn't already exist
-    if (is_dir($new_path) || file_exists($new_path)) {
-        return buildDirectoryResult(false, "Directory '$new_name' already exists");
-    }
-    
-    // Build command for admin to run if automatic rename fails
-    $command = "cd " . escapeshellarg($organism_dir) . " && mv " . escapeshellarg($old_name) . " " . escapeshellarg($new_name);
-    
-    // Try to rename
-    if (@rename($old_path, $new_path)) {
-        return buildDirectoryResult(true, "Successfully renamed '$old_name' to '$new_name'", $command);
-    } else {
-        return buildDirectoryResult(false, 'Web server lacks permission to rename directory.', $command);
-    }
 }
 
 /**
