@@ -571,7 +571,11 @@ function moop_crosswalk_unlinked(string $organism, array $accessions, bool $via_
     return $out;
 }
 
-/** The plain-English reason an id reaches no gene ($row from moop_crosswalk_unlinked, or null). */
+/**
+ * The plain-English reason an id is not linked to a reference gene ($row from moop_crosswalk_unlinked,
+ * or null). "Not linked", never "no gene": the id may be a gene on this site in its own right (a MAKER
+ * gene with no matching Helixer gene -- Sofia found LPT_00000050's gene page, 2026-12-11).
+ */
 function moop_crosswalk_unlinked_reason(?array $row): string {
     $why = [
         'no_gene_at_locus'  => t_plain('It aligns to the genome where no gene is annotated.'),
@@ -583,7 +587,7 @@ function moop_crosswalk_unlinked_reason(?array $row): string {
     ];
     if ($row === null) return t_plain('It is not in the reference data used to link IDs to genes.');
     $text = $why[$row['reason']] ?? t_plain('It does not map to a gene in the current reference genomes.');
-    if (($row['via'] ?? '') !== '') $text = t_plain('Its transcript %s reaches no gene.', $row['via']) . ' ' . $text;
+    if (($row['via'] ?? '') !== '') $text = t_plain('Its transcript %s is not linked to a reference gene.', $row['via']) . ' ' . $text;
     if (($row['seqid'] ?? '') !== '' && $row['start'] !== null) {
         $text .= ' ' . t_plain('Aligned at %s.', $row['seqid'] . ':' . number_format((int) $row['start']) . '-' . number_format((int) $row['end'])
                                . (in_array($row['strand'], ['+', '-'], true) ? ' (' . $row['strand'] . ')' : ''));
@@ -592,13 +596,24 @@ function moop_crosswalk_unlinked_reason(?array $row): string {
 }
 
 /**
- * "no gene ⓘ" (reason on hover) and, when the id aligned, a genome-browser link to that spot.
- * Shared by the anatomy table and the Rosetta Stone page. Returns HTML.
+ * "not linked ⓘ" (reason on hover); a link to the id's own gene page when its source is a gene set on
+ * this site (crosswalk meta: assembly + gene_set; the gene page resolves a transcript to its gene and
+ * checks access itself); and, when the id aligned, a genome-browser link to that spot.
+ * Shared by the anatomy table and the Rosetta Stone page. $sources defaults to the organism's
+ * crosswalk sources (a parameter for the tests). Returns HTML.
  */
-function moop_crosswalk_no_gene_html(string $organism, ?array $row): string {
+function moop_crosswalk_no_gene_html(string $organism, ?array $row, ?array $sources = null): string {
     $h = fn($x) => htmlspecialchars((string) $x, ENT_QUOTES);
     $html = '<span class="text-muted text-nowrap" style="cursor:help" title="' . $h(moop_crosswalk_unlinked_reason($row)) . '">'
-          . $h(t_plain('no gene')) . ' <i class="fa fa-info-circle small"></i></span>';
+          . $h(t_plain('not linked')) . ' <i class="fa fa-info-circle small"></i></span>';
+    $sources = $sources ?? (array) (moop_crosswalk_sources()[$organism]['sources'] ?? []);
+    $src = $row ? (array) ($sources[(string) ($row['source'] ?? '')] ?? []) : [];
+    if ($row && ($row['accession'] ?? '') !== '' && ($src['assembly'] ?? '') !== '' && ($src['gene_set'] ?? '') !== '') {
+        $url = moop_url('tools/parent.php') . '?' . http_build_query(['organism' => $organism, 'uniquename' => $row['accession'],
+               'assembly' => $src['assembly'], 'gene_set' => $src['gene_set']]);
+        $html .= ' <a class="small text-nowrap" href="' . $h($url) . '" title="' . $h(t_plain('Its own gene page on this site')) . '">'
+               . '<i class="fa fa-file-alt"></i> ' . $h(t_plain('gene page')) . '</a>';
+    }
     if ($row && ($row['seqid'] ?? '') !== '' && ($row['assembly'] ?? '') !== '' && $row['start'] !== null) {
         $url = moop_url('jbrowse2.php') . '?' . http_build_query(['organism' => $organism, 'assembly' => $row['assembly'],
                'loc' => $row['seqid'] . ':' . (int) $row['start'] . '-' . (int) $row['end']]);

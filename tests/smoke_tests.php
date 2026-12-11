@@ -5864,6 +5864,15 @@ ok(strpos(moop_crosswalk_unlinked_reason(null), 'not in the reference data') !==
    && strpos(moop_crosswalk_no_gene_html('Org', $_dna), 'jbrowse2.php') === false
    && strpos(moop_crosswalk_unlinked_reason($_dna), 'did not align') !== false,
    'crosswalk no-gene: reason text per case; genome link only when the id aligned');
+// An unlinked id from a gene set on this site links to its own gene page (2026-12-11: LPT_00000050 has
+// a page, and "no gene" read as "does not exist"); an id from an outside source does not.
+$_own = $_loc + ['accession' => 'LPT_00000050-RA', 'source' => 'MAKER_2020'];
+$_ext = $_loc + ['accession' => 'dd_Smed_v4_1_0_1', 'source' => 'dd_Smed_v4'];
+$_srcs = ['MAKER_2020' => ['assembly' => 'GCA_050491395.1', 'gene_set' => 'MAKER_2020'], 'dd_Smed_v4' => []];
+ok(strpos(moop_crosswalk_no_gene_html('Org', $_own, $_srcs), 'tools/parent.php?organism=Org&amp;uniquename=LPT_00000050-RA') !== false
+   && strpos(moop_crosswalk_no_gene_html('Org', $_ext, $_srcs), 'parent.php') === false
+   && strpos(moop_crosswalk_no_gene_html('Org', $_own, $_srcs), 'not linked') !== false,
+   'crosswalk not-linked: a gene-page link only when the id belongs to a gene set on this site');
 
 // Messages from visitors (lib/feedback.php, 2026-11-23): validation, save, status, cap, and never
 // overwriting a file it could not read.
