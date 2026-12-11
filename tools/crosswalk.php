@@ -50,6 +50,8 @@ $tool_title = trim((string) ($cfg['name'] ?? '')) ?: 'Rosetta Stone ID Translato
 
 echo render_display_page(__DIR__ . '/pages/crosswalk.php', [
     'organism' => $organism, 'organisms' => $organisms, 'sources' => $sources, 'ids_text' => $ids_text,
+    // Translate pressed with an empty box (the form always sends ids=): say so. A plain visit (no ids=) does not.
+    'ids_missing' => isset($_GET['ids']) && !$typed,
     'source_groups' => $organism ? moop_crosswalk_source_groups($organism) : [],
     'into' => $into, 'result' => $result, 'too_many' => $too_many, 'tool_title' => $tool_title,
     // Why each untranslated id reaches no gene, and where it aligned (crosswalk `unlinked`, 2026-11-19).

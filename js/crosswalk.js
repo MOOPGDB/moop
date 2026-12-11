@@ -83,6 +83,21 @@
             location.href = location.pathname + '?organism=' + encodeURIComponent(org.value) + (ids && ids.value ? '&ids=' + encodeURIComponent(ids.value) : '');
         });
 
+        // Translate with an empty box: say so under the box instead of reloading to an empty page.
+        const form = document.getElementById('crosswalkForm');
+        const idsBox = document.getElementById('cwIds');
+        if (form && idsBox) {
+            form.addEventListener('submit', function (e) {
+                if (idsBox.value.trim() !== '') return;
+                e.preventDefault();
+                idsBox.classList.add('is-invalid');
+                idsBox.focus();
+            });
+            idsBox.addEventListener('input', function () {
+                if (idsBox.value.trim() !== '') idsBox.classList.remove('is-invalid');
+            });
+        }
+
         initBulk(T);
 
         const table = document.getElementById('cwResults');

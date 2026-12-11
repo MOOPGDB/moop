@@ -77,8 +77,10 @@ $src_cell = function (string $s) use ($sources, $source_about): string {
       </div>
       <div class="card-body">
         <label class="visually-hidden" for="cwIds"><?= t('IDs to translate') ?></label>
-        <textarea class="form-control font-monospace" name="ids" id="cwIds" rows="5" style="max-width:40rem;"
+        <textarea class="form-control font-monospace<?= !empty($ids_missing) ? ' is-invalid' : '' ?>" name="ids" id="cwIds" rows="5" style="max-width:40rem;"
+                  aria-describedby="cwIdsEmpty"
                   placeholder="<?= t('One or more IDs, separated by spaces, commas or new lines') ?>"><?= htmlspecialchars($ids_text) ?></textarea>
+        <div class="invalid-feedback" id="cwIdsEmpty" role="alert"><?= t('Type or paste at least one ID to translate.') ?></div>
         <?= moop_example_chips_html($examples, '#cwIds', false, t_plain('Try one gene under different IDs:')) ?>
         <div class="small text-muted mt-1"><?= t('Up to %d IDs at a time.', $max_ids) ?></div>
       </div>
