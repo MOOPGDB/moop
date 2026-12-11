@@ -92,13 +92,64 @@ function moop_clade_homologs_for_gene(string $organism, string $gene_set, string
         foreach (moop_crosswalk_genes($organism, array_merge([$gene], $page_ids)) as $rows) {
             foreach ($rows as $r) if ($r['hub'] === $ref_set) $refs[$r['ref_id']] = true;
         }
+        $bridged = [];
         foreach (array_keys($refs) as $ref) {
-            foreach (moop_clade_homologs_in($db, $clade, $organism, (string) $ref, ['gene' => (string) $ref, 'gene_set' => $ref_set]) as $e) $out[] = $e;
+            foreach (moop_clade_homologs_in($db, $clade, $organism, (string) $ref, ['gene' => (string) $ref, 'gene_set' => $ref_set]) as $e) $bridged[] = $e;
         }
+        foreach (moop_clade_merge_bridged($bridged) as $e) $out[] = $e;
     }
     foreach ($out as &$e) $e['aliases'] = moop_clade_aliases($e);
     unset($e);
     usort($out, fn($a, $b) => strcmp($a['label'], $b['label']));
+    return $out;
+}
+
+/**
+ * One page gene that reaches SEVERAL genes of the clade's gene set (Ensembl's one gene where RefSeq has
+ * two: Danio ENSDARG00000008835 -> a2m3h 793035 + a2m3g 100136837) drew one identical-looking block per
+ * gene. Entries with the same orthologs (same genes, kind and support label in every species) and the
+ * same family become ONE block naming all of them (Sofia, 2026-12-11). Each pair keeps its own
+ * evidence numbers ('ev_by' on an ortholog: gene -> evidence) and the original entries stay in
+ * 'merged' for the download, whose rows are per pair. Different orthologs: separate blocks, since
+ * then the difference is real.
+ */
+function moop_clade_merge_bridged(array $entries): array {
+    if (count($entries) < 2) return $entries;
+    $sig = function (array $e): string {
+        $o = [];
+        foreach ($e['organisms'] as $org => $x) {
+            $o[$org] = array_map(fn($g) => [$g['gene'], $g['kind'], $g['support'] ?? ''], $x['orthologs']);
+        }
+        ksort($o);
+        return $e['family'] . "\0" . json_encode($o);
+    };
+    $groups = [];
+    foreach ($entries as $e) $groups[$sig($e)][] = $e;
+    $out = [];
+    foreach ($groups as $list) {
+        if (count($list) === 1) { $out[] = $list[0]; continue; }
+        $m = $list[0];
+        $genes = array_column($list, 'self_gene');
+        $m['via'] = ['gene' => $genes[0], 'genes' => $genes, 'gene_set' => $m['via']['gene_set']];
+        $m['merged'] = $list;
+        foreach ($m['organisms'] as $org => &$x) {
+            foreach ($x['orthologs'] as $i => &$g) {
+                if (!isset($g['support'])) continue;
+                foreach ($list as $e) {
+                    $h = $e['organisms'][$org]['orthologs'][$i];
+                    $g['ev_by'][$e['self_gene']] = array_intersect_key($h, array_flip(['support', 'evalue', 'bitscore', 'pident', 'cov_self', 'cov_other']));
+                }
+            }
+            unset($g);
+            // The family: every entry's, less the genes this block is about (each listed the other).
+            $fam = [];
+            foreach ($list as $e) foreach ($e['organisms'][$org]['family'] ?? [] as $f) if (!in_array($f, $genes, true)) $fam[$f] = true;
+            $x['family'] = array_keys($fam);
+            sort($x['family']);
+        }
+        unset($x);
+        $out[] = $m;
+    }
     return $out;
 }
 
@@ -283,14 +334,16 @@ function moop_clade_homologs_tsv(array $section, string $part = 'orthologs'): st
                                            : ['relationship', 'gene_family', 'clade', 'method'])) . "\n";
     // Labels for every listed gene, plus each clade's own gene (gene1 -- not in its organism lists).
     $labels = moop_clade_gene_labels($section['clades'], null);
-    foreach ($section['clades'] as $c) $labels[$c['organism']] = ($labels[$c['organism']] ?? []) + moop_gene_labels($c['organism'], [$c['self_gene']]);
+    foreach ($section['clades'] as $c) $labels[$c['organism']] = ($labels[$c['organism']] ?? []) + moop_gene_labels($c['organism'], $c['via']['genes'] ?? [$c['self_gene']]);
     $describe = function (string $org, string $asm, string $gs, string $gene) use ($labels): array {
         $l    = $labels[$org][$gene] ?? ['name' => '', 'description' => ''];
         $desc = trim(preg_replace('/\s*\[[^\]]*\]\s*$/', '', $l['description']));   // drop the "[ISO|1to1|...]" evidence tag
         if ($desc !== '' && !moop_clade_has_symbol($desc, $gene)) $desc = '';      // only an id, as on the card
         return [$org, $asm, $gs, $gene, moop_clade_has_symbol($l['name'], $gene) ? $l['name'] : '', $desc];
     };
-    foreach ($section['clades'] as $c) {
+    $clades = [];
+    foreach ($section['clades'] as $c) foreach ($c['merged'] ?? [$c] as $one) $clades[] = $one;   // a merged block: its pairs, each with its own evidence
+    foreach ($clades as $c) {
         $g1     = $describe($c['organism'], $c['self_assembly'] ?? '', $c['self_set'], $c['self_gene']);
         $method = trim($c['method'] . ' ' . $c['version']);
         foreach ($c['organisms'] as $org => $o) {

@@ -1104,7 +1104,11 @@
         if (!isset($g['support'])) return '';
         $label = ['reciprocal_best' => t_plain('reciprocal best'), 'co_ortholog' => t_plain('co-ortholog'),
                   'weak' => t_plain('weak match'), 'no_hit' => t_plain('no match')][$g['support']] ?? $g['support'];
-        return ' <span class="badge compgen-ev compgen-ev-' . htmlspecialchars($g['support']) . '" title="' . htmlspecialchars($__ev_tip($g)) . '">' . htmlspecialchars($label) . '</span>';
+        // A merged block (one gene here, several in the clade's gene set): each pair's own numbers, named.
+        $tip = isset($g['ev_by'])
+            ? implode("\n", array_map(fn($ref, $e) => t_plain('Through %s:', $ref) . ' ' . $__ev_tip($e), array_keys($g['ev_by']), $g['ev_by']))
+            : $__ev_tip($g);
+        return ' <span class="badge compgen-ev compgen-ev-' . htmlspecialchars($g['support']) . '" title="' . htmlspecialchars($tip) . '">' . htmlspecialchars($label) . '</span>';
     };
     $__cl_item = fn(string $org, array $o, $g) => '<div>' . (is_array($g)
         ? '<span class="badge compgen-kind" title="' . htmlspecialchars($__kind_tip($g['kind'])) . '">' . htmlspecialchars($g['kind']) . '</span> ' . $__cl_link($org, $o, $g['gene']) . $__ev_badge($g)
@@ -1207,7 +1211,18 @@
             ?>
                 <?= '<div class="compgen-clade' . ($__ci ? ' mt-4' : '') . '" id="' . htmlspecialchars($__cl_id('pnav-compgen', $__c)) . '" data-nav-sub="' . htmlspecialchars($__c['label']) . '">' . "\n" ?>
                     <h6 class="mb-1"><?= htmlspecialchars($__c['label']) ?></h6>
-                    <?php if (!empty($__c['via'])): ?>
+                    <?php if (!empty($__c['via']['genes']) && count($__c['via']['genes']) > 1):
+                        // One gene here, several there (moop_clade_merge_bridged): one block naming them all.
+                        $__vl = moop_gene_labels($organism_name, $__c['via']['genes']);
+                        $__vg = array_map(function ($g) use ($organism_name, $__c, $__vl) {
+                            $n = $__vl[$g]['name'] ?? '';
+                            return '<a class="font-monospace" href="' . htmlspecialchars(moop_url('tools/parent.php') . '?' . http_build_query(['organism' => $organism_name, 'uniquename' => $g, 'gene_set' => $__c['via']['gene_set']])) . '">' . htmlspecialchars($g) . '</a>'
+                                . (moop_clade_has_symbol($n, $g) ? ' (' . htmlspecialchars($n) . ')' : '');
+                        }, $__c['via']['genes']); ?>
+                    <p class="small mb-2 compgen-via"><?= t_markup('Orthologs are computed on gene set %2$s. Within this species, this gene matches %3$d genes there, %1$s (matched on the genome, the Rosetta Stone). They have the same orthologs in other species, listed once below.',
+                        count($__vg) === 2 ? t_markup('%s and %s', $__vg[0], $__vg[1]) : implode(', ', $__vg),
+                        htmlspecialchars($__c['via']['gene_set']), count($__vg)) ?></p>
+                    <?php elseif (!empty($__c['via'])): ?>
                     <p class="small mb-2 compgen-via"><?= t_markup('Orthologs are computed on gene set %2$s. Within this species, this gene is the same gene as %1$s there (matched on the genome, the Rosetta Stone), so these are its orthologs in other species.',
                         '<a class="font-monospace" href="' . htmlspecialchars(moop_url('tools/parent.php') . '?' . http_build_query(['organism' => $organism_name, 'uniquename' => $__c['via']['gene'], 'gene_set' => $__c['via']['gene_set']])) . '">' . htmlspecialchars($__c['via']['gene']) . '</a>',
                         htmlspecialchars($__c['via']['gene_set'])) ?></p>

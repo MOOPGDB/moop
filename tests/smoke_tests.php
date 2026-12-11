@@ -6126,6 +6126,21 @@ $_fn = moop_download_filename('gene_table', array_merge(moop_download_gene_set_s
 ok(preg_match('/^gene_table_Danio_rerio_GCF_049306965\.2_RS_2026_07_\d{4}-\d{2}-\d{2}\.tsv$/', $_fn) === 1,
    'the gene set page Gene table file: ' . $_fn);
 
+group('One gene here, two in the clade gene set: one ortholog block');
+$_bent = fn(string $self, array $orths, array $fam, string $pid) => ['clade' => 'c', 'label' => 'C', 'family' => 'N0.HOG1', 'orthogroup' => 'OG1',
+    'via' => ['gene' => $self, 'gene_set' => 'RS'], 'self_gene' => $self, 'self_set' => 'RS', 'organism' => 'Dr',
+    'organisms' => ['Dr' => ['assembly' => 'a', 'gene_set' => 'RS', 'self' => true, 'orthologs' => [], 'family' => $fam],
+                    'Nf' => ['assembly' => 'b', 'gene_set' => 'RS2', 'self' => false, 'family' => [],
+                             'orthologs' => array_map(fn($g) => ['gene' => $g, 'kind' => 'many:many', 'support' => 'co_ortholog', 'evalue' => '0',
+                                                                  'bitscore' => '1', 'pident' => $pid, 'cov_self' => '1', 'cov_other' => '1'], $orths)]]];
+$_mg = moop_clade_merge_bridged([$_bent('793035', ['n1', 'n2'], ['100136837', 'p1'], '47.7'), $_bent('100136837', ['n1', 'n2'], ['793035', 'p1'], '46.5')]);
+ok(count($_mg) === 1 && $_mg[0]['via']['genes'] === ['793035', '100136837'] && count($_mg[0]['merged']) === 2
+   && $_mg[0]['organisms']['Nf']['orthologs'][0]['ev_by']['100136837']['pident'] === '46.5' && $_mg[0]['organisms']['Dr']['family'] === ['p1'],
+   'same orthologs: one block naming both genes, each pair keeps its own evidence, neither gene listed as the other\'s family');
+ok(count(moop_clade_merge_bridged([$_bent('A', ['n1'], [], '1'), $_bent('B', ['n2'], [], '1')])) === 2,
+   'different orthologs: separate blocks (the difference is real)');
+ok(substr_count(moop_clade_homologs_tsv(['clades' => $_mg]), "\n") === 1 + 4, 'the download keeps one row per pair (2 genes x 2 orthologs)');
+
 // ----------------------------------------------------------------------------
 echo "\n" . str_repeat('-', 60) . "\n";
 echo "Smoke tests: $PASS passed, $FAIL failed\n";
