@@ -9,6 +9,11 @@
  *   assembly  - Assembly directory name
  *   filename  - Filename within the assembly or gene_set directory
  *   gene_set  - Gene set name (optional; when provided, file is served from the gene_set subdir)
+ *   older     - '1' = an OLDER VERSION of a gene set, kept for download only (2026-12-11):
+ *               organisms/{organism}/.older_versions/{assembly}/{gene_set}/. Not a site gene set
+ *               (no database, no gene pages, no JBrowse; the dot-folder keeps every listing and
+ *               the background track rebuild away from it), and its assembly is usually not on
+ *               the site, so access is decided for the ORGANISM: moop_older_version_access().
  *
  * Security:
  *   - Access checked via has_gene_set_access() (gene_set param) or has_assembly_access()
@@ -36,6 +41,7 @@ $organism = trim($_GET['organism'] ?? '');
 $assembly = trim($_GET['assembly'] ?? '');
 $gene_set = trim($_GET['gene_set'] ?? '');
 $filename = trim($_GET['filename'] ?? '');
+$older    = ($_GET['older'] ?? '') === '1';
 
 if ($organism === '' || $assembly === '' || $filename === '') {
     http_response_code(400);
@@ -64,8 +70,14 @@ if (isset($blocked_exts[$ext])) {
     exit('This file type is not available for download.');
 }
 
-// Verify access: gene_set-level when gene_set is provided, assembly-level otherwise
-if ($gene_set !== '') {
+// Verify access: organism-level for an older version, gene_set-level when gene_set is provided,
+// assembly-level otherwise
+if ($older) {
+    if ($gene_set === '' || !moop_older_version_access($organism)) {
+        http_response_code($gene_set === '' ? 400 : 403);
+        exit($gene_set === '' ? 'Missing gene set.' : 'Access denied.');
+    }
+} elseif ($gene_set !== '') {
     if (!has_gene_set_access($organism, $assembly, $gene_set)) {
         http_response_code(403);
         exit('Access denied.');
@@ -79,7 +91,8 @@ if ($gene_set !== '') {
 
 // Build and validate filesystem path (prevents path traversal)
 $organism_data = $config->getPath('organism_data');
-$subdir = $gene_set !== '' ? "$organism/$assembly/$gene_set" : "$organism/$assembly";
+$subdir = $older ? "$organism/.older_versions/$assembly/$gene_set"
+        : ($gene_set !== '' ? "$organism/$assembly/$gene_set" : "$organism/$assembly");
 $base_dir = realpath("$organism_data/$subdir");
 
 if ($base_dir === false || !is_dir($base_dir)) {

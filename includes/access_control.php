@@ -463,6 +463,20 @@ function has_assembly_access($organism_name, $assembly_name) {
 }
 
 /**
+ * May this visitor download an organism's OLDER VERSIONS (download-only archives in
+ * organisms/{organism}/.older_versions/, api/download_file.php older=1; 2026-12-11)?
+ * They belong to the organism, not to a site assembly (their assembly is usually not on the
+ * site): public when any of the organism's gene sets is public; otherwise admins, institute
+ * addresses, and collaborators granted any assembly of that organism.
+ */
+if (!function_exists('moop_older_version_access')) {
+function moop_older_version_access(string $organism): bool {
+    if (has_access('ADMIN') || has_access('IP_IN_RANGE') || is_public_organism($organism)) return true;
+    return has_access('COLLABORATOR') && !empty(get_user_access()[$organism]);
+}
+}
+
+/**
  * Check if user has access to a specific gene_set
  *
  * @param string $organism_name

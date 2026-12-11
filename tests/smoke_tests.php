@@ -70,6 +70,15 @@ $_SESSION = ['access_level' => 'COLLABORATOR', 'access' => ['Made_Up_Org' => ['G
 ok(has_assembly_access('Made_Up_Org', 'GCA_x') === true,  'COLLABORATOR can access an assembly in its list');
 ok(has_assembly_access('Made_Up_Org', 'GCA_y') === false, 'COLLABORATOR cannot access an assembly not in its list');
 
+// moop_older_version_access(): organism-level, for download-only older versions (2026-12-11).
+$_SESSION = ['access_level' => 'COLLABORATOR', 'access' => ['Made_Up_Org' => ['GCA_x' => ['gs_alpha']]]];
+ok(moop_older_version_access('Made_Up_Org') === true,  'older versions: a collaborator with any assembly of the organism may download them');
+ok(moop_older_version_access('Other_Made_Up_Org') === false, 'older versions: a collaborator without that organism may not');
+$_SESSION = ['access_level' => 'PUBLIC', 'access' => []];
+ok(moop_older_version_access('Made_Up_Org') === false, 'older versions: an anonymous visitor may not, when nothing of the organism is public');
+$_SESSION = ['access_level' => 'IP_IN_RANGE', 'access' => []];
+ok(moop_older_version_access('Made_Up_Org') === true,  'older versions: institute addresses may');
+
 // has_gene_set_access(): the finer check, and the ways it must differ from the one above.
 //
 // These two disagree, and the direction matters: has_assembly_access() is satisfied by the
