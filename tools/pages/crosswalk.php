@@ -218,7 +218,22 @@ $src_cell = function (string $s) use ($sources, $source_about): string {
               <td class="small"><?= $src_cell($r['query_source']) ?></td>
               <td class="font-monospace small"><?= $a($r['query_link']) ?><?php if (($r['typed_as'] ?? '') !== ''): ?><div class="text-muted"><?= t('typed as %s', $r['typed']) ?></div><?php endif; ?></td>
               <td class="font-monospace small"><?= $a($r['ref_link']) ?><?php if (($browser_links[$__i] ?? '') !== ''): ?>
-                <div><a class="text-nowrap" href="<?= htmlspecialchars($browser_links[$__i]) ?>" target="_blank" rel="noopener" title="<?= t('Open the genome browser at this gene, with the alignments of the From and To IDs shown') ?>"><i class="fa fa-map-marker-alt"></i> <?= t('see alignments') ?></a></div><?php endif; ?></td>
+                <div><a class="text-nowrap" href="<?= htmlspecialchars($browser_links[$__i]) ?>" target="_blank" rel="noopener" title="<?= t('Open the genome browser at this gene, with the alignments of the From and To IDs shown') ?>"><i class="fa fa-map-marker-alt"></i> <?= t('see alignments') ?></a></div><?php endif; ?>
+                <?php /* The two sources link these genes to different ZFIN records (moop_crosswalk_zfin_flags()). */
+                // Once per reference gene and ZFIN pair: every Ensembl transcript of that gene would repeat it.
+                foreach ($r['zfin'] ?? [] as $__z):
+                  $__zk = $r['ref_id'] . "\t" . $r['hub'] . "\t" . $__z['gene'] . "\t" . $__z['zdb'] . "\t" . implode(',', $__z['hub_zdb']);
+                  if (isset($__zseen[$__zk])) continue;
+                  $__zseen[$__zk] = true;
+                  $__rec = fn(string $name, string $zdb) => ($name !== '' ? htmlspecialchars($name) . ' ' : '')
+                      . '(<a href="https://zfin.org/' . rawurlencode($zdb) . '" target="_blank" rel="noopener">' . htmlspecialchars($zdb) . '</a>)'; ?>
+                <div class="moop-callout-attention cw-zfin-note rounded px-2 py-1 mt-1">
+                  <i class="fa fa-exclamation-triangle"></i>
+                  <?= t_markup('ZFIN does not match: %s is linked to ZFIN gene %s, but %s is linked to a different ZFIN gene, %s. Check ZFIN before treating them as the same gene.',
+                        htmlspecialchars($__z['gene']), $__rec($__z['name'], $__z['zdb']), htmlspecialchars($__z['ref_id']),
+                        implode(' / ', array_map(fn($zz) => $__rec($__z['hub_name'], $zz), $__z['hub_zdb']))) ?>
+                </div>
+                <?php endforeach; ?></td>
               <td class="font-monospace small"><?= implode(' ', array_map($a, $r['transcripts'])) ?></td>
               <?php foreach ($always as $s): ?><td class="font-monospace small"><?= implode(' ', array_map($a, $r['always'][$s] ?? [])) ?></td><?php endforeach; ?>
               <td class="small"><?= htmlspecialchars($r['description']) ?></td>

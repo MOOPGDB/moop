@@ -1099,6 +1099,78 @@ function moop_crosswalk_id_link(string $organism, string $source, string $id): a
  * organism database. Read-only. Returns ['rows', 'not_found' => [typed ids], 'capped' => bool].
  */
 function moop_crosswalk_translate(string $organism, array $typed, array $into, int $max_rows = 5000): array {
+    $res = moop_crosswalk_translate_rows($organism, $typed, $into, $max_rows);
+    // Each row also carries 'zfin': the ZFIN disagreements on its pairs ([] = none; see below).
+    $flags = moop_crosswalk_zfin_flags($organism, $res['rows']);
+    foreach ($res['rows'] as $i => &$r) $r['zfin'] = $flags[$i] ?? [];
+    unset($r);
+    return $res;
+}
+
+/**
+ * ZFIN disagreements on translator rows (crosswalk table `zfin_mismatch`, Danio only so far; compute
+ * 2026-12-11). A row is a pair -- an id of one source, mapped to a reference gene -- where the two
+ * sources link their genes to DIFFERENT ZFIN records (ZDB-GENE ids): ZFIN keeps the id when it
+ * renames a gene, so a different id means a merged record or a different gene, never just a newer
+ * name. The page and downloads say so without guessing which source is right (that call is parked).
+ *
+ * @return array<int, list<array{id: string, gene: string, name: string, zdb: string, ref_id: string, hub_name: string, hub_zdb: list<string>}>>
+ */
+function moop_crosswalk_zfin_flags(string $organism, array $rows): array {
+    $db = $rows ? moop_crosswalk_open($organism) : null;
+    if (!$db) return [];
+    if (!moop_crosswalk_has_zfin_check($organism)) return [];
+    try {
+        $by = [];   // accession \t source \t ref_id \t hub => one entry per ZFIN pair
+        foreach ($db->query('SELECT accession, source, ref_id, hub, ensembl_gene, name_this_source, zfin_this_source, name_hub, zfin_hub FROM zfin_mismatch') as $m) {
+            $hub_zdb = array_values(array_filter(array_map('trim', explode(',', (string) $m['zfin_hub'])), 'strlen'));
+            $by[$m['accession'] . "\t" . $m['source'] . "\t" . $m['ref_id'] . "\t" . $m['hub']][] = [
+                'id' => (string) $m['accession'], 'gene' => (string) $m['ensembl_gene'],
+                'name' => (string) $m['name_this_source'], 'zdb' => (string) $m['zfin_this_source'],
+                'ref_id' => (string) $m['ref_id'], 'hub_name' => (string) $m['name_hub'], 'hub_zdb' => $hub_zdb,
+            ];
+        }
+    } catch (PDOException $e) {
+        return [];   // a crosswalk without the table, or an older one: nothing to flag
+    }
+    $out = [];
+    foreach ($rows as $i => $r) {
+        $hit = [];
+        foreach ([[$r['query'], $r['query_source']], [$r['mapped']['id'] ?? '', (string) ($r['mapped_source'] ?? '')]] as [$acc, $src]) {
+            foreach ($by[$acc . "\t" . $src . "\t" . $r['ref_id'] . "\t" . $r['hub']] ?? [] as $m) {
+                // One line per gene pair: two transcripts of the same gene say the same thing.
+                $hit[$m['gene'] . "\t" . $m['zdb'] . "\t" . implode(',', $m['hub_zdb'])] = $m;
+            }
+        }
+        if ($hit) $out[$i] = array_values($hit);
+    }
+    return $out;
+}
+
+/** Does this organism's crosswalk carry the ZFIN check (table zfin_mismatch)? */
+function moop_crosswalk_has_zfin_check(string $organism): bool {
+    static $memo = [];
+    if (!array_key_exists($organism, $memo)) {
+        $db = moop_crosswalk_open($organism);
+        try {
+            $memo[$organism] = $db && (bool) $db->query("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'zfin_mismatch'")->fetchColumn();
+        } catch (PDOException $e) {
+            $memo[$organism] = false;
+        }
+    }
+    return $memo[$organism];
+}
+
+/** One ZFIN disagreement as a plain sentence (downloads, API). The page builds the same sentence with links. */
+function moop_crosswalk_zfin_sentence(array $m): string {
+    $rec = fn(string $name, string $zdb) => $name !== '' ? "$name ($zdb)" : $zdb;
+    $hub = implode(' / ', array_map(fn($z) => $rec($m['hub_name'], $z), $m['hub_zdb']));
+    return t_plain('ZFIN does not match: %s is linked to ZFIN gene %s, but %s is linked to a different ZFIN gene, %s. Check ZFIN before treating them as the same gene.',
+                   $m['gene'], $rec($m['name'], $m['zdb']), $m['ref_id'], $hub);
+}
+
+/** The translator's rows before the ZFIN check (moop_crosswalk_translate() adds it). */
+function moop_crosswalk_translate_rows(string $organism, array $typed, array $into, int $max_rows = 5000): array {
     $res = ['rows' => [], 'not_found' => [], 'capped' => false, 'aliases' => []];
     $db  = moop_crosswalk_open($organism);
     if (!$db) return $res;
@@ -1245,6 +1317,8 @@ function moop_crosswalk_visible_organisms(): array {
  * another source. A source's assembly + gene set are filled only when it is a gene set on this site
  * (arrays, ESTs, old transcriptomes have none); the source code always says where an id comes from.
  * Several ids in one cell are space-separated, as on screen. No to_ columns when nothing was mapped.
+ * zfin_disagrees (after description; only for a crosswalk with the zfin_mismatch table, i.e. Danio):
+ * the ZFIN warning in words, '' when the two sources agree.
  * crosswalk/2 adds typed_id + typed_id_kind after from_id: what was typed, and '' (it is the stored id),
  * 'synonym' or 'group' (an alias; from_id is then the id it names -- a group gives one row per member).
  *
@@ -1289,6 +1363,7 @@ function moop_crosswalk_pairs_tsv(string $organism, array $result, bool $with_ma
         $pairs[$k]['genes'][$r['ref_id']] = true;
         $pairs[$k]['stored'][$r['query']] = true;
         if ($pairs[$k]['desc'] === '' && $r['description'] !== '') $pairs[$k]['desc'] = $r['description'];
+        foreach ($r['zfin'] ?? [] as $z) $pairs[$k]['zfin'][moop_crosswalk_zfin_sentence($z)] = true;
     }
     // "None of the chosen sources" only when the id found NO match at all: a gene without one (say its
     // h1 copy) is no news when the same id matches through another gene (its h2 copy) -- the pairs are
@@ -1305,6 +1380,7 @@ function moop_crosswalk_pairs_tsv(string $organism, array $result, bool $with_ma
               : ($p['as'] === 'synonym' ? t_plain('= %s (another name for the same ID).', $stored)
               : ($p['as'] === 'group' ? t_plain('%s stands for several IDs; this match is through %s.', $p['typed'], $stored) : ''));
         if ($p['none']) $note = trim($note . ' ' . t_plain('None of the chosen sources has an ID on these genes.'));
+        if (!empty($p['zfin'])) $note = trim($note . ' ' . implode(' ', array_keys($p['zfin'])));
         $row = array_merge([$p['typed'], $p['src']], $with_mapped ? [$p['to_src'], $p['to']] : [],
                            [implode(' ', array_keys($p['genes'])), $p['desc'], $note]);
         $out .= implode("\t", array_map($cell, $row)) . "\n";
@@ -1325,10 +1401,12 @@ function moop_crosswalk_translate_tsv(string $organism, array $result, array $al
     $ids  = fn(array $links) => implode(' ', array_column($links, 'id'));
     $why    = array_key_exists('not_found', $opt);
     $v2   = moop_crosswalk_has_aliases($organism);
+    $zfin = moop_crosswalk_has_zfin_check($organism);
     $head = array_merge(['organism', 'from_source', 'from_assembly', 'from_gene_set', 'from_id'],
                         $v2 ? ['typed_id', 'typed_id_kind'] : [],
                         ['reference_assembly', 'reference_gene_set', 'reference_gene', 'reference_transcripts'],
-                        $always, ['description'], $with_mapped ? ['to_source', 'to_assembly', 'to_gene_set', 'to_id'] : [],
+                        $always, ['description'], $zfin ? ['zfin_disagrees'] : [],
+                        $with_mapped ? ['to_source', 'to_assembly', 'to_gene_set', 'to_id'] : [],
                         $why ? ['no_gene_reason'] : []);
     $out = ($opt['header'] ?? true) ? implode("\t", array_map($cell, $head)) . "\n" : '';
     foreach ($result['rows'] as $r) {
@@ -1337,6 +1415,7 @@ function moop_crosswalk_translate_tsv(string $organism, array $result, array $al
                            $site($r['hub']), [$r['ref_id'], $ids($r['transcripts'])]);
         foreach ($always as $s) $row[] = $ids($r['always'][$s] ?? []);
         $row[] = $r['description'];
+        if ($zfin) $row[] = implode(' ', array_unique(array_map('moop_crosswalk_zfin_sentence', $r['zfin'] ?? [])));
         if ($with_mapped) $row = array_merge($row, [$r['mapped_source']], $site((string) $r['mapped_source']), [$r['mapped']['id'] ?? '']);
         if ($why) $row[] = '';
         $out .= implode("\t", array_map($cell, $row)) . "\n";

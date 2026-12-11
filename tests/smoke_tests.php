@@ -5286,6 +5286,10 @@ $_xdb->exec("INSERT INTO alias VALUES ('dd_3_0_1', 'dd_3_0_1', 'dd_Smed_v4_3_0_1
 $_xdb->exec('CREATE TABLE unlinked (accession TEXT NOT NULL, accession_lc TEXT NOT NULL, source TEXT NOT NULL, reason TEXT NOT NULL,
              assembly TEXT, seqid TEXT, start INTEGER, "end" INTEGER, strand TEXT)');
 $_xdb->exec("INSERT INTO unlinked VALUES ('dd_Smed_v4_7_0_1', 'dd_smed_v4_7_0_1', 'dd_Smed_v4', 'did_not_align', NULL, NULL, NULL, NULL, NULL)");
+// The ZFIN check (Danio's crosswalk, 2026-12-11): this pair's two sources name different ZFIN genes.
+$_xdb->exec('CREATE TABLE zfin_mismatch (accession TEXT NOT NULL, source TEXT NOT NULL, ref_id TEXT NOT NULL, hub TEXT NOT NULL,
+             ensembl_gene TEXT NOT NULL, name_this_source TEXT, zfin_this_source TEXT NOT NULL, name_hub TEXT, zfin_hub TEXT NOT NULL, kind TEXT NOT NULL)');
+$_xdb->exec("INSERT INTO zfin_mismatch VALUES ('dd_Smed_v4_3_0_1', 'dd_Smed_v4', 'G1', 'H1', 'ENSDARG1', 'abc1', 'ZDB-GENE-1', 'abc2', 'ZDB-GENE-2', 'newer_zfin')");
 $_xdb = null;
 @mkdir("$_xd/Bad2"); copy("$_xd/Test3/crosswalk.sqlite", "$_xd/Bad2/crosswalk.sqlite");
 $_xdb = new PDO('sqlite:' . "$_xd/Bad2/crosswalk.sqlite"); $_xdb->exec('DROP INDEX a_acc'); $_xdb = null;
@@ -5321,6 +5325,18 @@ ok(array_slice($_h, 4, 3) === ['from_id', 'typed_id', 'typed_id_kind'] && $_r1['
    'crosswalk/2 TSV: typed_id + typed_id_kind after from_id, also on the no-gene rows');
 ok(strpos(moop_crosswalk_translate_tsv('Test', moop_crosswalk_translate('Test', ['DN293829'], []), [], false), 'typed_id') === false,
    'crosswalk/1 TSV: columns unchanged (no typed_id)');
+$_z1 = moop_crosswalk_translate('Test3', ['dd_3_0_1'], []);
+$_z2 = moop_crosswalk_translate('Test3', ['SMEST1.1', 'SMEST2.1'], ['dd_Smed_v4']);
+$_z2f = array_map(fn($r) => count($r['zfin']), $_z2['rows']);
+ok(($_z1['rows'][0]['zfin'][0]['zdb'] ?? '') === 'ZDB-GENE-1' && ($_z1['rows'][0]['zfin'][0]['hub_zdb'] ?? []) === ['ZDB-GENE-2']
+   && array_sum($_z2f) === 1 && $_z2['rows'][array_search(1, $_z2f, true)]['mapped']['id'] === 'dd_Smed_v4_3_0_1',
+   'ZFIN check: a pair whose sources name different ZFIN genes is flagged, typed side or "to" side; other rows are not');
+$_zt = explode("\n", moop_crosswalk_translate_tsv('Test3', $_z1, [], false));
+$_zr = array_combine(explode("\t", $_zt[0]), explode("\t", $_zt[1]));
+ok(strpos($_zr['zfin_disagrees'] ?? '', 'ZDB-GENE-1') !== false && strpos($_zr['zfin_disagrees'], 'different ZFIN gene, abc2 (ZDB-GENE-2)') !== false
+   && strpos(moop_crosswalk_translate_tsv('Test', moop_crosswalk_translate('Test', ['DN293829'], []), [], false), 'zfin_disagrees') === false
+   && strpos(moop_crosswalk_pairs_tsv('Test3', $_z1, false), 'ZFIN does not match') !== false,
+   'ZFIN check: the API file has a zfin_disagrees column (only where the crosswalk has the check); the download says it in the note');
 // The downloads (2026-12-08): one row per PAIR of ids, the reference genes joining them in mapped_through.
 $_pt = function (array $typed, array $into) {
     $r = moop_crosswalk_translate('Test3', $typed, $into);

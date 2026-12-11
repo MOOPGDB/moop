@@ -1151,6 +1151,10 @@ footer .footer-meta {
   border-left: 4px solid var(--moop-attention);
 }
 
+/* ID Translator: the ZFIN warning under a reference gene. The cell is monospace for the ids; the
+   sentence reads in the body font and wraps (2026-12-11). */
+.cw-zfin-note { font-family: var(--bs-body-font-family); white-space: normal; max-width: 28rem; }
+
 /* field_help(..., lines: true): a popover whose text is a short list keeps its line breaks (2026-11-19). */
 .field-help-lines .popover-body { white-space: pre-line; }
 
