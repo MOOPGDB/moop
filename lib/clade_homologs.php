@@ -249,17 +249,57 @@ function moop_clade_aliases(array $entry): array {
     // The page's own gene too -- its species may have no row (no paralogs), so never infer it from the rows.
     $self_org = $entry['organism'];
     $want[$self_org] = ['set' => $entry['self_set'], 'genes' => array_merge($want[$self_org]['genes'] ?? [], [$entry['self_gene']])];
+    // GENES only, once each: primary ids (no alias spellings -- unversioned, protein, gene-id aliases),
+    // and a transcript replaced by its gene in that gene set. Danio's Ensembl set is mapped by
+    // transcript, so one RefSeq gene listed 3 transcripts as 18 ids (gene, protein, transcript, each
+    // with and without version); now its 3 Ensembl genes (Sofia, 2026-12-11).
     $out = [];
     foreach ($want as $org => $w) {
         if ($org === '' || !$w['genes'] || !moop_crosswalk_open($org)) continue;
         $sources = moop_crosswalk_sources()[$org]['sources'] ?? [];
-        foreach (moop_crosswalk_members($org, $w['genes']) as $m) {
+        $hits = [];   // [ref_id, gene_set, assembly, accession]
+        foreach (moop_crosswalk_members($org, $w['genes'], false) as $m) {
             if ($m['hub'] !== $w['set']) continue;                          // mapped through this clade's gene set
             $src = $sources[$m['source']] ?? null;
             if (!$src || empty($src['gene_set']) || $src['gene_set'] === $w['set']) continue;   // a gene set on this site, not the same one
             if (!moop_dataset_visible($org, (string) $src['assembly'], (string) $src['gene_set'])) continue;
-            $out[$org][$m['ref_id']][] = ['gene_set' => (string) $src['gene_set'], 'assembly' => (string) $src['assembly'], 'gene' => $m['accession']];
+            $hits[] = [$m['ref_id'], (string) $src['gene_set'], (string) $src['assembly'], $m['accession']];
         }
+        $gene_of = moop_clade_gene_of($org, $hits);
+        $seen = [];
+        foreach ($hits as [$ref, $gs, $asm, $acc]) {
+            $gene = $gene_of[$gs . "\t" . $acc] ?? $acc;
+            if (isset($seen["$ref\t$gs\t$gene"])) continue;
+            $seen["$ref\t$gs\t$gene"] = true;
+            $out[$org][$ref][] = ['gene_set' => $gs, 'assembly' => $asm, 'gene' => $gene];
+        }
+    }
+    return $out;
+}
+
+/**
+ * For crosswalk hits [[ref, gene_set, assembly, accession], ...]: the GENE each transcript belongs to in
+ * its own gene set, ["gene_set \t accession" => gene id]. Genes and unknown ids are left out (kept as is).
+ */
+function moop_clade_gene_of(string $organism, array $hits): array {
+    $f = rtrim(ConfigManager::getInstance()->getPath('organism_data'), '/') . '/' . $organism . '/organism.sqlite';
+    if (!$hits || !is_file($f)) return [];
+    $by_set = [];
+    foreach ($hits as [, $gs, , $acc]) $by_set[$gs][$acc] = true;
+    $out = [];
+    try {
+        $db = new PDO('sqlite:' . $f, null, null, [PDO::SQLITE_ATTR_OPEN_FLAGS => PDO::SQLITE_OPEN_READONLY]);
+        $db->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+        foreach ($by_set as $gs => $accs) foreach (array_chunk(array_keys($accs), 400) as $chunk) {
+            $st = $db->prepare("SELECT c.feature_uniquename AS acc, p.feature_uniquename AS gene FROM feature c
+                                JOIN feature p ON p.feature_id = c.parent_feature_id AND p.feature_type = 'gene'
+                                JOIN gene_set s ON s.gene_set_id = c.gene_set_id AND s.gene_set_name = ?
+                                WHERE c.feature_uniquename IN (" . implode(',', array_fill(0, count($chunk), '?')) . ')');
+            $st->execute(array_merge([$gs], $chunk));
+            foreach ($st as $r) $out[$gs . "\t" . $r['acc']] = (string) $r['gene'];
+        }
+    } catch (PDOException $e) {
+        return [];   // unreadable database: the ids as the crosswalk has them
     }
     return $out;
 }
