@@ -3581,14 +3581,27 @@ $_rgh = [['start' => '172.16.0.0', 'end' => '172.16.255.255']];
 $_slow = ['count' => 40, 'p95_ms' => 2500, 'max_mb' => 20, 'errors' => 0];
 $_ph = ['by_script' => [
     'tools/parent.php'   => $_slow + ['costly' => ['172.16.5.5' => [9, time()], '127.0.0.1' => [16, time()]]],
-    'tools/organism.php' => $_slow + ['costly' => ['172.16.5.5' => [2, time()], '8.8.8.8' => [3, time() - 60]]],
+    'tools/organism.php' => $_slow + ['costly' => ['172.16.5.5' => [2, time()], '8.8.8.8' => [25, time() - 60]]],
 ]];
 $_rh = moop_monitor_recommendations($_cap, $_ph, $_hv, ['mem_total_mb' => 16000, 'disks' => []], $_tr0, null, 50, false, $_rgh);
 $_ah = array_values(array_filter(array_column($_rh, 'action')));
 $_dh = implode(' ', array_column(array_filter($_rh, fn($r) => $r['action']), 'detail'));
 ok(count($_ah) === 1 && $_ah[0]['script'] === 'tools/organism.php'
-   && strpos($_dh, '3 came from 1 address on the internet') !== false && strpos($_dh, 'The other 2 came from your own network') !== false,
+   && strpos($_dh, '25 came from 1 address on the internet') !== false && strpos($_dh, 'The other 2 came from your own network') !== false,
    'heavy candidate: only costly INTERNET requests count; internal or this-server use alone suggests nothing');
+// 2026-12-15: real visitors' 2 s searches (at most 6 slow calls per address in a week) produced "add to the
+// heavy group" -- for the search box's per-organism endpoint, which the heavy limits would have stalled.
+$_pv = ['by_script' => [
+    'api/feature_search.php'           => $_slow + ['costly' => ['8.8.8.8' => [6, time()], '9.9.9.9' => [2, time()]]],
+    'tools/annotation_search_ajax.php' => $_slow + ['costly' => ['8.8.8.8' => [40, time()]]],
+]];
+$_rv = moop_monitor_recommendations($_cap, $_pv, $_hv, ['mem_total_mb' => 16000, 'disks' => []], $_tr0, null, 50, false, $_rgh);
+$_tv = implode(' | ', array_column($_rv, 'title'));
+ok(!array_filter(array_column($_rv, 'action')) && strpos($_tv, 'api/feature_search.php is slow for visitors') !== false
+   && strpos($_tv, 'tools/annotation_search_ajax.php is slow for visitors') !== false && strpos($_tv, 'annotation_search_ajax.php to the heavy') === false,
+   'ordinary use of a slow page is a speed note, not heavy-group advice; the per-organism search endpoint is never suggested');
+ok(!moop_monitor_valid_heavy('tools/annotation_search_ajax.php') && !moop_monitor_valid_heavy('tools/get_annotation_sources_grouped.php')
+   && moop_monitor_valid_heavy('api/feature_search.php'), 'the search fan-out endpoints cannot be added to the heavy group, even by hand');
 ok($_recs[0]['level'] === 'critical' && strpos($_recs[0]['title'], 'All PHP workers were busy') === 0 && strpos($_recs[0]['detail'], 'raise pm.max_children toward 96') !== false,
    'saturation is first, and says workers can be raised when RAM allows');
 ok(strpos($_titles, 'tools/organism.php failed 1 time') !== false, '5xx errors are reported per page');

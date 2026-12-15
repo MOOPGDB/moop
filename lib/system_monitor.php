@@ -85,8 +85,19 @@ function moop_monitor_save_heavy(array $list, string $config_dir): array {
  * Can this be a heavy-group entry? "api/foo.php" or "tools/foo.php", lower-case, and the file must
  * exist — the same rule the root collector applies before anything reaches nginx.
  */
+/**
+ * Never in the heavy group (20 a minute, 3 at once per address): the search box calls these once PER
+ * ORGANISM, 5 at a time -- a search over 85 organisms is 85 calls in seconds, so the heavy limits would
+ * stall every multi-organism search. The monitor suggested exactly that on 2026-12-15.
+ */
+const MOOP_MONITOR_NEVER_HEAVY = ['tools/annotation_search_ajax.php', 'tools/get_annotation_sources_grouped.php'];
+// Advice to rate-limit needs an outside address that made at least this many slow calls in 7 days:
+// with fewer, a 20-a-minute limit could not have changed anything (2026-12-15: real visitors' 2 s
+// searches, at most 6 slow calls per address in a week, produced "add to the heavy group").
+const MOOP_MONITOR_HEAVY_MIN_PER_ADDRESS = 20;
+
 function moop_monitor_valid_heavy($script, ?string $root = null): bool {
-    return is_string($script) && preg_match('#^(api|tools)/([a-z0-9_]+/)?[a-z0-9_]+\.php$#', $script)   // one subfolder: api/v1/download.php -- same shape as HEAVY_RE in scripts/moop_monitor.py
+    return is_string($script) && !in_array($script, MOOP_MONITOR_NEVER_HEAVY, true) && preg_match('#^(api|tools)/([a-z0-9_]+/)?[a-z0-9_]+\.php$#', $script)   // one subfolder: api/v1/download.php -- same shape as HEAVY_RE in scripts/moop_monitor.py
         && is_file(($root ?? dirname(__DIR__)) . '/' . $script);
 }
 
@@ -383,25 +394,35 @@ function moop_monitor_recommendations(array $cap, array $pages7, array $heavy, ?
     // ── Heavy-group candidates: measurably expensive, not yet limited as heavy ──
     foreach ($pages7['by_script'] ?? [] as $script => $s) {
         $cls = moop_monitor_class($script, $heavy);
-        if ($cls === 'heavy' || $cls === 'jbrowse' || !moop_monitor_valid_heavy($script) || $s['count'] < 5) continue;
+        $never = in_array($script, MOOP_MONITOR_NEVER_HEAVY, true);   // can be slow, but a speed note at most
+        if ($cls === 'heavy' || $cls === 'jbrowse' || (!$never && !moop_monitor_valid_heavy($script)) || $s['count'] < 5) continue;
         if ($s['p95_ms'] < MOOP_METRICS_SLOW_MS && $s['max_mb'] < MOOP_METRICS_BIG_MB) continue;
         $cost = "Over 7 days: {$s['count']} requests, slowest 5% took " . moop_monitor_fmt_ms($s['p95_ms']) . ", peak memory {$s['max_mb']} MB.";
         $limit = 'In the heavy group one address may run it 20 times a minute (3 at once) instead of 2 a second.';
-        if (!isset($s['costly'])) {   // a summary without per-address detail: judge on cost alone
+        if (!isset($s['costly']) && !$never) {   // a summary without per-address detail: judge on cost alone
             $add('warning', "Add {$script} to the heavy group?", "$cost $limit", ['type' => 'heavy_add', 'script' => $script]);
             continue;
         }
         // Rate limits never apply to this server or the auto-login ranges, so only costly requests
         // from outside are a reason to add it. Until 2026-11-20 internal use alone (an admin, the
         // page audit's curl) produced this advice, where adding the script would change nothing.
-        $net = ['n' => 0, 'ips' => 0, 'last' => 0];
+        $net = ['n' => 0, 'ips' => 0, 'last' => 0, 'max' => 0];
         $own = 0;
         foreach ($s['costly'] as $ip => [$n, $last]) {
             $o = moop_monitor_ip_origin((string) $ip, $ranges, $self);
-            if ($o === 'internet') { $net['n'] += $n; $net['ips']++; $net['last'] = max($net['last'], $last); }
+            if ($o === 'internet') { $net['n'] += $n; $net['ips']++; $net['last'] = max($net['last'], $last); $net['max'] = max($net['max'], $n); }
             else $own += $n;
         }
         if ($net['n'] === 0) continue;
+        if ($never || $net['max'] < MOOP_MONITOR_HEAVY_MIN_PER_ADDRESS) {
+            // Slow for the people using it, but nobody used it hard: a speed matter, not a rate limit.
+            $add('info', "{$script} is slow for visitors",
+                "$cost Of its slow requests, {$net['n']} came from " . ($net['ips'] === 1 ? '1 address' : "{$net['ips']} addresses")
+                . ($never ? " on the internet. The search box calls it once per organism, 5 at a time, so it must never be in the heavy group."
+                          : " on the internet, at most {$net['max']} from any one in 7 days -- ordinary use, so a rate limit would change nothing.")
+                . ' Making it faster is what would help.');
+            continue;
+        }
         $who = "Of its slow or memory-hungry requests, {$net['n']} came from " . ($net['ips'] === 1 ? '1 address' : "{$net['ips']} addresses")
             . ' on the internet, the last on ' . date('M j, H:i', (int) $net['last']) . '.'
             . ($own ? " The other {$own} came from your own network or this server, which the rate limits never touch." : '')
