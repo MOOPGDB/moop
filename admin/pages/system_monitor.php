@@ -618,7 +618,7 @@ $cls_words = ['page' => 'Pages', 'api' => 'AJAX / API', 'jbrowse' => 'Genome bro
             <tbody>
             <?php foreach ($ag['by_agent'] as $name => $a): arsort($a['endpoints']); ?>
               <tr><td><?= $h($name) ?></td><td class="text-end"><?= number_format($a['requests']) ?></td><td class="text-end"><?= number_format($a['outside']) ?></td>
-                  <td class="text-end"><?= count($a['addresses']) ?></td><td class="small"><?= $h(implode(', ', array_slice(array_keys($a['endpoints']), 0, 3))) ?></td></tr>
+                  <td class="text-end"><?= !empty($a['address_n_upper']) ? '≤ ' : '' ?><?= number_format($a['address_n'] ?? count($a['addresses'])) ?></td><td class="small"><?= $h(implode(', ', array_slice(array_keys($a['endpoints']), 0, 3))) ?></td></tr>
             <?php endforeach; ?>
             </tbody>
           </table>
@@ -975,6 +975,12 @@ $cls_words = ['page' => 'Pages', 'api' => 'AJAX / API', 'jbrowse' => 'Genome bro
                 <td class="text-end"><?= $h($w['max_mb']) ?> MB</td></tr>
             <?php endforeach; ?>
             </tbody>
+            <?php $wr = $pages['by_who_rest'] ?? []; if (!empty($wr['count'])): ?>
+            <tfoot><tr class="text-muted"><td>All other addresses <small>(each lighter than the <?= MOOP_METRICS_WHO_KEEP ?> heaviest listed)</small></td><td><small>PUBLIC</small></td><td></td>
+                <td class="text-end"><?= number_format($wr['count']) ?></td>
+                <td class="text-end"><?= moop_monitor_fmt_ms($wr['total_ms']) ?></td>
+                <td class="text-end"><?= $h($wr['max_mb']) ?> MB</td></tr></tfoot>
+            <?php endif; ?>
           </table>
           </div>
         </div>

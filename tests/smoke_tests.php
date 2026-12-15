@@ -3644,6 +3644,30 @@ $_mg = moop_metrics_merge([$_d1, $_d2]);
 ok($_mg['requests'] === 2 && $_mg['by_script']['a.php']['count'] === 2 && $_mg['by_script']['a.php']['mean_ms'] === 200
    && $_mg['by_script']['a.php']['max_mb'] == 30 && $_mg['by_script']['a.php']['mean_mb'] == 20 && $_mg['by_script']['a.php']['errors'] === 1
    && $_mg['by_who']['x']['count'] === 2, 'daily summaries merge: counts, means, peaks and errors exact');
+// Per-address tables are bounded (2026-12-15): a scraper on 28,000 addresses made the System Monitor
+// run out of memory. Named users and institute addresses always stay; public ones beyond the cap fold into one row.
+$_many = [['script' => 'a.php', 'ms' => 50, 'peak_mb' => 5, 'status' => 200, 'user' => 'bob', 'ip' => '10.0.0.9', 'level' => 'COLLABORATOR'],
+          ['script' => 'a.php', 'ms' => 1, 'peak_mb' => 1, 'status' => 200, 'user' => '', 'ip' => '172.16.0.1', 'level' => 'IP_IN_RANGE']];
+for ($_i = 0; $_i < MOOP_METRICS_WHO_KEEP + 50; $_i++) $_many[] = ['script' => 'a.php', 'ms' => 1000 - $_i, 'peak_mb' => 2, 'status' => 200, 'user' => '', 'ip' => "203.0.113.$_i", 'level' => 'PUBLIC'];
+$_bs = moop_metrics_summarise($_many);
+ok(count($_bs['by_who']) === MOOP_METRICS_WHO_KEEP + 2 && isset($_bs['by_who']['bob'], $_bs['by_who']['172.16.0.1'], $_bs['by_who']['203.0.113.0'])
+   && !isset($_bs['by_who']['203.0.113.' . (MOOP_METRICS_WHO_KEEP + 49)]),
+   'heaviest-users table keeps named users, institute addresses and the heaviest public ones only');
+ok($_bs['by_who_rest']['addresses'] === 50 && $_bs['by_who_rest']['count'] === 50
+   && array_sum(array_column($_bs['by_who'], 'count')) + $_bs['by_who_rest']['count'] === $_bs['requests'],
+   'the folded addresses still add up: no request lost from the totals');
+$_bm = moop_metrics_merge([$_bs, $_bs]);
+ok(count($_bm['by_who']) === MOOP_METRICS_WHO_KEEP + 2 && $_bm['by_who_rest']['count'] === 100 && $_bm['by_who']['bob']['count'] === 2,
+   'merged days stay bounded and add the folded rows');
+$_ag = ['by_agent' => ['X' => ['requests' => 80, 'outside' => 80, 'addresses' => array_fill_keys(array_map(fn($i) => "198.51.100.$i", range(1, 80)), 1), 'endpoints' => ['gene' => 80]]], 'by_endpoint' => []];
+$_ag['by_agent']['X']['addresses']['198.51.100.7'] = 9;
+$_at = moop_metrics_trim_agents($_ag);
+ok($_at['by_agent']['X']['address_n'] === 80 && count($_at['by_agent']['X']['addresses']) === MOOP_METRICS_AGENT_IPS_KEEP
+   && array_key_first($_at['by_agent']['X']['addresses']) === '198.51.100.7', 'agent tallies keep the address count and only the busiest addresses');
+$_am = moop_metrics_agents_merge([$_at, $_at]);
+ok($_am['by_agent']['X']['address_n'] === 160 && !empty($_am['by_agent']['X']['address_n_upper']), 'merged agent address counts are marked as an upper bound');
+$_old = ['by_who' => $_bs['by_who'] + array_fill_keys(array_map(fn($i) => "192.0.2.$i", range(1, 300)), ['count' => 1, 'total_ms' => 0, 'max_mb' => 1, 'level' => 'PUBLIC', 'ip' => 'x'])];
+ok(count(moop_metrics_daily_compact($_old)['by_who']) === MOOP_METRICS_WHO_KEEP + 2, 'old unbounded daily files are bounded when read');
 $_md = sys_get_temp_dir() . '/moop_daily_' . getmypid(); @mkdir($_md);
 file_put_contents("$_md/requests-2026-10-27.tsv", moop_metrics_line(['ts' => '1793100000', 'script' => 'tools/organism.php', 'method' => 'GET', 'status' => '200',
     'ms' => '5', 'peak_mb' => '2', 'user' => '', 'level' => 'PUBLIC', 'ip' => '9.9.9.9', 'agent' => 'x', 'org' => 'Nv', 'asm' => '', 'gs' => '']));

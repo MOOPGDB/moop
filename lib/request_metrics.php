@@ -47,6 +47,12 @@ const MOOP_METRICS_COLUMNS_V5 = 20;   // before ref
 const MOOP_METRICS_SLOW_MS = 2000;    // slower than this, or a 5xx: parameters recorded
 const MOOP_METRICS_BIG_MB  = 64;      // more peak memory than this = a costly request (heavy-group advice)
 const MOOP_METRICS_COLD_KB = 64;      // read more than this from disk = a cold request
+// Per-address tables are BOUNDED (2026-12-15). A scraper spread over 28,000 addresses (one request
+// each) made "Heaviest users" hold 23,000 rows for one day -- 16 MB decoded per daily file -- and the
+// System Monitor died at the 128 MB memory limit. Signed-in users and institute addresses are always
+// kept; of the public ones, the heaviest MOOP_METRICS_WHO_KEEP, the rest folded into one row.
+const MOOP_METRICS_WHO_KEEP = 200;
+const MOOP_METRICS_AGENT_IPS_KEEP = 50;   // per agent: the busiest addresses; 'address_n' keeps the count
 // Safety cap: the log lives on /var (4 GB here). Past either limit, ordinary fast requests are
 // only COUNTED (skipped-YYYY-MM-DD.cnt, one byte each), never written; slow and failed ones still
 // are. A crawler storm then cannot fill the disk nginx and the OS log to.
@@ -255,6 +261,44 @@ function moop_metrics_parse(string $line): ?array {
  * Visitor = the username when logged in, else the address — an anonymous visitor's address is
  * the only identity there is.
  */
+/**
+ * Keep every signed-in user and non-PUBLIC address, plus the MOOP_METRICS_WHO_KEEP heaviest public
+ * addresses (by total time); fold the rest into $rest (requests, total time, peak memory, and how
+ * many entries were folded). Heaviest first. Returns [$kept, $rest].
+ */
+function moop_metrics_trim_who(array $by_who, array $rest = []): array {
+    uasort($by_who, fn($a, $b) => $b['total_ms'] <=> $a['total_ms']);
+    $rest += ['addresses' => 0, 'count' => 0, 'total_ms' => 0, 'max_mb' => 0];
+    $kept = [];
+    $public = 0;
+    foreach ($by_who as $k => $w) {
+        if (($w['level'] ?? 'PUBLIC') !== 'PUBLIC' || $public++ < MOOP_METRICS_WHO_KEEP) { $kept[$k] = $w; continue; }
+        $rest['addresses']++;
+        $rest['count'] += $w['count'];
+        $rest['total_ms'] += $w['total_ms'];
+        $rest['max_mb'] = max($rest['max_mb'], $w['max_mb']);
+    }
+    return [$kept, $rest];
+}
+
+/** Agent-API tallies: each agent keeps 'address_n' (distinct addresses) and only its busiest addresses. */
+function moop_metrics_trim_agents(array $agents): array {
+    foreach (($agents['by_agent'] ?? []) as $name => $t) {
+        $ips = $t['addresses'] ?? [];
+        $agents['by_agent'][$name]['address_n'] = $t['address_n'] ?? count($ips);
+        arsort($ips);
+        $agents['by_agent'][$name]['addresses'] = array_slice($ips, 0, MOOP_METRICS_AGENT_IPS_KEEP, true);
+    }
+    return $agents;
+}
+
+/** A daily summary with its per-address tables bounded (files written before 2026-12-15 were not). */
+function moop_metrics_daily_compact(array $d): array {
+    if (isset($d['by_who']) && !isset($d['by_who_rest'])) [$d['by_who'], $d['by_who_rest']] = moop_metrics_trim_who($d['by_who']);
+    if (isset($d['visitors']['agents'])) $d['visitors']['agents'] = moop_metrics_trim_agents($d['visitors']['agents']);
+    return $d;
+}
+
 function moop_metrics_summarise(iterable $rows, int $slowest_n = 0): array {
     $by_script = [];
     $by_who = [];
@@ -330,14 +374,14 @@ function moop_metrics_summarise(iterable $rows, int $slowest_n = 0): array {
     }
     unset($s);
     uasort($by_script, fn($a, $b) => $b['total_ms'] <=> $a['total_ms']);
-    uasort($by_who, fn($a, $b) => $b['total_ms'] <=> $a['total_ms']);
+    [$by_who, $who_rest] = moop_metrics_trim_who($by_who);
     usort($slowest, fn($a, $b) => $b['ms'] <=> $a['ms']);
     sort($peaks);
     // Memory per request across ALL pages: what one PHP worker typically needs at its busiest.
     // This, times the worker count, is what has to fit in RAM.
     $peak_p95 = $peaks ? $peaks[(int) floor(0.95 * (count($peaks) - 1))] : 0;
     uasort($by_org, fn($a, $b) => $b['disk_kb'] <=> $a['disk_kb']);
-    return ['requests' => $total, 'by_script' => $by_script, 'by_who' => $by_who,
+    return ['requests' => $total, 'by_script' => $by_script, 'by_who' => $by_who, 'by_who_rest' => $who_rest,
             'slowest' => array_slice($slowest, 0, $slowest_n),
             'peak_p95_mb' => $peak_p95, 'peak_max_mb' => $peaks ? end($peaks) : 0,
             'io' => $io, 'by_org_disk' => $by_org];
@@ -751,6 +795,9 @@ function moop_metrics_agents_merge(array $days): array {
             $o['requests'] = ($o['requests'] ?? 0) + $t['requests'];
             $o['outside'] = ($o['outside'] ?? 0) + $t['outside'];
             foreach ($t['addresses'] as $ip => $n) $o['addresses'][$ip] = ($o['addresses'][$ip] ?? 0) + $n;
+            // Summed per day: an address seen on two days counts twice, so over several days this is
+            // an upper bound ('address_n_upper'). Exact would mean keeping every address of every day.
+            $o['address_n'] = ($o['address_n'] ?? 0) + ($t['address_n'] ?? count($t['addresses']));
             foreach ($t['endpoints'] as $ep => $n) $o['endpoints'][$ep] = ($o['endpoints'][$ep] ?? 0) + $n;
             unset($o);
         }
@@ -765,6 +812,9 @@ function moop_metrics_agents_merge(array $days): array {
     }
     uasort($out['by_agent'], fn($x, $y) => $y['requests'] <=> $x['requests']);
     uasort($out['by_endpoint'], fn($x, $y) => $y['n'] <=> $x['n']);
+    $out = moop_metrics_trim_agents($out);
+    if (count(array_filter($days)) > 1) foreach ($out['by_agent'] as &$o) $o['address_n_upper'] = true;
+    unset($o);
     return $out;
 }
 
@@ -975,7 +1025,7 @@ function moop_metrics_build_daily(?int $now = null, ?string $dir = null): int {
         $out = "$dir/daily-{$m[1]}.json";
         // v2 (2026-11-23) added 'visitors', v3 visits/errors/agents, v4 gate + person level, v6 form bots (2026-11-30), v7 gate 'not_found' (2026-12-02), v8 gate 'one_page' (2026-12-02), v9 not_found_paths (2026-12-03); older summaries are rebuilt once, while their log is kept.
         if (is_file($out) && filemtime($out) >= filemtime($log)
-            && (json_decode((string) file_get_contents($out), true)['v'] ?? 1) >= 10) continue;
+            && (json_decode((string) file_get_contents($out), true)['v'] ?? 1) >= 11) continue;
         $rows = function () use ($log) {
             $fh = fopen($log, 'r');
             while ($fh && ($line = fgets($fh)) !== false) {
@@ -987,7 +1037,8 @@ function moop_metrics_build_daily(?int $now = null, ?string $dir = null): int {
         $summary['usage'] = moop_metrics_usage($rows());
         $summary['visitors'] = moop_metrics_visitors($rows());
         unset($summary['visitors']['agents']['_burst']);
-        $summary['v'] = 10;   // 10: usage skips turned-away requests (2026-12-11)
+        $summary['visitors']['agents'] = moop_metrics_trim_agents($summary['visitors']['agents']);
+        $summary['v'] = 11;   // 10: usage skips turned-away requests (2026-12-11); 11: per-address tables bounded (2026-12-15)
         $summary['date'] = $m[1];
         $summary['skipped'] = moop_metrics_skipped($m[1], $dir);
         $tmp = tempnam($dir, '.daily.');
@@ -1031,6 +1082,7 @@ function moop_metrics_merge(array $summaries): array {
             unset($t);
         }
         $m['skipped'] += (int) ($s['skipped'] ?? 0);
+        foreach (($s['by_who_rest'] ?? []) as $f => $v) $m['by_who_rest'][$f] = $f === 'max_mb' ? max($m['by_who_rest'][$f] ?? 0, $v) : ($m['by_who_rest'][$f] ?? 0) + $v;
         foreach (($s['by_who'] ?? []) as $k => $v) {
             $t = &$m['by_who'][$k];
             $t = $t ?? ['count' => 0, 'total_ms' => 0, 'max_mb' => 0, 'level' => $v['level'], 'ip' => $v['ip']];
@@ -1050,7 +1102,7 @@ function moop_metrics_merge(array $summaries): array {
     }
     unset($t);
     uasort($m['by_script'], fn($a, $b) => $b['total_ms'] <=> $a['total_ms']);
-    uasort($m['by_who'], fn($a, $b) => $b['total_ms'] <=> $a['total_ms']);
+    [$m['by_who'], $m['by_who_rest']] = moop_metrics_trim_who($m['by_who'], $m['by_who_rest'] ?? []);
     uasort($m['by_org_disk'], fn($a, $b) => $b['disk_kb'] <=> $a['disk_kb']);
     usort($m['slowest'], fn($a, $b) => $b['ms'] <=> $a['ms']);
     $m['slowest'] = array_slice($m['slowest'], 0, 20);
@@ -1071,7 +1123,8 @@ function moop_metrics_daily(int $days, ?int $now = null): array {
     for ($i = $days; $i >= 1; $i--) {
         $date = date('Y-m-d', strtotime("-$i day", $now));
         $file = moop_metrics_dir() . "/daily-$date.json";
-        if (is_readable($file) && is_array($d = json_decode((string) file_get_contents($file), true))) $out[] = $d;
+        // Compacted one file at a time, so only one full old-format file is ever in memory.
+        if (is_readable($file) && is_array($d = json_decode((string) file_get_contents($file), true))) $out[] = moop_metrics_daily_compact($d);
     }
     return $out;
 }
