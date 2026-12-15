@@ -3977,6 +3977,28 @@ foreach (['tx', 'gn', 'said'] as $_d) { array_map('unlink', glob("$_gk/$_d/gs/*"
 rmdir($_gk);
 
 // ----------------------------------------------------------------------------
+group('annotation level: an ID search without an organism name still uses the saved answer');
+// 2026-12-15: annotation_search_ajax.php and api/v1/search.php pass organism '' (that argument is also a
+// "Genus species" filter), so every ID search re-ran a GROUP BY over all annotations -- 2.4 s on Schmidtea.
+require_once "$BASE/lib/database_queries.php";
+require_once "$BASE/lib/cache_paths.php";
+$_ld = sys_get_temp_dir() . '/moop_lvl_' . getmypid();
+@mkdir("$_ld/LvOrg", 0777, true);
+$_lp = new PDO("sqlite:$_ld/LvOrg/organism.sqlite");
+$_lp->exec("CREATE TABLE feature (feature_id INTEGER, feature_type TEXT); CREATE TABLE feature_annotation (feature_id INTEGER);
+            INSERT INTO feature VALUES (1, 'gene'); INSERT INTO feature_annotation VALUES (1);");
+$_lp = null;
+touch("$_ld/LvOrg/organism.sqlite", time() - 100);
+$_cfg = ConfigManager::getInstance();
+$_rp = new ReflectionProperty($_cfg, 'config'); $_rp->setAccessible(true);
+$_saved = $_rp->getValue($_cfg);
+$_c = $_saved; $_c['cache_path'] = $_ld; $_rp->setValue($_cfg, $_c);
+file_put_contents(moop_annotation_levels_cache_file('LvOrg'), json_encode(['levels' => ['mRNA'], 'built' => time()]));
+ok(moop_annotation_levels("$_ld/LvOrg/organism.sqlite", '') === ['mRNA'],
+   'no organism given: the organism comes from the database path, and its saved levels are used (not recomputed)');
+$_rp->setValue($_cfg, $_saved);
+array_map('unlink', glob("$_ld/LvOrg/*")); @rmdir("$_ld/LvOrg"); @rmdir($_ld);
+
 group('cache root -- with cache_path unset, a hidden organisms/.cache, never the organism tree itself');
 // cuttingclass, 2026-11-05: the fallback WAS the organism tree, so blast_queue/ and metrics/ sat
 // next to the organisms and Manage Groups listed blast_queue as an organism.

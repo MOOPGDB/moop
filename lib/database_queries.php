@@ -564,6 +564,15 @@ function moop_annotation_levels($dbFile, $organism = '') {
     static $memo = [];
     if (isset($memo[$dbFile])) return $memo[$dbFile];
 
+    // No organism given: take it from the path (organisms/{Organism}/organism.sqlite). The ID
+    // searches (annotation_search_ajax.php, api/v1/search.php) call with '' -- their organism
+    // argument doubles as a "Genus species" query filter -- so they never reached the cache and
+    // re-ran the GROUP BY below on every ID search: 2.4 s for Schmidtea, every time (2026-12-15).
+    if ($organism === '' && basename((string) $dbFile) === 'organism.sqlite') {
+        $from_path = basename(dirname((string) $dbFile));
+        if (preg_match('/^[A-Za-z0-9_.-]+$/', $from_path)) $organism = $from_path;
+    }
+
     // Cache keyed by organism when we know it; the answer only changes on a DB rebuild.
     $cache_file = '';
     if ($organism !== '' && function_exists('moop_annotation_levels_cache_file')) {
