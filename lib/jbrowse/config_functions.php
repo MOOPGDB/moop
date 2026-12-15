@@ -86,8 +86,10 @@ function moop_jbrowse_track_visible(string $organism, string $assembly, array $t
  * whole config).
  */
 function moop_jbrowse_gene_page_details(string $organism, string $assembly, string $gene_set): array {
+    // from=browser: the request log records the visit as came-from-the-genome-browser (via
+    // 'gene_link'), which a Back button cannot fake (2026-12-15). The gene page ignores it.
     $prefix = moop_url('tools/parent.php') . '?' . http_build_query([
-        'organism' => $organism, 'assembly' => $assembly, 'gene_set' => $gene_set,
+        'organism' => $organism, 'assembly' => $assembly, 'gene_set' => $gene_set, 'from' => 'browser',
     ]) . '&uniquename=';
     // Values go into single-quoted jexl strings: escape \ and ' for jexl, the rest for HTML.
     $js = function (string $s): string { return addcslashes($s, "\\'"); };

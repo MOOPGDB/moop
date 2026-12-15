@@ -28,12 +28,13 @@ const MOOP_METRICS_RETENTION_DAYS = 30;
 // cache do not count, so 0 = warm, megabytes = cold); and, for SLOW or FAILED requests only, the
 // request's parameters from an allowlist, so the request can be opened again exactly as it ran.
 const MOOP_METRICS_COLUMNS = ['ts', 'script', 'method', 'status', 'ms', 'peak_mb', 'user', 'level', 'ip', 'agent', 'org', 'asm', 'gs',
-                              'db_ms', 'db_n', 'disk_kb', 'params', 'visitor', 'sid', 'nav', 'ref'];
+                              'db_ms', 'db_n', 'disk_kb', 'params', 'visitor', 'sid', 'nav', 'ref', 'via'];
 const MOOP_METRICS_COLUMNS_V1 = 10;   // before org/asm/gs
 const MOOP_METRICS_COLUMNS_V2 = 13;   // before db/disk/params
 const MOOP_METRICS_COLUMNS_V3 = 17;   // before visitor
 const MOOP_METRICS_COLUMNS_V4 = 18;   // before sid/nav
 const MOOP_METRICS_COLUMNS_V5 = 20;   // before ref
+const MOOP_METRICS_COLUMNS_V6 = 21;   // before via (2026-12-15)
 // ref (added 2026-11-23): for a page load whose Referer is ANOTHER site, that page as host + path
 // (query dropped: a search engine's query is someone's search) -- how people arrive.
 // sid/nav (added 2026-11-23, for visits and paths): sid = the first 12 hex digits of sha1(session id)
@@ -168,6 +169,7 @@ function moop_metrics_record(): void {
                      && strcasecmp($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '', 'XMLHttpRequest') !== 0
                      && stripos($_SERVER['HTTP_ACCEPT'] ?? '', 'text/html') !== false ? '1' : '',
         'ref'     => moop_metrics_referrer((string) ($_SERVER['HTTP_REFERER'] ?? ''), (string) ($_SERVER['HTTP_HOST'] ?? '')),
+        'via'     => moop_metrics_via($script, (string) ($_GET['from'] ?? ''), (string) ($_SERVER['HTTP_SEC_FETCH_DEST'] ?? '')),
     ] + moop_metrics_context($_GET + $_POST));
     $new = !is_file($file);
     @file_put_contents($file, $line, FILE_APPEND);
@@ -185,6 +187,23 @@ function moop_metrics_not_found_param(string $uri): string {
     $path = (string) parse_url($uri, PHP_URL_PATH);
     if ($path === '' || preg_match('#/tools/not_found\.php$#', $path)) return '';
     return http_build_query(['path' => mb_substr($path, 0, 200)]);
+}
+
+/**
+ * What led to this request, when the site can tell (2026-12-15): 'gene_link' = a gene page opened
+ * from the genome browser's "Gene page" link (it carries from=browser); for the JBrowse app
+ * (auth_gateway.php), 'embedded' = loaded inside the genome browser page, 'window' = in its own tab
+ * or window ("New window", a bookmark), from the browser's Sec-Fetch-Dest header. '' = unknown. Pure.
+ * Before this, every app load was labelled "full screen" -- including the one inside every
+ * genome browser page, so the visit paths showed a full-screen step that nobody took.
+ */
+function moop_metrics_via(string $script, string $from, string $fetch_dest): string {
+    if ($script === 'tools/parent.php') return $from === 'browser' ? 'gene_link' : '';
+    if ($script === 'auth_gateway.php') {
+        $d = strtolower($fetch_dest);
+        return $d === 'iframe' ? 'embedded' : ($d === 'document' ? 'window' : '');
+    }
+    return '';
 }
 
 /** Another site's page that linked here, as "host/path" (no query, no scheme); '' for this site or none. */
@@ -233,7 +252,7 @@ function moop_metrics_line(array $row): string {
 /** Parse one line back into a row, or null if it is not a complete line. */
 function moop_metrics_parse(string $line): ?array {
     $f = explode("\t", rtrim($line, "\n"));
-    $old = in_array(count($f), [MOOP_METRICS_COLUMNS_V1, MOOP_METRICS_COLUMNS_V2, MOOP_METRICS_COLUMNS_V3, MOOP_METRICS_COLUMNS_V4, MOOP_METRICS_COLUMNS_V5], true);
+    $old = in_array(count($f), [MOOP_METRICS_COLUMNS_V1, MOOP_METRICS_COLUMNS_V2, MOOP_METRICS_COLUMNS_V3, MOOP_METRICS_COLUMNS_V4, MOOP_METRICS_COLUMNS_V5, MOOP_METRICS_COLUMNS_V6], true);
     if ($old) {
         $f = array_merge($f, array_fill(0, count(MOOP_METRICS_COLUMNS) - count($f), ''));
     }
@@ -649,11 +668,13 @@ function moop_metrics_visitors(iterable $rows): array {
             $refs[$host]['n'] = ($refs[$host]['n'] ?? 0) + 1;
             $refs[$host]['people'][$key] = true;
             $refs[$host]['pages'][$r['ref']] = ($refs[$host]['pages'][$r['ref']] ?? 0) + 1;
-            $refs[$host]['landed'][moop_metrics_page_label($r['script'])] = ($refs[$host]['landed'][moop_metrics_page_label($r['script'])] ?? 0) + 1;
+            $lbl = moop_metrics_page_label($r['script'], $r['via'] ?? '');
+            $refs[$host]['landed'][$lbl] = ($refs[$host]['landed'][$lbl] ?? 0) + 1;
         }
-        if (($r['nav'] ?? '') === '1' && $r['status'] < 300) {
+        // The app inside a genome browser page is part of that page, not a step of its own.
+        if (($r['nav'] ?? '') === '1' && $r['status'] < 300 && ($r['via'] ?? '') !== 'embedded') {
             $trail[($r['sid'] ?? '') !== '' ? 's:' . $r['sid'] : 'p:' . $key][] =
-                [round($r['ts'], 1), moop_metrics_page_label($r['script']), explode(',', $r['org'])[0], $key];
+                [round($r['ts'], 1), moop_metrics_page_label($r['script'], $r['via'] ?? ''), explode(',', $r['org'])[0], $key];
         }
     }
     // Form bots out of the people, their visits and the 'people' gate count (see the doc comment).
@@ -719,10 +740,15 @@ function moop_metrics_split_visits(array $trail, array $people): array {
 }
 
 /** A page's name for paths: what a visitor would call it, not the script file. */
-function moop_metrics_page_label(string $script): string {
+function moop_metrics_page_label(string $script, string $via = ''): string {
+    if ($script === 'auth_gateway.php') {
+        // Lines from before 'via' cannot tell the embedded app from a new window.
+        return $via === 'window' ? 'Genome browser (new window)' : ($via === 'embedded' ? 'Genome browser page' : 'Genome browser (app loaded)');
+    }
+    if ($script === 'tools/parent.php' && $via === 'gene_link') return 'Gene (link from genome browser)';
     static $map = [
         'index.php' => 'Home', 'about.php' => 'About', 'help.php' => 'Help', 'page.php' => 'Content page',
-        'login.php' => 'Log in', 'jbrowse2.php' => 'Genome browser page', 'auth_gateway.php' => 'Genome browser (full screen)',
+        'login.php' => 'Log in', 'jbrowse2.php' => 'Genome browser page',
         'tools/organism.php' => 'Organism', 'tools/assembly.php' => 'Assembly', 'tools/gene_set.php' => 'Gene set',
         'tools/parent.php' => 'Gene', 'tools/groups.php' => 'Group', 'tools/multi_organism.php' => 'Several organisms',
         'tools/search.php' => 'Search', 'tools/blast.php' => 'BLAST', 'tools/downloads.php' => 'Downloads',
@@ -1029,7 +1055,7 @@ function moop_metrics_build_daily(?int $now = null, ?string $dir = null): int {
         $out = "$dir/daily-{$m[1]}.json";
         // v2 (2026-11-23) added 'visitors', v3 visits/errors/agents, v4 gate + person level, v6 form bots (2026-11-30), v7 gate 'not_found' (2026-12-02), v8 gate 'one_page' (2026-12-02), v9 not_found_paths (2026-12-03); older summaries are rebuilt once, while their log is kept.
         if (is_file($out) && filemtime($out) >= filemtime($log)
-            && (json_decode((string) file_get_contents($out), true)['v'] ?? 1) >= 11) continue;
+            && (json_decode((string) file_get_contents($out), true)['v'] ?? 1) >= 12) continue;
         $rows = function () use ($log) {
             $fh = fopen($log, 'r');
             while ($fh && ($line = fgets($fh)) !== false) {
@@ -1042,7 +1068,7 @@ function moop_metrics_build_daily(?int $now = null, ?string $dir = null): int {
         $summary['visitors'] = moop_metrics_visitors($rows());
         unset($summary['visitors']['agents']['_burst']);
         $summary['visitors']['agents'] = moop_metrics_trim_agents($summary['visitors']['agents']);
-        $summary['v'] = 11;   // 10: usage skips turned-away requests (2026-12-11); 11: per-address tables bounded (2026-12-15)
+        $summary['v'] = 12;   // 10: usage skips turned-away requests (2026-12-11); 11: per-address tables bounded; 12: genome-browser page labels (2026-12-15)
         $summary['date'] = $m[1];
         $summary['skipped'] = moop_metrics_skipped($m[1], $dir);
         $tmp = tempnam($dir, '.daily.');

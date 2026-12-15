@@ -3686,6 +3686,21 @@ $_am = moop_metrics_agents_merge([$_at, $_at]);
 ok($_am['by_agent']['X']['address_n'] === 160 && !empty($_am['by_agent']['X']['address_n_upper']), 'merged agent address counts are marked as an upper bound');
 $_old = ['by_who' => $_bs['by_who'] + array_fill_keys(array_map(fn($i) => "192.0.2.$i", range(1, 300)), ['count' => 1, 'total_ms' => 0, 'max_mb' => 1, 'level' => 'PUBLIC', 'ip' => 'x'])];
 ok(count(moop_metrics_daily_compact($_old)['by_who']) === MOOP_METRICS_WHO_KEEP + 2, 'old unbounded daily files are bounded when read');
+// What led to a request (2026-12-15): the genome browser's gene link, and the JBrowse app embedded vs in its own window.
+ok(moop_metrics_via('tools/parent.php', 'browser', '') === 'gene_link' && moop_metrics_via('tools/parent.php', '', 'document') === ''
+   && moop_metrics_via('auth_gateway.php', '', 'iframe') === 'embedded' && moop_metrics_via('auth_gateway.php', '', 'document') === 'window'
+   && moop_metrics_via('auth_gateway.php', '', '') === '' && moop_metrics_via('index.php', 'browser', 'iframe') === '',
+   'via: gene link from the genome browser; JBrowse app embedded or in its own window; unknown otherwise');
+$_l20 = implode("\t", array_fill(0, MOOP_METRICS_COLUMNS_V6, '1')) . "\n";
+ok(($p20 = moop_metrics_parse($_l20)) !== null && $p20['via'] === '', 'request-log lines from before the via column still parse');
+$_jb = fn($ts, $script, $via = '') => ['ts' => 1797200000 + $ts, 'script' => $script, 'method' => 'GET', 'status' => 200, 'ms' => 5, 'peak_mb' => 2,
+       'user' => '', 'level' => 'PUBLIC', 'ip' => '8.8.4.4', 'agent' => 'Mozilla/5.0', 'org' => 'Nv', 'asm' => '', 'gs' => '', 'visitor' => 'human',
+       'sid' => 'jb1', 'nav' => '1', 'ref' => '', 'via' => $via];
+$_jv = moop_metrics_visitors([$_jb(0, 'tools/parent.php'), $_jb(5, 'jbrowse2.php'), $_jb(5, 'auth_gateway.php', 'embedded'),
+                              $_jb(40, 'tools/parent.php', 'gene_link'), $_jb(60, 'auth_gateway.php', 'window')]);
+$_steps = array_column($_jv['visits'][0]['pages'] ?? [], 1);
+ok($_steps === ['Gene', 'Genome browser page', 'Gene (link from genome browser)', 'Genome browser (new window)'],
+   'visit paths: the embedded app is part of the browser page; the gene link and a new window are steps of their own');
 // Old SIMRbase CGI tools point to their replacements on the Not found page (2026-12-15).
 ok((moop_moved_old_tool('/cgi-bin/web_retrieve.pl')['path'] ?? '') === 'tools/retrieve_sequences.php'
    && (moop_moved_old_tool('/cgi-bin/web_blast.pl?x=1')['path'] ?? '') === 'tools/blast.php'
