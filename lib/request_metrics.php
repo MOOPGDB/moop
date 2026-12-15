@@ -570,8 +570,10 @@ function moop_metrics_visitors(iterable $rows): array {
             }
         }
         $is_api = strpos($r['script'], 'api/v1/') === 0 || $r['script'] === 'llms.php';
-        if ($is_api) moop_metrics_agent_add($agents, $r);
         $v = $r['visitor'] ?? '';
+        // Calls the human check refused (a scraper posing as a browser, 2026-12-15) were never
+        // served: they count as turned away below, not as agent-API use.
+        if ($is_api && $v !== 'turned_away') moop_metrics_agent_add($agents, $r);
         if ($r['script'] === 'verify-human.php' && $r['method'] === 'POST') $passed[$r['ip']] = true;
         // The per-address $passed rule is for lines from before the visitor column; a request the check
         // turned away is never a person's, even from an address that passed earlier (2026-12-02).
@@ -771,6 +773,8 @@ function moop_geoip_is_private_or_self(string $ip): bool {
     return moop_geoip_is_private($ip);
 }
 
+const MOOP_AGENT_BROWSER = 'Web browser (or a tool posing as one)';
+
 /** Which assistant or program, from the User-Agent. */
 function moop_metrics_agent_name(string $ua): string {
     foreach (['ChatGPT-User' => 'ChatGPT', 'OAI-SearchBot' => 'ChatGPT search', 'GPTBot' => 'OpenAI crawler',
@@ -783,7 +787,7 @@ function moop_metrics_agent_name(string $ua): string {
         if (stripos($ua, $needle) !== false) return $name;
     }
     if ($ua === '') return 'No name given';
-    return stripos($ua, 'Mozilla/') === 0 ? 'Web browser (or a tool posing as one)' : 'Other program';
+    return stripos($ua, 'Mozilla/') === 0 ? MOOP_AGENT_BROWSER : 'Other program';
 }
 
 /** Combine per-day agent summaries. */

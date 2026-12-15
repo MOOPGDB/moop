@@ -131,7 +131,8 @@ person would:
 - Keep what you fetched; do not ask for the same thing twice in one task.
 - Stay well inside the limits: the downloads, sequences and gene-list calls allow about 20 requests a
   minute per address, the other calls about 10 a second. On HTTP 429, stop and wait at least a minute.
-- Send a User-Agent that names your tool; a script should include a contact address.
+- Send a User-Agent that names your tool; a script should include a contact address. A request that
+  presents itself as a plain web browser must pass the site's human check first.
 - Never try to get around a limit or a login (other addresses, other names, guessing IDs).
 
 ## Start here

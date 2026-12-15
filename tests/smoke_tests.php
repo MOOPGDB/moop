@@ -3276,6 +3276,20 @@ ok($_hd(true, false, false, 'catalog.php', 'GET', '/moop/api/v1/catalog.php', ['
    && $_hd(true, false, false, 'search.php', 'GET', '/api/v1/search.php?q=x', []) === null
    && $_hd(true, false, false, 'kegg_map.php', 'GET', '/api/kegg_map.php', ['Accept' => '*/*']) === 'deny',
    'the agent API (api/v1/) is open to assistants, under any link prefix; the rest of api/ stays gated');
+// A caller posing as a plain browser is checked on api/v1 too (2026-12-15: ~28,000-address scraper).
+$_br = 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/16.0 Safari/605.1.15';
+ok($_hd(true, false, false, 'gene.php', 'GET', '/api/v1/gene.php?organism=X', ['Accept' => '*/*', 'User-Agent' => $_br]) === 'deny_api'
+   && $_hd(true, false, false, 'gene.php', 'GET', '/api/v1/gene.php', ['Accept' => 'text/html,*/*', 'User-Agent' => $_br]) === 'redirect',
+   'api/v1: a plain-browser user-agent without the pass is refused (script) or sent to the check (a person opening the link)');
+ok($_hd(true, false, true, 'gene.php', 'GET', '/api/v1/gene.php', ['User-Agent' => $_br]) === null
+   && $_hd(true, true, false, 'gene.php', 'GET', '/api/v1/gene.php', ['User-Agent' => $_br]) === null
+   && $_hd(false, false, false, 'gene.php', 'GET', '/api/v1/gene.php', ['User-Agent' => $_br]) === null,
+   'api/v1: a browser that passed the check, a logged-in user, or a site with the check off is let through');
+$_named = ['Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Claude-User/1.0; +Claude-User@anthropic.com)',
+           'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; ChatGPT-User/1.0; +https://openai.com/bot',
+           'python-requests/2.31', 'curl/8.4.0', 'my-lab-script/1.0', ''];
+ok(count(array_filter($_named, fn($ua) => $_hd(true, false, false, 'gene.php', 'GET', '/api/v1/gene.php', ['User-Agent' => $ua]) !== null)) === 0,
+   'api/v1: assistants and scripts that name themselves (or send nothing) are never checked');
 ok($_hd(true, false, false, 'search.php', 'GET', '/moop/tools/search.php', ['X-Requested-With' => 'XMLHttpRequest']) === 'deny'
    && $_hd(true, false, false, 'blast.php', 'POST', '/moop/tools/blast.php', $_html) === 'deny',
    'AJAX and POSTs from an unverified session are denied, not redirected');
@@ -3446,6 +3460,10 @@ ok($_op['gate']['one_page'] === 3 && $_op['gate']['turned_away'] === 2 && !in_ar
    "a one-page visitor's requests move from people to one_page (the check's POST included), a refused request stays turned away, and it has no visits");
 $_op2 = moop_metrics_visitors([$_nav(20, 'index.php', '4.4.4.1', 'b3'), $_nav(21, 'tools/organism.php', '4.4.4.1', 'b3')]);
 ok(moop_metrics_visitors_merge([$_op, $_op2])['one_page_ips'] === [], 'an address that browsed on another day is a person, not a one-page visitor');
+$_ra = moop_metrics_visitors([$_vr(30, 'api/v1/gene.php', 'GET', 403, '5.5.5.1', 'PUBLIC', '', 'turned_away') + ['agent' => 'Mozilla/5.0 (Windows NT 10.0)'],
+                               $_vr(31, 'api/v1/gene.php', 'GET', 200, '5.5.5.2') + ['agent' => 'curl/8.4.0']]);
+ok(array_keys($_ra['agents']['by_agent']) === ['curl'] && $_ra['gate']['turned_away'] === 1 && $_ra['gate']['agents'] === 1,
+   'an agent-API call the human check refused is turned away, not agent use');
 ok(moop_metrics_visitors([$_nav(31, 'index.php', '172.16.51.42', 'i1')])['one_page_ips'] === [],
    'a private (institute) address is never a one-page visitor, even on a site without auto-login ranges');
 $_pl = moop_metrics_ip_places(['172.16.1.1', '10.0.0.1', '192.168.1.1', '172.16.2.2'], 1);

@@ -121,16 +121,30 @@ function moop_human_check_decision(bool $enabled, bool $logged_in, bool $verifie
     if ($script === 'llms.php') return null;
 
     $path   = parse_url($uri, PHP_URL_PATH) ?? '';
-    // The agent API (api/v1/, advertised in llms.txt) is for assistants fetching on one person's
-    // behalf -- they cannot pass a browser challenge. Its expensive endpoints are in the nginx
-    // 'heavy' rate-limit group (rate_limit_heavy); the cheap lookups get the api limit. Restricted
-    // data still needs a login. Gating it here broke the API when Turnstile went on (2026-11-19).
-    if (preg_match('#/api/v1/#', $path)) return null;
     $xhr    = strcasecmp($headers['X-Requested-With'] ?? '', 'XMLHttpRequest') === 0;
     $accept = $headers['Accept'] ?? '';
+    // The agent API (api/v1/, advertised in llms.txt) is for assistants fetching on one person's
+    // behalf -- they cannot pass a browser challenge, and they name themselves in the User-Agent
+    // (Claude-User, ChatGPT-User, python-requests, curl ...), so they are never checked. Its
+    // expensive endpoints are in the nginx 'heavy' group. Gating it all broke the API when Turnstile
+    // went on (2026-11-19).
+    // EXCEPT a caller presenting itself as a plain web browser (2026-12-15): a scraper spread over
+    // ~28,000 residential addresses, one api/v1/gene.php call each, browser user-agents, copied gene
+    // after gene -- invisible to per-address limits. A real browser passes the check like on any page
+    // (and already has the pass if its person opened the site); a script posing as one cannot.
+    if (preg_match('#/api/v1/#', $path)) {
+        if (!moop_human_check_poses_as_browser((string) ($headers['User-Agent'] ?? ''))) return null;
+        return ($method === 'GET' && !$xhr && stripos($accept, 'text/html') !== false) ? 'redirect' : 'deny_api';
+    }
     $is_api = (bool) preg_match('#/(api|admin/api)/#', $path);
     $page   = $method === 'GET' && !$xhr && !$is_api && ($accept === '' || stripos($accept, 'text/html') !== false);
     return $page ? 'redirect' : 'deny';
+}
+
+/** A User-Agent that names no assistant or program and reads as a plain web browser. Pure. */
+function moop_human_check_poses_as_browser(string $ua): bool {
+    require_once __DIR__ . '/request_metrics.php';
+    return moop_metrics_agent_name($ua) === MOOP_AGENT_BROWSER;
 }
 
 /**
@@ -162,6 +176,7 @@ function moop_human_check_enforce(): void {
         [
             'X-Requested-With' => $_SERVER['HTTP_X_REQUESTED_WITH'] ?? '',
             'Accept'           => $_SERVER['HTTP_ACCEPT'] ?? '',
+            'User-Agent'       => $_SERVER['HTTP_USER_AGENT'] ?? '',
         ]
     );
     if ($decision === null) return;
@@ -188,6 +203,18 @@ function moop_human_check_enforce(): void {
     http_response_code(403);
     header('Content-Type: application/json');
     header('Cache-Control: no-store');
+    if ($decision === 'deny_api') {
+        $home = moop_url_base() . '/';
+        echo json_encode([
+            'error'      => 'verification_required',
+            'message'    => 'This is the site\'s API for scripts and AI assistants. A request that presents itself as a web '
+                          . 'browser must first pass the site\'s human check: open ' . $home . ' in this browser once, then try '
+                          . 'again. A script should send its own User-Agent (for example "my-lab-script/1.0"); see '
+                          . moop_url_base() . '/llms.txt.',
+            'verify_url' => $verify,
+        ]);
+        exit;
+    }
     echo json_encode([
         'error'      => 'verification_required',
         'message'    => 'Please reload the page in your browser to continue.',
