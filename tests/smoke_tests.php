@@ -3686,6 +3686,14 @@ $_am = moop_metrics_agents_merge([$_at, $_at]);
 ok($_am['by_agent']['X']['address_n'] === 160 && !empty($_am['by_agent']['X']['address_n_upper']), 'merged agent address counts are marked as an upper bound');
 $_old = ['by_who' => $_bs['by_who'] + array_fill_keys(array_map(fn($i) => "192.0.2.$i", range(1, 300)), ['count' => 1, 'total_ms' => 0, 'max_mb' => 1, 'level' => 'PUBLIC', 'ip' => 'x'])];
 ok(count(moop_metrics_daily_compact($_old)['by_who']) === MOOP_METRICS_WHO_KEEP + 2, 'old unbounded daily files are bounded when read');
+// Old SIMRbase CGI tools point to their replacements on the Not found page (2026-12-15).
+ok((moop_moved_old_tool('/cgi-bin/web_retrieve.pl')['path'] ?? '') === 'tools/retrieve_sequences.php'
+   && (moop_moved_old_tool('/cgi-bin/web_blast.pl?x=1')['path'] ?? '') === 'tools/blast.php'
+   && (moop_moved_old_tool('/moop/cgi-bin/primer3.pl')['path'] ?? '') === 'tools/primer_maker.php',
+   'old SIMRbase tool addresses map to the tools that replaced them');
+ok(moop_moved_old_tool('/cgi-bin/luci') === null && moop_moved_old_tool('/cgi-bin/authLogin.cgi') === null
+   && moop_moved_old_tool('/tools/web_blast.pl') === null && moop_moved_old_tool('/x/cgi-bin/web_blast.plx') === null,
+   'probes and look-alikes get the ordinary Not found page');
 $_md = sys_get_temp_dir() . '/moop_daily_' . getmypid(); @mkdir($_md);
 file_put_contents("$_md/requests-2026-10-27.tsv", moop_metrics_line(['ts' => '1793100000', 'script' => 'tools/organism.php', 'method' => 'GET', 'status' => '200',
     'ms' => '5', 'peak_mb' => '2', 'user' => '', 'level' => 'PUBLIC', 'ip' => '9.9.9.9', 'agent' => 'x', 'org' => 'Nv', 'asm' => '', 'gs' => '']));

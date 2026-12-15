@@ -347,6 +347,25 @@ function moop_text_with_links(string $text): string {
  *
  * @param string $message plain text, escaped on output; '' for the generic wording
  */
+/**
+ * The old SIMRbase tools (CGI scripts on the `genomes` host, before MOOP) -> the tool that replaced
+ * each. People still have them bookmarked: on 2026-12-14 a collaborator tried the old BLAST and
+ * Retrieve addresses 11 times, got the bare Not found page each time, and never found Retrieve
+ * Sequences. nginx serves Not found for them, so the page itself points the way. Returns
+ * ['label' => tool name, 'path' => site-relative path] or null. Pure (takes the request URI).
+ */
+function moop_moved_old_tool(string $uri): ?array {
+    $path = (string) parse_url($uri, PHP_URL_PATH);
+    if (!preg_match('#/cgi-bin/([A-Za-z0-9_]+\.pl)$#', $path, $m)) return null;
+    $map = [
+        'web_retrieve.pl' => ['label' => 'Retrieve Sequences', 'path' => 'tools/retrieve_sequences.php'],
+        'retrieve_seq.pl' => ['label' => 'Retrieve Sequences', 'path' => 'tools/retrieve_sequences.php'],
+        'web_blast.pl'    => ['label' => 'BLAST',              'path' => 'tools/blast.php'],
+        'primer3.pl'      => ['label' => 'Primer Maker',       'path' => 'tools/primer_maker.php'],
+    ];
+    return $map[$m[1]] ?? null;
+}
+
 function moop_not_found_page(string $message = ''): void {
     http_response_code(404);
     // Pages get the full site page; API endpoints (under /api/) a plain-text answer. Decided by
@@ -360,6 +379,7 @@ function moop_not_found_page(string $message = ''): void {
         echo render_display_page(__DIR__ . '/../tools/pages/not_found.php', [
             'site'    => ConfigManager::getInstance()->getString('site', 'moop'),
             'message' => $message,
+            'moved'   => moop_moved_old_tool((string) ($_SERVER['REQUEST_URI'] ?? '')),
         ], 'Not found');
     } else {
         header('Content-Type: text/plain; charset=utf-8');
