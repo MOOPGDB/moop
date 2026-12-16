@@ -28,7 +28,7 @@
 set -uo pipefail
 
 ROOT=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-SQL="$ROOT/config/build_and_load_db/data_loaders/build_fts_index.sql"
+SQL="$ROOT/scripts/sql/build_fts_index.sql"   # the site owns this copy; moop-pipeline keeps an exact twin
 ORGDIR="$ROOT/organisms"
 LOGDIR="$ROOT/logs/fts_rebuild"
 JOBS=4
