@@ -89,8 +89,15 @@ JWT keys, runs `composer install`, and creates your admin account.
 sudo cp docs/nginx/moop-security.conf /etc/nginx/default.d/moop-security.conf
 sed 's#<site>#moop#g' docs/nginx/moop-site.conf.example \
   | sudo tee /etc/nginx/default.d/moop-site.conf
-sudo nginx -t && sudo systemctl reload nginx
+# nginx sends the big downloads itself once it can read the data (group-only files):
+sudo usermod -aG apache nginx          # www-data on Debian/Ubuntu; once per machine
+sudo nginx -t && sudo systemctl restart nginx    # restart, not reload: picks up the new group
 ```
+
+Downloads (FASTA, GFF, older versions) are then sent by nginx: PHP checks access and hands the
+file over (`X-Accel-Redirect`, `lib/send_file.php`), so no PHP worker is tied up by a slow
+download, and a broken download can resume. Only after a live test passes (setup-check, then
+hourly housekeeping) — until then, and on Apache, PHP sends them as before.
 
 For Apache, and for a site not called `moop`, see
 [Web server configuration](#web-server-configuration).

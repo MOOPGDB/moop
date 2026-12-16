@@ -1339,6 +1339,31 @@ if (detectWebServer() === 'nginx') {
     }
 }
 
+// Downloads sent by nginx (X-Accel-Redirect, lib/send_file.php, 2026-12-16): PHP checks access, nginx
+// sends the bytes -- no php-fpm worker held per download, and Range works. Tested for real, the same
+// way the download handlers will meet it, and the result SAVED: that record is what switches the
+// handlers over, so a pass here takes effect at once (housekeeping re-tests hourly).
+if (detectWebServer() === 'nginx') {
+    require_once "$base/lib/send_file.php";
+    $sf_host = (string) (parse_url(trim((string) ($config['public_url'] ?? '')), PHP_URL_HOST) ?? '');
+    $sf = moop_sendfile_probe_run("$base/organisms", $sc_prefix, $sf_host);
+    moop_sendfile_save_record($sf, "$__cache_dir/nginx_sendfile.json");
+    if ($sf['ok']) {
+        pass('Downloads are sent by nginx: ' . $sf['detail']);
+    } else {
+        // Which user nginx runs as, and is it in the group that owns the data?
+        $ngx_user = preg_match('/^\s*user\s+([A-Za-z0-9_-]+)/m', (string) @file_get_contents('/etc/nginx/nginx.conf'), $m) ? $m[1] : 'nginx';
+        $grp = function_exists('posix_getgrnam') ? @posix_getgrnam($web_group) : false;
+        if ($grp === false && preg_match('/^' . preg_quote($web_group, '/') . ':[^:]*:\d+:(.*)$/m', (string) @file_get_contents('/etc/group'), $gm)) {
+            $grp = ['members' => array_filter(explode(',', trim($gm[1])))];
+        }
+        $in_group = is_array($grp) && in_array($ngx_user, $grp['members'] ?? [], true);
+        $fix = $in_group ? '' : "sudo usermod -aG $web_group $ngx_user && sudo systemctl restart nginx\n         ";
+        $fix .= 'Re-deploy the site guard if it differs (see "Data-tree Execution Guard" above), then re-run this check.';
+        warn('Downloads are sent by PHP, one php-fpm worker each, not resumable -- ' . $sf['detail'], $fix);
+    }
+}
+
 section("JWT Authentication Keys");
 
 $jwt_priv = moop_jwt_key_paths()['private'];

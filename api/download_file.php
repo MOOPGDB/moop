@@ -27,6 +27,7 @@ ob_end_clean();
 
 // tool_init.php does not pull this in, and the filename is built below.
 require_once __DIR__ . '/../lib/download_filename.php';
+require_once __DIR__ . '/../lib/send_file.php';
 
 $blocked_exts = array_flip([
     // BLAST nucleotide DB
@@ -149,8 +150,6 @@ $mime = $mime_map[$ext] ?? (mime_content_type($file_path) ?: 'application/octet-
 // Stream the file
 $basename = basename($file_path);
 
-if (ob_get_level()) ob_end_clean();
-
 // Name the file for where it CAME FROM, not just what it is. Sent as its own basename,
 // three organisms' gene models all downloaded as "genes.gff", "genes (1).gff",
 // "genes (2).gff" -- which is exactly the collision lib/download_filename.php exists to
@@ -166,14 +165,10 @@ $download_name = moop_download_filename(
 
 header('Content-Type: ' . $mime);
 header('Content-Disposition: attachment; filename="' . str_replace('"', '\\"', $download_name) . '"');
-header('Content-Length: ' . filesize($file_path));
 header('Cache-Control: no-store');
 header('Pragma: no-cache');
 
-// Access is decided. Release the session lock BEFORE streaming (2026-12-11): a slow or stalled
-// download otherwise holds the lock for as long as it runs, and every other request from that
-// visitor waits on it, each holding a php-fpm worker. On 2026-12-08 one visitor's FASTA
-// downloads held 11 of 50 workers for up to 5 hours this way. Same fix as api/download_zip.php.
-if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
-readfile($file_path);
-exit;
+// Access is decided. moop_send_file() releases the session lock (2026-12-11: a slow download held
+// 11 of 50 php-fpm workers through it), closes the output buffers, then hands the file to nginx
+// when it is proven able (X-Accel-Redirect, 2026-12-16), else streams it here. lib/send_file.php.
+moop_send_file($file_path);

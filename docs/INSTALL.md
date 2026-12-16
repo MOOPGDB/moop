@@ -95,6 +95,22 @@ sudo dnf install -y nginx php-fpm
 sudo systemctl enable --now nginx php-fpm
 ```
 
+**nginx: let it read the data, so it can send downloads.** The download handlers check access
+in PHP, then hand the file to nginx (`X-Accel-Redirect` to the guard's `internal` organisms/
+location; `lib/send_file.php`): no php-fpm worker is held for a slow download — on 2026-12-08 one
+visitor's downloads held 11 of 50 for hours — and downloads can resume. Data files are
+group-only (660, group = the web group), and nginx runs as its own user, so add it to that group
+once per machine, and **restart** (a reload keeps the old workers' groups):
+
+```bash
+sudo usermod -aG apache nginx        # Debian/Ubuntu: www-data, and check nginx.conf's `user`
+sudo systemctl restart nginx
+```
+
+Nothing breaks without it: the handlers use nginx only after a live test has passed (setup-check
+runs it and saves the result; housekeeping repeats it hourly), and only for a file nginx can
+read; otherwise PHP sends the file as before. setup-check says which is in force and why.
+
 Apache needs `mod_rewrite` and `mod_headers`. `mod_rewrite` in particular is required by
 the JBrowse2 auth gateway, and **if it is missing the rewrite silently does nothing** —
 no error anywhere, and the gateway is bypassed. Confirm with `apachectl -M | grep rewrite`.

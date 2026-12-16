@@ -218,6 +218,12 @@ function housekeeping_task_registry(): array {
             'desc'  => 'Refreshes DuckDuckGo\'s published crawler addresses weekly (Google and Bing are checked by DNS instead), and clears day-old per-address checks. Verified search engines may read pages past the human check, so the site can be found in search results. lib/crawler_verify.php',
         ],
         [
+            'name'  => 'nginx_sendfile',
+            'fn'    => 'housekeeping_nginx_sendfile_probe',
+            'label' => 'Downloads sent by nginx',
+            'desc'  => 'Asks the site, over HTTP, to hand a test file in organisms/ to nginx (X-Accel-Redirect) and checks the answer. Only while that test has passed in the last day do downloads go through nginx -- no php-fpm worker held per download, and a broken download can resume; otherwise PHP sends them as before. One small request to this machine. lib/send_file.php',
+        ],
+        [
             'name'  => 'jbrowse_version',
             'fn'    => 'housekeeping_check_jbrowse_version',
             'label' => 'JBrowse2 version',
@@ -2101,6 +2107,22 @@ function housekeeping_refresh_go_gene_counts() {
     if ($r['built'] || $r['left'] || $r['failed']) {
         error_log('MOOP housekeeping: GO gene counts for ' . count($r['built']) . ' organism(s), ' . $r['left']
                   . ' left for the next run' . ($r['failed'] ? ', FAILED: ' . implode(', ', array_keys($r['failed'])) : ''));
+    }
+}
+
+/**
+ * Re-prove that nginx sends downloads (lib/send_file.php). The record it writes is what the download
+ * handlers read; a failed or missing probe means PHP sends files, so a broken nginx setup costs speed,
+ * never a download. Logged only when the answer CHANGES, not every hour.
+ */
+function housekeeping_nginx_sendfile_probe() {
+    require_once __DIR__ . '/send_file.php';
+    $before = moop_sendfile_record();
+    $r = moop_sendfile_probe();
+    $_SESSION['nginx_sendfile'] = $r;
+    housekeeping_persist_status('nginx_sendfile', $r);
+    if ($before === null || !empty($before['ok']) !== $r['ok']) {
+        error_log('MOOP housekeeping: downloads sent by ' . ($r['ok'] ? 'nginx' : 'PHP') . ' -- ' . $r['detail']);
     }
 }
 

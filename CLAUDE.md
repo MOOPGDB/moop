@@ -526,6 +526,13 @@ any new host; `setup-check.php` verifies it.
   `httpd_execmem` for the whole web server. A failed track's red error text holds its signed
   URL: the worker refuses such pictures. The CLI's text-index needs no WebAssembly; it stays
   `--jitless` in php-fpm.
+- **Downloads are sent by nginx, not PHP, once proven** (2026-12-16, `lib/send_file.php`). A download
+  handler checks access, then `moop_send_file()` hands nginx `X-Accel-Redirect: <prefix>/organisms/…`
+  (the guard makes that location `internal`; a visitor still gets 404). Only while a live probe has
+  passed within a day (`{cache}/nginx_sendfile.json`, written by setup-check and the hourly
+  `nginx_sendfile` housekeeping task) and only for a file nginx can read (o+r, or the probed group);
+  else PHP streams as before. nginx runs as user `nginx`, so it must be in the `apache` group
+  (`usermod -aG`, then **restart**). A new download endpoint for organisms/ files: use `moop_send_file()`.
 - **php-fpm has `PrivateTmp`.** Anything exec'd from a web request gets its own `/tmp`,
   invisible from your shell. "It works in my terminal" proves nothing; pass an explicit
   temp/cache dir.
@@ -774,7 +781,8 @@ never from `site_config.php`):
    (This is about **separation**, not locking down `organisms/` — that tree is writable by
    design; see §11.)
 6. **Web-server security config** — deploy `docs/nginx/moop-security.conf` or
-   `docs/apache/moop-security.conf`. Not optional; see §11.
+   `docs/apache/moop-security.conf`. Not optional; see §11. On nginx, also `usermod -aG apache nginx` + restart
+   (nginx sends downloads; §11).
 7. **Protect and watch the server** — `sudo scripts/install_monitor.sh` (nginx; README Quick
    Start step 7). Security headers + enforced CSP (`docs/nginx/moop-headers.conf`, skipped if
    nginx already sets them), rate limits + robots.txt, and the System Monitor's root collector,

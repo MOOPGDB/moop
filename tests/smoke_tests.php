@@ -6264,6 +6264,37 @@ ok(count(moop_clade_merge_bridged([$_bent('A', ['n1'], [], '1'), $_bent('B', ['n
    'different orthologs: separate blocks (the difference is real)');
 ok(substr_count(moop_clade_homologs_tsv(['clades' => $_mg]), "\n") === 1 + 4, 'the download keeps one row per pair (2 genes x 2 orthologs)');
 
+group('Downloads sent by nginx: only files nginx can read (lib/send_file.php)');
+require_once "$BASE/lib/send_file.php";
+$_sf = sys_get_temp_dir() . '/moop_sf_' . bin2hex(random_bytes(4));
+mkdir("$_sf/organisms/Org/.older_versions/gs", 0755, true);
+$_org = realpath("$_sf/organisms");
+foreach (["$_org/Org", "$_org/Org/.older_versions", "$_org/Org/.older_versions/gs"] as $_d) chmod($_d, 0755);   // umask may have trimmed mkdir's mode
+$_f   = "$_org/Org/.older_versions/gs/genes.gff";
+file_put_contents($_f, 'x');
+$_gid = filegroup($_f);
+chmod($_f, 0644);
+ok(moop_sendfile_nginx_can_read($_f, $_org, -1), 'world-readable file in traversable folders: nginx sends it');
+chmod($_f, 0660);
+ok(moop_sendfile_nginx_can_read($_f, $_org, $_gid), 'group-only file, nginx in that group (the proven gid): nginx sends it');
+ok(!moop_sendfile_nginx_can_read($_f, $_org, -1), 'group-only file, no proven group: PHP sends it');
+ok(!moop_sendfile_nginx_can_read($_f, $_org, $_gid + 1), 'group-only file of ANOTHER group: PHP sends it');
+chmod("$_org/Org/.older_versions", 0750);
+ok(moop_sendfile_nginx_can_read($_f, $_org, $_gid), 'a group-only folder on the way, same group: still nginx');
+chmod("$_org/Org/.older_versions", 0700);
+ok(!moop_sendfile_nginx_can_read($_f, $_org, $_gid), 'a folder nginx cannot cross: PHP sends it');
+chmod("$_org/Org/.older_versions", 0755);
+chmod($_f, 0600);
+ok(!moop_sendfile_nginx_can_read($_f, $_org, $_gid), 'an owner-only file: PHP sends it');
+$_want = '/organisms/Org/.older_versions/gs/a%20b.gff';
+ok(substr(moop_sendfile_internal_uri($_org, "$_org/Org/.older_versions/gs/a b.gff"), -strlen($_want)) === $_want,
+   'the internal address keeps the dot-folder and encodes each name');
+$_ss = $_SERVER['SERVER_SOFTWARE'] ?? null;
+$_SERVER['SERVER_SOFTWARE'] = 'Apache/2.4';
+ok(moop_sendfile_uri($_f) === null, 'not nginx: PHP always sends');
+if ($_ss === null) unset($_SERVER['SERVER_SOFTWARE']); else $_SERVER['SERVER_SOFTWARE'] = $_ss;
+exec('rm -rf ' . escapeshellarg($_sf));
+
 // ----------------------------------------------------------------------------
 echo "\n" . str_repeat('-', 60) . "\n";
 echo "Smoke tests: $PASS passed, $FAIL failed\n";

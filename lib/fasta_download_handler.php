@@ -24,6 +24,7 @@ $type = trim($_GET['type'] ?? '');
 include_once __DIR__ . '/../includes/config_init.php';
 include_once __DIR__ . '/../includes/access_control.php';
 include_once __DIR__ . '/moop_functions.php';
+require_once __DIR__ . '/send_file.php';
 
 // Get config
 $config = ConfigManager::getInstance();
@@ -141,44 +142,15 @@ $pattern_base = preg_replace('/\.(fa|fasta|faa|fna|txt|gz)$/i', '', $pattern);
 $pattern_ext  = ltrim(substr($pattern, strlen($pattern_base)), '.') ?: 'fa';
 $filename = moop_download_filename($type, [$organism, $assembly, $gene_set], $pattern_ext);
 
-// Get file size
-$file_size = filesize($fasta_file);
-
-// Send download headers
+// Send download headers. No Content-Length here: moop_send_file() sets it when PHP sends the file,
+// and nginx sets its own when it does (X-Accel-Redirect, 2026-12-16).
 header('Content-Type: application/octet-stream');
 header("Content-Disposition: attachment; filename=\"" . addcslashes($filename, '"\\') . "\"");
-header('Content-Length: ' . $file_size);
 header('Cache-Control: no-cache, no-store, must-revalidate');
 header('Pragma: no-cache');
 header('Expires: 0');
 
-// Stream the file.
-//
-// 🔴 CLOSE EVERY REMAINING OUTPUT BUFFER BEFORE STREAMING.
-//
-// Not the guard buffer from line 11 — that one is already discarded at line 35, and it is
-// still doing its job of keeping stray include whitespace out of the FASTA. The one left
-// open here is PHP's own: php.ini sets `output_buffering = 4096`, so every FPM request
-// begins inside an implicit buffer that no ob_end_clean() in this file had closed.
-//
-// readfile() writes into whatever buffer is open, so the ENTIRE file was accumulating in
-// memory before a byte reached the client. genome.fa for Anoura_caudifer is 2.2 GB against
-// memory_limit 128M: fatal, and the browser gets a bare 500. protein.aa.fa is 15 MB, fits
-// under the limit, and worked — which is why this presented as "genome downloads are
-// broken" rather than as a buffering bug. Reported 2026-08-04, and confirmed by A/B on this
-// hunk alone: with it 200, without it 500, restored 200.
-//
-// ob_end_clean() rather than ob_end_flush(): nothing legitimate is in that buffer at this
-// point, and flushing stray bytes ahead of a FASTA would corrupt it. Headers are unaffected
-// — header() queues them independently of the output buffer.
-// Access is decided. Release the session lock BEFORE streaming (2026-12-11): a slow or stalled
-// download otherwise holds the lock for as long as it runs, and every other request from that
-// visitor waits on it, each holding a php-fpm worker. On 2026-12-08 one visitor's FASTA
-// downloads held 11 of 50 workers for up to 5 hours this way. Same fix as api/download_zip.php.
-if (session_status() === PHP_SESSION_ACTIVE) session_write_close();
-while (ob_get_level() > 0) {
-    ob_end_clean();
-}
-readfile($fasta_file);
-exit;
-?>
+// Access is decided. moop_send_file() releases the session lock, closes every output buffer
+// (php.ini's implicit one held a whole 2.2 GB genome.fa in memory -> 500, 2026-08-04), then hands
+// the file to nginx when it is proven able, else streams it here. lib/send_file.php.
+moop_send_file(realpath($fasta_file));
