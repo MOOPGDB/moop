@@ -280,8 +280,15 @@ function moop_jbrowse_remote_file_status(string $uri, string $organism, string $
         return null;   // no signing key: cannot ask the tracks server
     }
     $ch = curl_init($signed);
-    curl_setopt_array($ch, [CURLOPT_RANGE => '0-0', CURLOPT_RETURNTRANSFER => true, CURLOPT_FOLLOWLOCATION => true,
-                            CURLOPT_MAXREDIRS => 3, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 15]);
+    // Never keep the body: a tracks.php older than 2026-12-16 answered bytes=0-0 with the WHOLE file
+    // (a 325 MB bigWig ran this out of memory). Stop after 1 KB; the status code is all we need.
+    $got = 0;
+    curl_setopt_array($ch, [CURLOPT_RANGE => '0-0', CURLOPT_FOLLOWLOCATION => true,
+                            CURLOPT_MAXREDIRS => 3, CURLOPT_CONNECTTIMEOUT => 5, CURLOPT_TIMEOUT => 15,
+                            CURLOPT_WRITEFUNCTION => function ($ch, $chunk) use (&$got) {
+                                $got += strlen($chunk);
+                                return $got > 1024 ? 0 : strlen($chunk);   // 0 = stop the transfer
+                            }]);
     curl_exec($ch);
     $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
     curl_close($ch);

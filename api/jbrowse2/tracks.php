@@ -155,7 +155,7 @@ if (!empty($range_header)) {
     // Parse range header: "bytes=0-1000"
     if (preg_match('/bytes=(\d+)-(\d*)/', $range_header, $matches)) {
         $start = (int)$matches[1];
-        $end = !empty($matches[2]) ? min((int)$matches[2], $file_size - 1) : $file_size - 1;
+        $end = ($matches[2] !== "") ? min((int)$matches[2], $file_size - 1) : $file_size - 1;   // not empty(): "0" is empty in PHP, so bytes=0-0 sent the WHOLE file (2026-12-16)
 
         // Validate range
         if ($start > $end || $start >= $file_size) {
