@@ -592,6 +592,18 @@ copy it: write the moop-notes `to_compute/` note first. Raise its `PRAGMA user_v
 test runs the REAL file and checks it against the search code (columns, `moop_fts_type_code()`,
 the stamp); CI also warns on any push where the file differs from compute's copy.
 
+**The rest of compute's schema: `scripts/sql/site_columns.tsv`** (2026-12-16) lists every table
+column of their `create_schema_sqlite.sql` the site's code names (whole-word match over tracked
+PHP/JS -- a deliberate superset). The list belongs to the SITE CODE: a line stays while the code
+names it, even if the schema lost it (else a rename would just regenerate away); the schema only
+suggests new lines and checks the list. GENERATED: `php scripts/sql/build_site_columns.php`, commit
+the result. CI fails if it is stale (exit 1: rerun) or if the site reads a column the schema lacks
+(exit 3: compute broke the contract and must restore it -- rerunning cannot clear it). **The site's
+list is the contract; compute's schema must satisfy it.** Compute's CI fails on a listed column their
+schema lacks, and `site-contract.yml` checks their live schema daily. A rename happens only if web
+agrees: web changes the code first, compute renames after. A NEW column: compute adds it to the schema first, then
+the site uses it and regenerates.
+
 **The JS suite exists because search behaviour lives in JavaScript.** Which input is usable
 and what gets highlighted in a results row are pure functions in `js/modules/search-terms.js`
 and `js/modules/shared-results-table.js`, and no PHP test can see them. It loads the real

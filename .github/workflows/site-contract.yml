@@ -1,0 +1,40 @@
+name: Site contract (compute schema)
+
+# The site's scripts/sql/site_columns.tsv is the contract: every column listed must exist in
+# compute's schema (MOOPGDB/moop-pipeline). ci.yml checks it only when THIS repo is pushed; this
+# runs daily so a rename on compute's side is caught within a day even if nobody touches the web
+# code. Exit 3 = compute broke the contract; exit 1 = our list is stale; 2 = fetch failed (warn).
+on:
+  schedule:
+    - cron: '17 6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v5
+
+      - name: Set up PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.0'   # match the production runtime (and ci.yml)
+          coverage: none
+
+      - name: Compute's schema has every column the site reads
+        run: |
+          set +e
+          php scripts/sql/build_site_columns.php --check
+          rc=$?
+          if [ "$rc" -eq 2 ]; then
+            echo "::warning::Could not fetch compute's schema; contract not checked today."
+            exit 0
+          fi
+          if [ "$rc" -eq 3 ]; then
+            echo "::error title=Compute broke the site contract::A column in scripts/sql/site_columns.tsv is missing from moop-pipeline's create_schema_sqlite.sql. Compute must restore it (write moop-notes to_compute/)."
+          fi
+          exit $rc

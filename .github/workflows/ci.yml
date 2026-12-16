@@ -84,6 +84,22 @@ jobs:
             diff /tmp/pipeline_fts.sql scripts/sql/build_fts_index.sql | head -40 || true
           fi
 
+      # scripts/sql/site_columns.tsv lists the columns of compute's schema the site reads;
+      # compute's CI fails on a listed column their schema lacks. Two failures here: exit 1 = the
+      # list no longer matches the code (rerun + commit); exit 3 = compute's schema breaks the
+      # contract (compute must restore the column -- rerunning cannot clear it; lines are sticky).
+      # Not being able to fetch compute's schema is only a warning.
+      - name: Site columns list is current
+        run: |
+          set +e
+          php scripts/sql/build_site_columns.php --check
+          rc=$?
+          if [ "$rc" -eq 2 ]; then
+            echo "::warning::Could not fetch compute's schema; site_columns.tsv not checked."
+            exit 0
+          fi
+          exit $rc
+
       # The primer tools (input parsing, product finding, the specificity rules) and the BLAST
       # alignment formatter's coordinate arithmetic. Pure functions, no binaries, no site data.
       # Both suites existed for months without CI running either (found 2026-10-29).
