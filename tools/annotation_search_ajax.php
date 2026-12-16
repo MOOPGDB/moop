@@ -205,6 +205,36 @@ if ($result_count === 0) {
     }
 }
 
+// Still nothing: the word may be a gene the genome browser has but the gene pages do not (non-coding,
+// pseudogene) -- say so, with a link to it. Reads whole coordinate files, so only when the page says
+// few organisms are searched (few=1, js/modules/annotation-search.js) (2026-12-16).
+$browser_only = [];
+if ($result_count === 0 && !$crosswalk_genes && ($_GET['few'] ?? '') === '1') {
+    require_once __DIR__ . '/../lib/gene_lookup.php';
+    $browser_only = moop_browser_only_hits($organism, $search_keywords, $scope_pairs);
+}
+
+// Still nothing, but the ID Translator knows the ID and why it reaches no gene (a model NCBI has since
+// dropped, a transcript that did not align): give that reason rather than a bare "No results".
+$not_linked = null;
+if ($result_count === 0 && !$crosswalk_genes && !$browser_only) {
+    require_once __DIR__ . '/../lib/crosswalk.php';
+    $term = trim(trim($search_keywords), '"\'');
+    if (isset(moop_crosswalk_sources()[$organism]) && $term !== '' && strlen($term) <= 100 && !preg_match('/\s/', $term)) {
+        $row = moop_crosswalk_unlinked($organism, [$term])[mb_strtolower($term)] ?? null;
+        if ($row) {
+            $not_linked = [
+                'reason'     => moop_crosswalk_unlinked_reason($row),
+                'translator' => moop_url('tools/crosswalk.php') . '?' . http_build_query(['organism' => $organism, 'ids' => $term]),
+                'browser_url' => (($row['seqid'] ?? '') !== '' && ($row['assembly'] ?? '') !== '' && $row['start'] !== null && moop_tool_on('genome_browser'))
+                    ? moop_url('jbrowse2.php') . '?' . http_build_query(['organism' => $organism, 'assembly' => $row['assembly'],
+                        'loc' => $row['seqid'] . ':' . (int) $row['start'] . '-' . (int) $row['end']])
+                    : null,
+            ];
+        }
+    }
+}
+
 echo json_encode([
     'organism' => $organism,
     'genus' => $organism_data_result['organism_info']['genus'] ?? '',
@@ -219,5 +249,7 @@ echo json_encode([
     // number baked into the JavaScript, which would go stale the moment an admin
     // changes it in Site Configuration.
     'results_limit' => $results_limit,
-    'crosswalk_genes' => $crosswalk_genes
+    'crosswalk_genes' => $crosswalk_genes,
+    'browser_only'    => $browser_only,
+    'not_linked'      => $not_linked
 ]);

@@ -46,6 +46,7 @@ class AnnotationSearch {
         this.allResults = [];
         this.zeroResultOrganisms = [];
         this.crosswalkHits = [];
+        this.otherHints = [];
         this.currentKeywords = '';
         this.cappedOrganisms = [];
         // null = no filter; [] = gene-only mode; [...] = specific sources
@@ -399,6 +400,7 @@ class AnnotationSearch {
         this.allResults = [];
         this.zeroResultOrganisms = [];
         this.crosswalkHits = [];
+        this.otherHints = [];
         this.warnings = [];
         this.cappedOrganisms = [];
         this.cancelled = false;
@@ -465,6 +467,9 @@ class AnnotationSearch {
                 quoted: quotedSearch ? '1' : '0',
                 ...this.config.extraAjaxParams
             };
+            // Few organisms searched: on no results the server may also look the word up in the genome
+            // browser's genes (reads whole coordinate files, so not for a search across every organism).
+            if (this.organismsInScope().length <= 3) ajaxData.few = '1';
             if (this.selectedSources !== null) {
                 if (this.selectedSources.length === 0) {
                     // Explicit "no annotation sources" — search gene fields only
@@ -499,6 +504,12 @@ class AnnotationSearch {
                         // An ID the organism's crosswalk maps to a gene (tools/annotation_search_ajax.php).
                         if (data.crosswalk_genes && data.crosswalk_genes.length > 0) {
                             this.crosswalkHits.push({ genus: data.genus || '', species: data.species || '', genes: data.crosswalk_genes });
+                        }
+                        // A gene of the genome browser with no gene page (non-coding), or an ID the ID
+                        // Translator knows but cannot link to a gene -- said instead of a bare "No results".
+                        if ((data.browser_only && data.browser_only.length > 0) || data.not_linked) {
+                            this.otherHints.push({ genus: data.genus || '', species: data.species || '',
+                                                   browserOnly: data.browser_only || [], notLinked: data.not_linked || null });
                         }
                     }
                     // A capped response's warning IS the cap; the one cap message below says
@@ -634,9 +645,35 @@ class AnnotationSearch {
             crosswalkHtml += '</div>';
         }
 
+        // Explained misses (2026-12-16): five of six zebrafish IDs a visitor found nothing for were
+        // lncRNA / pseudogenes in our own gene set, and one a model NCBI had dropped.
+        let hintsHtml = '';
+        const term = `<strong>${escapeHtml(this.currentKeywords || '')}</strong>`;
+        this.otherHints.forEach((item) => {
+            const org = `<em>${escapeHtml((item.genus + ' ' + item.species).trim())}</em>`;
+            if (item.browserOnly.length > 0) {
+                hintsHtml += '<div class="alert alert-info mb-3"><i class="fa fa-info-circle me-1" aria-hidden="true"></i>'
+                    + moopTm('%1$s is a gene of %2$s with no gene page: it is in the genome browser only.', term, org)
+                    + ' ' + moopTh('Gene pages are made for protein-coding genes; non-coding genes (such as lncRNA, tRNA and rRNA genes) and pseudogenes are in the genome browser only.')
+                    + item.browserOnly.map(b => '<div class="ms-4 mt-1">'
+                        + `<span class="text-muted small">${escapeHtml(b.assembly)} / ${escapeHtml(b.gene_set)}: ${escapeHtml(b.chr)}:${Number(b.start).toLocaleString()}&ndash;${Number(b.end).toLocaleString()}</span>`
+                        + (b.browser_url ? ` <a class="ms-2" href="${escapeHtml(b.browser_url)}"><i class="fa fa-dna me-1" aria-hidden="true"></i>${moopTh('View in the genome browser')}</a>` : '')
+                        + '</div>').join('')
+                    + '</div>';
+            } else if (item.notLinked) {
+                const n = item.notLinked;
+                hintsHtml += '<div class="alert alert-info mb-3"><i class="fa fa-exchange-alt me-1" aria-hidden="true"></i>'
+                    + moopTm('%1$s is known to the ID Translator for %2$s, but is not linked to a gene on this site.', term, org)
+                    + ` ${escapeHtml(n.reason)}<div class="ms-4 mt-1">`
+                    + `<a href="${escapeHtml(n.translator)}"><i class="fa fa-language me-1" aria-hidden="true"></i>${moopTh('Open in the ID Translator')}</a>`
+                    + (n.browser_url ? ` <a class="ms-3" href="${escapeHtml(n.browser_url)}"><i class="fa fa-map-marker-alt me-1" aria-hidden="true"></i>${moopTh('See where it aligns in the genome browser')}</a>` : '')
+                    + '</div></div>';
+            }
+        });
+
         if (this.allResults.length === 0) {
             this.reportMiss();
-            $('#searchProgress').html(capMessageHtml + warningsHtml + (crosswalkHtml
+            $('#searchProgress').html(capMessageHtml + warningsHtml + ((crosswalkHtml + hintsHtml)
                 || '<div class="alert alert-warning">No results found. Try different search terms.</div>'));
         } else {
             // Count RESULTS (transcripts / genes), as the summary table and its badge do -- the rows

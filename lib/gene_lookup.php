@@ -99,3 +99,56 @@ function moop_gene_lookup(string $organism, string $id, string $assembly = '', s
         'ancestor_uniquename' => $ancestor_uniquename,
     ];
 }
+
+// A gene that is in the genome browser but has no gene page: the non-coding genes (lncRNA, tRNA,
+// rRNA...) are in genes.gff and JBrowse only, by design -- ~190k of 2.5M on 2026-11-24. JBrowse's
+// "Open gene page" link (moop_jbrowse_gene_page_details()) names organism, assembly and gene set,
+// so look the ID up in that gene set's feature_coords.tsv (written from the GFF). Only for a gene
+// set this visitor may open, so the message never confirms a hidden gene exists.
+// Returns [chr, start, end, browser_url|null] or null.
+function moop_gene_browser_only(string $organism, string $assembly, string $gene_set, string $id): ?array {
+    if ($organism === '' || $assembly === '' || $gene_set === '' || $id === '') return null;
+    require_once __DIR__ . '/jbrowse/config_functions.php';
+    require_once __DIR__ . '/feature_coords.php';
+    // The access list holds only real names, so this is also the path check.
+    if (!moop_jbrowse_can_open_gene_set($organism, $assembly, $gene_set)) return null;
+    $dir = ConfigManager::getInstance()->getPath('organism_data') . "/$organism/$assembly/$gene_set";
+    $row = moop_feature_coords_find($dir, $id);
+    if (!$row) return null;
+    $url = moop_tool_on('genome_browser')
+        ? moop_url('jbrowse2.php') . '?' . http_build_query([
+            'organism' => $organism, 'assembly' => $assembly,
+            'loc' => $row['chr'] . ':' . $row['start'] . '-' . $row['end']])
+        : null;
+    return ['chr' => $row['chr'], 'start' => $row['start'], 'end' => $row['end'], 'browser_url' => $url];
+}
+
+/**
+ * A search word that found nothing may be a gene of the genome browser with no gene page (a lncRNA, a
+ * pseudogene...): look it up in each gene set the visitor may open, as the gene page does for a missing
+ * ID (moop_gene_browser_only). Only one ID-like word (no spaces, has a digit), and at most $max gene
+ * sets: each miss reads the gene set's whole feature_coords.tsv (~0.2 s for zebrafish's 146 MB), so the
+ * search page asks only when few organisms are searched (2026-12-16: a visitor searched six zebrafish
+ * IDs on the organism page and got "No results"; five were non-coding genes in our own gene set).
+ *
+ * @param list<array{assembly:string,gene_set:string}> $pairs  the gene sets searched; [] = all the
+ *        visitor may see in this organism
+ * @return list<array{assembly:string,gene_set:string,chr:string,start:int,end:int,browser_url:?string}>
+ */
+function moop_browser_only_hits(string $organism, string $term, array $pairs = [], int $max = 6): array {
+    $term = trim(trim($term), '"\'');
+    if (strlen($term) < 3 || strlen($term) > 100 || preg_match('/\s/', $term) || !preg_match('/\d/', $term)) return [];
+    if (!$pairs) {
+        foreach (getAccessibleGeneSets($organism) as $by_org) {
+            foreach ($by_org[$organism] ?? [] as $s) {
+                if (($s['genome_accession'] ?? '') !== '') $pairs[] = ['assembly' => (string) $s['genome_accession'], 'gene_set' => (string) $s['gene_set']];
+            }
+        }
+    }
+    $out = [];
+    foreach (array_slice($pairs, 0, $max) as $p) {
+        $hit = moop_gene_browser_only($organism, (string) $p['assembly'], (string) $p['gene_set'], $term);
+        if ($hit) $out[] = ['assembly' => (string) $p['assembly'], 'gene_set' => (string) $p['gene_set']] + $hit;
+    }
+    return $out;
+}
