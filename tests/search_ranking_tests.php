@@ -38,6 +38,11 @@ require_once "$BASE/lib/functions_database.php";   // moop_annotation_date_expr(
 require_once "$BASE/lib/functions_json.php";       // loadJsonFile(), used by the curated type order
 require_once "$BASE/lib/database_queries.php";
 
+// The search index script the site owns (compute's pipeline keeps a byte-identical twin).
+const FTS_SQL = __DIR__ . '/../scripts/sql/build_fts_index.sql';
+// Its PRAGMA user_version stamp. Raise BOTH together when the index layout changes, and tell compute.
+const FTS_VERSION = 1;
+
 $PASS = 0; $FAIL = 0; $FAILURES = [];
 function group($name) { echo "\n== $name ==\n"; }
 function ok($cond, $label) {
@@ -95,30 +100,28 @@ function build_fixture(array $genes, $with_type_code) {
         }
     }
 
-    $cols = $with_type_code
-        ? "feature_name, feature_description, annotation_description, annotation_accession, annotation_type_code"
-        : "feature_name, feature_description, annotation_description, annotation_accession";
-    $db->exec("CREATE VIRTUAL TABLE feature_annotation_search USING fts5($cols,
-                   content='', tokenize='porter unicode61')");
-    $sel = $with_type_code
-        ? "fa.feature_annotation_id, f.feature_name, f.feature_description, a.annotation_description,
-           a.annotation_accession,
-           'atype' || lower(replace(replace(replace(ans.annotation_type,' ',''),'-',''),'_','')) || 'z'"
-        : "fa.feature_annotation_id, f.feature_name, f.feature_description, a.annotation_description,
-           a.annotation_accession";
-    $into = $with_type_code
-        ? "rowid, feature_name, feature_description, annotation_description, annotation_accession, annotation_type_code"
-        : "rowid, feature_name, feature_description, annotation_description, annotation_accession";
-    $db->exec("INSERT INTO feature_annotation_search($into)
-               SELECT $sel FROM feature_annotation fa
-               JOIN feature f ON f.feature_id = fa.feature_id
-               JOIN annotation a ON a.annotation_id = fa.annotation_id
-               JOIN annotation_source ans ON ans.annotation_source_id = a.annotation_source_id");
-
-    $db->exec("CREATE VIRTUAL TABLE feature_search USING fts5(feature_name, feature_description,
-                   content='', tokenize='porter unicode61')");
-    $db->exec("INSERT INTO feature_search(rowid, feature_name, feature_description)
-               SELECT feature_id, feature_name, feature_description FROM feature");
+    if ($with_type_code) {
+        // The REAL index script -- the same file compute's builds must match byte for byte
+        // (scripts/sql/build_fts_index.sql). A hand-made copy here could drift from it unseen.
+        $db->exec(file_get_contents(FTS_SQL));
+    } else {
+        // The OLD layout (before annotation_type_code, 2026-07-31): kept so the bm25 fallback
+        // for not-yet-rebuilt databases stays tested.
+        $db->exec("CREATE VIRTUAL TABLE feature_annotation_search USING fts5(feature_name,
+                       feature_description, annotation_description, annotation_accession,
+                       content='', tokenize='porter unicode61')");
+        $db->exec("INSERT INTO feature_annotation_search(rowid, feature_name, feature_description,
+                       annotation_description, annotation_accession)
+                   SELECT fa.feature_annotation_id, f.feature_name, f.feature_description,
+                          a.annotation_description, a.annotation_accession
+                   FROM feature_annotation fa
+                   JOIN feature f ON f.feature_id = fa.feature_id
+                   JOIN annotation a ON a.annotation_id = fa.annotation_id");
+        $db->exec("CREATE VIRTUAL TABLE feature_search USING fts5(feature_name, feature_description,
+                       content='', tokenize='porter unicode61')");
+        $db->exec("INSERT INTO feature_search(rowid, feature_name, feature_description)
+                   SELECT feature_id, feature_name, feature_description FROM feature");
+    }
     $db = null;
     return $path;
 }
@@ -277,6 +280,71 @@ group('what matches — which inputs are searched at all');
 ok(moop_search_input_is_usable('AR', false), 'a two-letter gene symbol is searchable (AR, C3, F8)');
 ok(!moop_search_input_is_usable('a', false), 'a single letter is refused, not run against every record');
 ok(!moop_search_input_is_usable('!!', false), 'punctuation alone is refused');
+
+
+// =======================================================================================
+// INDEX FORMAT -- scripts/sql/build_fts_index.sql and the search code must agree.
+// Compute builds every organism.sqlite with a twin of that file (their builds stop if the
+// twin differs), so this is where a change to EITHER side gets caught: the columns the
+// queries read, the type token moop_fts_type_code() must reproduce, and the version stamp.
+// =======================================================================================
+group('index format -- build_fts_index.sql matches the search code');
+$fmt_types = ['Orthologs', 'Homologs', 'RBBH_Homolog', 'Gene Ontology', 'Signal-P', 'ProtNLM'];
+$fpath = tempnam(sys_get_temp_dir(), 'moop_fmt_') . '.sqlite';
+$fdb = new PDO('sqlite:' . $fpath);
+$fdb->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+$fdb->exec("CREATE TABLE feature (feature_id INTEGER PRIMARY KEY, feature_uniquename TEXT, feature_name TEXT,
+                                  feature_description TEXT, feature_type TEXT, organism_id INTEGER, gene_set_id INTEGER)");
+$fdb->exec("CREATE TABLE annotation_source (annotation_source_id INTEGER PRIMARY KEY, annotation_source_name TEXT,
+                                  annotation_type TEXT, annotation_date DATE)");
+$fdb->exec("CREATE TABLE annotation (annotation_id INTEGER PRIMARY KEY, annotation_source_id INTEGER,
+                                  annotation_accession TEXT, annotation_description TEXT)");
+$fdb->exec("CREATE TABLE feature_annotation (feature_annotation_id INTEGER PRIMARY KEY, feature_id INTEGER,
+                                  annotation_id INTEGER, score REAL)");
+$fdb->exec("INSERT INTO feature VALUES (1,'G1','GENE1','first gene','mRNA',1,1), (2,'G2','GENE2','','mRNA',1,1),
+                                       (3,'G3','GENE3','no annotations','mRNA',1,1)");
+foreach ($fmt_types as $i => $t) {       // type i: one annotation on G1, i+1 more on G2 -> distinct counts
+    $sid = $i + 1;
+    $fdb->prepare("INSERT INTO annotation_source VALUES (?,?,?,'2026-01-01')")->execute([$sid, "src$sid", $t]);
+    for ($k = 0; $k <= $i + 1; $k++) {
+        $fdb->prepare("INSERT INTO annotation (annotation_source_id, annotation_accession, annotation_description)
+                       VALUES (?,?,?)")->execute([$sid, "A$sid.$k", "annotation $k of $t"]);
+        $aid = $fdb->lastInsertId();
+        $fdb->prepare("INSERT INTO feature_annotation (feature_id, annotation_id) VALUES (?,?)")
+            ->execute([$k === 0 ? 1 : 2, $aid]);
+    }
+}
+$built = true;
+try { $fdb->exec(file_get_contents(FTS_SQL)); } catch (Throwable $e) { $built = false; echo "    " . $e->getMessage() . "\n"; }
+ok($built, 'scripts/sql/build_fts_index.sql runs on a database with the loader\'s tables');
+$cols = function ($table) use ($fdb) {
+    $st = $fdb->query("SELECT * FROM $table LIMIT 0");
+    $out = [];
+    for ($i = 0; $i < $st->columnCount(); $i++) $out[] = $st->getColumnMeta($i)['name'];
+    return $out;
+};
+ok($cols('feature_annotation_search') === ['feature_name', 'feature_description', 'annotation_description',
+                                            'annotation_accession', 'annotation_type_code'],
+   'feature_annotation_search has the columns searchFeaturesAndAnnotations() reads, in order');
+ok($cols('feature_search') === ['feature_name', 'feature_description'],
+   'feature_search has the columns searchFeaturesByNameDescription() reads');
+$n = fn($sql) => (int)$fdb->query($sql)->fetchColumn();
+ok($n("SELECT count(*) FROM feature_annotation_search") === $n("SELECT count(*) FROM feature_annotation"),
+   'one annotation-search row per feature_annotation row');
+ok($n("SELECT count(*) FROM feature_search") === 3, 'every feature is in feature_search, unannotated ones too');
+foreach ($fmt_types as $t) {
+    $want = $n("SELECT count(*) FROM feature_annotation fa JOIN annotation a USING (annotation_id)
+                JOIN annotation_source s USING (annotation_source_id) WHERE s.annotation_type = " . $fdb->quote($t));
+    $st = $fdb->prepare("SELECT count(*) FROM feature_annotation_search WHERE annotation_type_code MATCH ?");
+    $st->execute([moop_fts_type_code($t)]);
+    $got = (int)$st->fetchColumn();
+    ok($got === $want, "moop_fts_type_code('$t') finds exactly that type's $want rows in the index (got $got)");
+}
+ok($n("PRAGMA user_version") === FTS_VERSION,
+   'the script stamps PRAGMA user_version = ' . FTS_VERSION . ' (raise both together; tell compute)');
+$fdb = null;
+ok(moop_fts_has_type_column($fpath), 'moop_fts_has_type_column() sees the type column, so the quota pool is used');
+@unlink($fpath);
 
 // ---------------------------------------------------------------------------------------
 echo "\n" . str_repeat('-', 60) . "\n";

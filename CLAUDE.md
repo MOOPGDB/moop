@@ -585,8 +585,12 @@ https://github.com/MOOPGDB (moop-pipeline, moop-expression, ...), and their test
 the file-scope trap check, gene naming end to end, the expression tests) run in THOSE repos'
 CI. The one file the site still needs from the pipeline, `build_fts_index.sql`, has its own
 copy here: `scripts/sql/build_fts_index.sql` -- the site owns it (`scripts/rebuild_fts_indexes.sh`
-reads it) and moop-pipeline keeps an exact twin. Change it here first and tell compute; raise
-its `PRAGMA user_version` stamp when the index layout changes.
+reads it) and moop-pipeline keeps an exact twin. **Compute's builds compare their twin with this
+file and STOP when it differs** (since 2026-12-16), so a pushed change halts every build until they
+copy it: write the moop-notes `to_compute/` note first. Raise its `PRAGMA user_version` stamp and
+`FTS_VERSION` in `tests/search_ranking_tests.php` together when the index layout changes. That
+test runs the REAL file and checks it against the search code (columns, `moop_fts_type_code()`,
+the stamp); CI also warns on any push where the file differs from compute's copy.
 
 **The JS suite exists because search behaviour lives in JavaScript.** Which input is usable
 and what gets highlighted in a results row are pure functions in `js/modules/search-terms.js`

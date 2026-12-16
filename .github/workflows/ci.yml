@@ -69,6 +69,21 @@ jobs:
           VALIDATE_CONFIG: 'false'
         run: php tests/search_ranking_tests.php
 
+      # A REMINDER, never a failure: compute's builds use a twin of scripts/sql/build_fts_index.sql
+      # (MOOPGDB/moop-pipeline, data_loaders/) and stop when it differs from ours. If this push
+      # changed our copy, say so loudly so compute gets told (moop-notes to_compute/).
+      - name: Search index SQL still matches compute's copy
+        run: |
+          url=https://raw.githubusercontent.com/MOOPGDB/moop-pipeline/main/data_loaders/build_fts_index.sql
+          if ! curl -sfL --retry 3 -o /tmp/pipeline_fts.sql "$url"; then
+            echo "::warning::Could not fetch compute's build_fts_index.sql to compare ($url)"
+          elif cmp -s /tmp/pipeline_fts.sql scripts/sql/build_fts_index.sql; then
+            echo "Identical to moop-pipeline's copy."
+          else
+            echo "::warning title=Search index SQL changed::scripts/sql/build_fts_index.sql differs from moop-pipeline's copy. Compute's builds STOP until they copy it: write a note in moop-notes to_compute/ (and raise PRAGMA user_version + FTS_VERSION in tests/search_ranking_tests.php if the layout changed)."
+            diff /tmp/pipeline_fts.sql scripts/sql/build_fts_index.sql | head -40 || true
+          fi
+
       # The primer tools (input parsing, product finding, the specificity rules) and the BLAST
       # alignment formatter's coordinate arithmetic. Pure functions, no binaries, no site data.
       # Both suites existed for months without CI running either (found 2026-10-29).
