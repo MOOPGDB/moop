@@ -20,7 +20,7 @@ data, settings and look.
 | Settings | `config/site_config.php` (defaults) + `config_editable.json` (Admin -> Site Configuration), read through `ConfigManager` | `current/admin/CONFIG_GUIDE.md` |
 | Access | public / inside the institute (by address) / collaborator / admin; gene-set visibility in `metadata/organism_assembly_groups.json` | `current/admin/PERMISSIONS_GUIDE.md`, `current/admin/SECURITY_GUIDE.md` |
 | Organism data | `organisms/<organism>/<assembly>/<gene set>/` + one read-only SQLite database per organism | `ORGANISM_SIDE_FILES.md`, `CROSSWALK_FORMAT.md`, `CLADE_HOMOLOGS_FORMAT.md` |
-| The database load | the pipeline in `config/build_and_load_db/` (compute side; the web never writes the databases) | that folder's README |
+| The database load | the pipeline in [MOOPGDB/moop-pipeline](https://github.com/MOOPGDB/moop-pipeline) (compute side; the web never writes the databases) | that repo's README |
 | Genome browser | JBrowse 2 (read-only app in `jbrowse2/`), track configs built per assembly, files on the tracks server behind signed tokens | `JBrowse2/README.md` |
 | BLAST and primers | queued BLAST (`lib/blast_queue.php`), Primer Maker (Primer3), Primer BLAST | `current/features/BLAST_FLOW_CHART.md`, `BLAST_LINKOUTS.md` |
 | Ontologies | PLANA, BSPO, ECO, GO built into cache databases | `ONTOLOGIES.md` |

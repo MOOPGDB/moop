@@ -40,7 +40,7 @@ const MOOP_BIG_GENE_TRANSCRIPTS = 50;
  * SQLite 3.42+ has a built-in CYCLE clause; this deployment is on 3.34.1, which
  * does not, hence the manual counter.
  *
- * @see config/build_and_load_db/data_loaders/load_genes_sqlite.pl
+ * @see https://github.com/MOOPGDB/moop-pipeline/blob/main/data_loaders/load_genes_sqlite.pl
  */
 if (!defined('MOOP_HIERARCHY_MAX_DEPTH')) {
     define('MOOP_HIERARCHY_MAX_DEPTH', 20);

@@ -5,7 +5,7 @@ ESTs, gene symbols) to **reference genes**. MOOP uses it for gene links in PAGE 
 known as" on gene pages, and the Rosetta Stone tool (`lib/crosswalk.php`). Pages open it
 read-only.
 
-**Who builds it:** normally the compute pipeline (a script in `config/build_and_load_db/`), and
+**Who builds it:** normally the compute pipeline (a script in [moop-pipeline](https://github.com/MOOPGDB/moop-pipeline)), and
 `copy2moop` ships it next to `organism.sqlite` — the raw mapping files never need to be on the
 web server. `scripts/build_crosswalk.php` builds the same file from a local folder (tests, or a
 site without a compute pipeline). Both must produce exactly this format.

@@ -7,7 +7,7 @@
  * the gene page; a visitor meets the raw tag in downloads and in the API. The key itself is
  * moop_naming_tag_key() (lib/functions_display.php), the same copy llms.php prints for AI
  * assistants. The rules and the Strong / Moderate / Weak words below follow the naming script,
- * config/build_and_load_db/analysis_parsers/assign_gene_names_v2.pl (the steps; sub relationship
+ * https://github.com/MOOPGDB/moop-pipeline/blob/main/analysis_parsers/assign_gene_names_v2.pl (the steps; sub relationship
  * and the comment above it) -- compute side's; if a step changes there, change this page.
  *
  * Available: $config, $siteTitle

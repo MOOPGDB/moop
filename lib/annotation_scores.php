@@ -30,7 +30,7 @@
  *          "Domains -> E-value" above "ProSiteProfiles -> profile score" would have silently
  *          made every ProSite score read as an E-value.
  *
- * Where each default kind comes from in the pipeline (config/build_and_load_db/analysis_parsers/):
+ * Where each default kind comes from in the pipeline (MOOPGDB/moop-pipeline, analysis_parsers/):
  *   E-values: DIAMOND, MMseqs2, EggNOG, InterProScan member databases; profile scores:
  *   InterProScan ProSiteProfiles/Hamap (column 9); SignalP SP(Sec/SPI) probability; ProtNLM
  *   prediction score; DeepTMHMM segment count; OMA relationship (OmaHogOrthologs.pm

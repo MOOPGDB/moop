@@ -154,23 +154,14 @@ return [
 
 ---
 
-### 4. build_and_load_db/ - Database Setup Scripts
+### 4. Database build scripts -- not in this folder any more
 
-**Purpose:** Scripts for creating and populating organism databases
-
-**Contains:**
-- `create_schema_sqlite.sql` - SQLite schema definition
-- `load_genes_sqlite.pl` - Perl script to import gene data
-- `load_annotations_sqlite.pl` - Perl script to load annotations
-- `setup_new_db_and_load_data_fast_per_org.sh` - Bash orchestration script
-
-**When used:**
-- Setting up a new organism
-- Importing genome data
-- Loading annotation data
-- One-time database initialization
-
-**Not used during normal operations** - only during setup/administration
+The scripts that build and load each organism's `organism.sqlite` (schema, gene and annotation
+loaders, the analysis parsers) moved to their own repository,
+[MOOPGDB/moop-pipeline](https://github.com/MOOPGDB/moop-pipeline), on 2026-12-16, with the other
+compute tools (expression, OMA, OrthoFinder, Rosetta Stone) in their own MOOPGDB repos. The
+website only reads the databases. The one pipeline file the site uses itself,
+`build_fts_index.sql` (the search index), has its own copy in `scripts/sql/`.
 
 ---
 
@@ -374,11 +365,6 @@ config/
 ├── site_config.php                  # Default configuration
 ├── config_editable.json             # Editable overrides (auto-created)
 ├── tools_config.php                 # Tool registry
-├── build_and_load_db/               # Database setup scripts
-│   ├── create_schema_sqlite.sql     # Schema
-│   ├── load_genes_sqlite.pl       # Gene import
-│   ├── load_annotations_sqlite.pl     # Annotation import
-│   └── setup_new_db_and_load_data_fast_per_org.sh # Setup script
 └── README.md                        # This file
 
 includes/

@@ -580,27 +580,14 @@ testVersion 8.0-8.3, installed in a temp dir — never a repo dependency). Depre
 recorded on the LIVE site by `includes/deprecation_log.php` into `logs/deprecations/` (this host's
 error_reporting hides them) and listed on the dashboard's PHP Version card.
 
-**The build pipeline (Perl) has its own CI job** — run these before committing pipeline changes:
-
-```bash
-perl config/build_and_load_db/tests/check_perl_file_scope.pl   # the file-scope assignment trap
-perl config/build_and_load_db/tests/naming_end_to_end.pl       # gene naming, one gene per rule
-```
-
-⚠️ **The Perl file-scope trap.** `my %TABLE = (...)` at file level is *declared* at compile time
-but *assigned* only when execution reaches its line. If the script's work runs above it, a sub
-reads `%TABLE` **empty** — no error under `use strict`, no warning, plausible output. It broke
-gene naming silently three times on 2026-09-25 (OMA pair ranks; InterPro E-values, so the
-"best" domain was picked by accession). The fix is the layout: constants and shared state at
-file level, all work in `sub main`, and `main();` as the **last line** —
-`assign_gene_names_v2.pl`, `load_annotations_sqlite.pl`, `geneset_config.pl` and
-`strip_id_prefix.pl` use it. `check_perl_file_scope.pl` fails CI if any pipeline script assigns
-a file-level variable after work has started and a sub reads it.
-
-`naming_end_to_end.pl` builds a made-up gene set in which each gene hits exactly one naming rule
-and asserts the exact names, provenance and closest genes. It was proven against both silent
-bugs (red on the broken versions, green on the fixed code) — keep it that way when a rule
-changes.
+**The build pipeline is not in this repo** (since 2026-12-16). The Perl pipeline, expression,
+OMA, OrthoFinder and Rosetta Stone code moved to their own repos under
+https://github.com/MOOPGDB (moop-pipeline, moop-expression, ...), and their tests (`perl -c`,
+the file-scope trap check, gene naming end to end, the expression tests) run in THOSE repos'
+CI. The one file the site still needs from the pipeline, `build_fts_index.sql`, has its own
+copy here: `scripts/sql/build_fts_index.sql` -- the site owns it (`scripts/rebuild_fts_indexes.sh`
+reads it) and moop-pipeline keeps an exact twin. Change it here first and tell compute; raise
+its `PRAGMA user_version` stamp when the index layout changes.
 
 **The JS suite exists because search behaviour lives in JavaScript.** Which input is usable
 and what gets highlighted in a results row are pure functions in `js/modules/search-terms.js`

@@ -798,7 +798,7 @@ function moop_strip_naming_tag(string $text): string
  * What each part of a naming tag means -- the ONE copy, read by the help topic
  * (tools/pages/help/gene-names.php) and the agent guide (llms.php), so the two cannot drift.
  *
- * Source: the naming script itself, config/build_and_load_db/analysis_parsers/assign_gene_names_v2.pl
+ * Source: the naming script itself, https://github.com/MOOPGDB/moop-pipeline/blob/main/analysis_parsers/assign_gene_names_v2.pl
  * (sub tagged and its comment block, oma_support(), relationship_tag(), swissprot_name(); compute
  * side owns it), with notes/GENE_NAMING_METHODS.md "Evidence tags". Checked against every gene
  * description in every organism.sqlite on 2026-11-24: 1.67M tagged genes, none with a code missing

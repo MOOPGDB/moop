@@ -44,7 +44,7 @@ organisms/.clades/<clade>/homologs.sqlite        e.g. organisms/.clades/planaria
 - The folder starts with a dot **on purpose**: everything that lists organisms skips dot-folders
   (`.retired`, `.cache`). A `_clades/` would show up as an organism.
 - nginx already denies `organisms/` to the web; pages open the file read-only.
-- **Who builds it:** compute (a script in `config/build_and_load_db/`); `copy2moop` ships it. Build to a
+- **Who builds it:** compute (a script in [moop-pipeline](https://github.com/MOOPGDB/moop-pipeline)); `copy2moop` ships it. Build to a
   temporary name and rename into place only when complete and `PRAGMA integrity_check` = `ok`.
 
 ## Schema

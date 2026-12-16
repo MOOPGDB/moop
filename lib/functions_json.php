@@ -299,7 +299,7 @@ function moop_annotation_type_label(string $type): string {
  * A source name as a visitor reads it: the OMA reference species' UniProt codes written out --
  * "OMA HOG orthologs (NEMVE)" -> "OMA HOG orthologs (Nematostella vectensis, NEMVE)". Visible text
  * only; the stored name stays the value everywhere. The 10 species are OMA's fixed reference set
- * (config/oma/OMA_SET_AND_NAMING.md); a code not listed here is left as it is.
+ * (https://github.com/MOOPGDB/moop-oma/blob/main/OMA_SET_AND_NAMING.md); a code not listed here is left as it is.
  */
 function moop_annotation_source_label(string $source): string {
     static $species = [
