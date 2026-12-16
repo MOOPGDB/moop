@@ -6,7 +6,7 @@ it points to, so this page has little to go stale. The 2,658-line version it rep
 
 ## What it is
 
-MOOP (Multi-Organism Omics Platform) is a PHP web application for genome assemblies, gene sets,
+MOOP (Many Organisms One Platform) is a PHP web application for genome assemblies, gene sets,
 genes and their annotations across many organisms, with a genome browser (JBrowse 2), BLAST,
 primer design and checking, expression and image data, and admin-written content pages. One code
 base runs several sites on this host (SIMRbase, Cutting Class, Planosphere), each with its own

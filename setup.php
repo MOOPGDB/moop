@@ -667,7 +667,7 @@ $siteName = $config['site'] ?? 'moop';
     <div class="card shadow-sm mb-4">
         <div class="card-body text-center">
             <h2 class="mb-1">MOOP Setup Wizard</h2>
-            <p class="text-muted mb-0">Multi-Organism Omics Platform &mdash; First-Time Setup</p>
+            <p class="text-muted mb-0">Many Organisms One Platform &mdash; First-Time Setup</p>
         </div>
     </div>
 

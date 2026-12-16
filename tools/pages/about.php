@@ -95,7 +95,7 @@ $credit_list = function (array $rows): string {
           <div class="mb-4">
             <h5 class="fw-semibold text-dark mb-2"><?= t('What is MOOP?') ?></h5>
             <p class="text-muted">
-              <?= t_markup('%s (Multi-Organism Omics Platform) is the software that runs this site. It shows genome assemblies, genes, transcripts and their functional annotations for many organisms side by side, and connects them to a genome browser, BLAST and other tools.', '<strong>MOOP</strong>') . "\n" ?>
+              <?= t_markup('%s (Many Organisms One Platform) is the software that runs this site. It shows genome assemblies, genes, transcripts and their functional annotations for many organisms side by side, and connects them to a genome browser, BLAST and other tools.', '<strong>MOOP</strong>') . "\n" ?>
             </p>
             <p class="text-muted">
               <?= t('Sofia Robb built MOOP from scratch at the Stowers Institute for Medical Research. The same software runs several sites, each with its own organisms and its own look.') . "\n" ?>

@@ -1,7 +1,7 @@
 cff-version: 1.2.0
 message: "If you use MOOP, please cite it using the metadata below."
 type: software
-title: "MOOP: Multi-Organism Omics Platform"
+title: "MOOP: Many Organisms One Platform"
 abstract: >-
   A web application for exploring genome assemblies, gene sets and functional
   annotations across many organisms, with annotation search, BLAST, sequence

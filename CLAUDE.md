@@ -17,7 +17,7 @@ just code that is broken.
 
 ## What This Project Is
 
-**MOOP** (Multi-Organism Omics Platform) is a PHP web application for displaying
+**MOOP** (Many Organisms One Platform) is a PHP web application for displaying
 genome assemblies, genes, mRNAs, and functional annotations across multiple
 organisms. It integrates with **JBrowse2** (genome browser) and **Galaxy**
 (bioinformatics workflows). Access to data is controlled: not all organisms or
