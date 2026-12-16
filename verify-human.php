@@ -2,7 +2,7 @@
 /**
  * Human check (Cloudflare Turnstile) — the page access_control.php sends anonymous visitors
  * to, once per browser session, when Turnstile is enabled. Logic: lib/human_check.php.
- * Plan: notes/BOT_PROTECTION_PLAN.md.
+ * Plan: docs/security/BOT_PROTECTION.md.
  *
  * NOT dead code even when Turnstile is off: access_control.php redirects here whenever it is
  * on. The previous version was deleted as dead (ac0ce979) while that redirect stayed live.

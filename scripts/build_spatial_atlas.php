@@ -1,6 +1,6 @@
 <?php
 /**
- * Build spatial atlas files (lib/spatial_atlas.php; plan notes/SPATIAL_ATLAS_PLAN.md).
+ * Build spatial atlas files (lib/spatial_atlas.php; plan docs/plans/SPATIAL_ATLAS_PLAN.md).
  *
  *   php scripts/build_spatial_atlas.php [--encoding=uint8|uint16|float32] [bundle dir ...]
  *

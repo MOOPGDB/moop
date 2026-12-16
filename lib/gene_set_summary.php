@@ -128,7 +128,7 @@ function moop_fai_stats(string $fai): ?array {
 }
 
 /**
- * {assembly dir}/assembly_stats.json, written by the pipeline (notes/ASSEMBLY_STATS_SPEC.md):
+ * {assembly dir}/assembly_stats.json, written by the pipeline (docs/ASSEMBLY_STATS_SPEC.md):
  * scaffold and contig N50/L50, gaps, GC. Read defensively, like busco.json: missing or malformed
  * -> null, and the caller falls back to the .fai figures. The four scaffold fields must be
  * present and sane; the rest are optional (the pipeline omits what it cannot compute).

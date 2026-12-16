@@ -13,7 +13,7 @@
  *
  * The prefix is read from each site's config/config_editable.json ('link_prefix'), else "/" + the
  * folder name -- the same default as config/site_config.php. Prints to stdout; root installs it
- * where nginx serves /robots.txt for that host (notes/MOVE_SITE_TO_OWN_ADDRESS.md).
+ * where nginx serves /robots.txt for that host (docs/plans/archive/MOVE_SITE_TO_OWN_ADDRESS.md).
  */
 if (PHP_SAPI !== 'cli') { http_response_code(403); exit("CLI only\n"); }
 $sites = array_slice($argv, 1);

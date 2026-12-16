@@ -12,7 +12,7 @@
 #   /moop/tools/moopmart.php
 #
 # Polite crawlers only. Crawlers that ignore this file are handled by rate limits and a
-# browser check (notes/BOT_PROTECTION_PLAN.md).
+# browser check (docs/security/BOT_PROTECTION.md).
 
 # AI training and AI-answer crawlers: nothing here, please.
 User-agent: GPTBot
@@ -45,7 +45,7 @@ Disallow: /
 # Assistants fetching a page because ONE PERSON asked them to (not crawling, not training):
 # the agent guide and the stable JSON API, plus the descriptive pages. Bulk use is still limited
 # by the per-address rate limits; restricted data needs a login whoever asks.
-# Guide: /llms.txt (design notes: AGENT_ACCESS_AUDIT_2026-11-17.md in the repo's notes/).
+# Guide: /llms.txt (design notes: AGENT_ACCESS_AUDIT_2026-11-17.md in the repo's docs/plans/).
 User-agent: ChatGPT-User
 User-agent: Claude-User
 User-agent: Perplexity-User

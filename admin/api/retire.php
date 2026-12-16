@@ -1,7 +1,7 @@
 <?php
 /**
  * Admin API: retire or restore an organism, assembly or gene set (lib/retire.php,
- * notes/RETIRE_DATA_PLAN.md).
+ * docs/plans/archive/RETIRE_DATA_PLAN.md).
  *
  * POST action=preview  level=organism|assembly|gene_set  organism=…  [assembly=…]  [gene_set=…]
  *                      → what retiring it would do (nothing changes)

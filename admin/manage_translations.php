@@ -1,6 +1,6 @@
 <?php
 /**
- * MANAGE TRANSLATIONS — Admin Controller (cuttingclass step 5b, notes/CUTTINGCLASS_PLAN.md)
+ * MANAGE TRANSLATIONS — Admin Controller (cuttingclass step 5b, docs/plans/CUTTINGCLASS_PLAN.md)
  *
  * The site's interface text in its other languages (t(), includes/config_init.php; the catalog,
  * lib/i18n.php). The work happens in a SPREADSHEET, not on this page:

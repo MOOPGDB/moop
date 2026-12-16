@@ -45,7 +45,7 @@ pieces are and which doc covers each. The working rules for changing the code ar
 | [JBrowse2/DEVELOPER_GUIDE.md](JBrowse2/DEVELOPER_GUIDE.md) | How the browser integration is built |
 | [JBrowse2/technical/SECURITY.md](JBrowse2/technical/SECURITY.md) | Track access: signed tokens, the tracks server |
 | [JBrowse2/technical/TRACKS_SERVER_IT_SETUP.md](JBrowse2/technical/TRACKS_SERVER_IT_SETUP.md) | Setting up the tracks server (for IT) |
-| [JBrowse2/SYNTENY_AND_COMPARATIVE.md](JBrowse2/SYNTENY_AND_COMPARATIVE.md), [JBrowse2/reference/SYNTENY_TRACKS_GUIDE.md](JBrowse2/reference/SYNTENY_TRACKS_GUIDE.md) | Synteny tracks (plan: `notes/SYNTENY_PLAN.md`) |
+| [JBrowse2/SYNTENY_AND_COMPARATIVE.md](JBrowse2/SYNTENY_AND_COMPARATIVE.md), [JBrowse2/reference/SYNTENY_TRACKS_GUIDE.md](JBrowse2/reference/SYNTENY_TRACKS_GUIDE.md) | Synteny tracks (plan: `docs/plans/SYNTENY_PLAN.md`) |
 | [JBrowse2/reference/TRACK_FORMATS_REFERENCE.md](JBrowse2/reference/TRACK_FORMATS_REFERENCE.md), [JBrowse2/reference/API_REFERENCE.md](JBrowse2/reference/API_REFERENCE.md) | Track formats; the browser API endpoints |
 
 ## For visitors
@@ -65,4 +65,4 @@ pieces are and which doc covers each. The working rules for changing the code ar
 
 - [CLAUDE_HISTORY.md](CLAUDE_HISTORY.md) -- the longer stories behind rules in `CLAUDE.md`.
 - [archive/](archive/README.md) -- outdated docs kept for the record.
-- Planning notes (work list, plans, notes for compute) are in `notes/`, not here.
+- Design plans and decision records that the code cites are in `plans/` (finished ones in `plans/archive/`). Working notes (the work list, hand-offs to the compute side) are kept privately, not in this repo.

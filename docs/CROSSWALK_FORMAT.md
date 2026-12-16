@@ -50,7 +50,7 @@ Since 2026-12-08 every shipped file also carries `sources`: a JSON object, one e
 (and `alias`). With it, the site needs **no** `site_config.php` entry for the organism: the hubs, each
 source's MOOP gene set and its default name all come from the file (`moop_crosswalk_file_entry()` in
 `lib/crosswalk.php`). Written by the compute side's builder from each organism's `rosettastone.conf` plus a
-`sources.tsv` of labels (`notes/CROSSWALK_SELF_DESCRIBING_FROM_WEB_2026-12-08.md`).
+`sources.tsv` of labels (`moop-notes to_compute/CROSSWALK_SELF_DESCRIBING_FROM_WEB_2026-12-08.md (private)`).
 
 | field | when | meaning |
 |---|---|---|
@@ -71,7 +71,7 @@ one on the server (`scripts/build_crosswalk.php`).
 
 ## crosswalk/2 — main spellings in `map`, other names in `alias` (agreed 2026-12-08)
 
-`notes/CROSSWALK_RELATION_REPLY_FROM_COMPUTE_2026-12-08.md`. MOOP reads `/1` and `/2` (by `meta.format`) until
+`moop-notes to_web/CROSSWALK_RELATION_REPLY_FROM_COMPUTE_2026-12-08.md (private)`. MOOP reads `/1` and `/2` (by `meta.format`) until
 every organism is rebuilt. Differences from `/1`:
 
 - `map` holds each source's **primary** ids only (the id as in the source's own FASTA).

@@ -171,7 +171,7 @@ function addTokenToAdapterUrls($adapter, $organism, $assembly, $track_access_lev
                             $value['uri'] .= $separator . 'token=' . urlencode($token);
                         }
 
-                        // Tracks proxy (notes/TRACKS_PROXY_PLAN.md): the browser fetches the tracks
+                        // Tracks proxy (docs/security/TRACK_FILE_ACCESS.md): the browser fetches the tracks
                         // server's files through THIS site (nginx forwards them over the inside
                         // network), so a visitor outside the institute never needs to reach the tracks
                         // server itself. Only the browser-facing start of the address changes; the

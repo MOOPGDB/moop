@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
 MOOP System Monitor collector — runs as ROOT once a minute (systemd timer), installed by
-scripts/install_monitor.sh to /usr/local/sbin/moop-monitor. Plan: notes/SYSTEM_MONITOR_PLAN.md.
+scripts/install_monitor.sh to /usr/local/sbin/moop-monitor. Plan: docs/plans/archive/SYSTEM_MONITOR_PLAN.md.
 
 Each run:
   1. samples CPU, RAM, swap, load, disk, and php-fpm's status page (workers busy/idle, queue,

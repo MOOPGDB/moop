@@ -11,7 +11,7 @@
  * Gene-set view: this gene set's KOs, then (other colour) KOs only another visible gene set of the species
  * has -- this gene set wins when both have it -- then this gene's KOs.
  *
- * A gene set the visitor cannot see is a 404, the same as a missing one (notes/PERMISSIONS_PLAN.md):
+ * A gene set the visitor cannot see is a 404, the same as a missing one (docs/security/DATA_ACCESS_RULES.md):
  * its KOs would otherwise leak into the colouring.
  */
 include_once __DIR__ . '/../tools/tool_init.php';

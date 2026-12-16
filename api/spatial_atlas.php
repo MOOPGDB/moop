@@ -9,7 +9,7 @@
  *       what=gene&gene=ID              one gene's values (base64, meta.value_encoding), similar genes, picture
  *       what=search&q=TEXT             genes for the picker, by name or ID
  *       what=asset&name=logo|figure    the atlas's own pictures
- * Plan: notes/SPATIAL_ATLAS_PLAN.md.
+ * Plan: docs/plans/SPATIAL_ATLAS_PLAN.md.
  */
 include_once __DIR__ . '/../tools/tool_init.php';
 include_once __DIR__ . '/../lib/spatial_atlas.php';

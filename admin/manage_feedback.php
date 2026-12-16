@@ -3,7 +3,7 @@
  * MESSAGES FROM VISITORS -- the inbox for tools/feedback.php (2026-11-23). Storage: lib/feedback.php.
  *
  * Every action is a POST (admin_init.php checks the CSRF token). Replying is the admin's own email
- * program: the site cannot send mail yet (notes/EMAIL_ALERTS_PLAN.md).
+ * program: the site cannot send mail yet (docs/plans/EMAIL_ALERTS_PLAN.md).
  */
 include_once __DIR__ . '/admin_init.php';
 include_once __DIR__ . '/../includes/layout.php';

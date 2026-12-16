@@ -1,6 +1,6 @@
 <?php
 /**
- * SQLite time per request, for the System Monitor (notes/SYSTEM_MONITOR_PLAN.md).
+ * SQLite time per request, for the System Monitor (docs/plans/archive/SYSTEM_MONITOR_PLAN.md).
  *
  * getDbConnection() (lib/functions_database.php) — the single door for every SQLite connection —
  * opens a MoopTimedPDO, whose statements are MoopTimedStatement. Together they add up, per
@@ -9,7 +9,7 @@
  * because of the database rather than PHP.
  *
  * Fetching is timed on purpose: on this site a cold query's cost is in reading the rows, not in
- * the index lookup (notes/QUERY_PERFORMANCE.md), so timing execute() alone would miss most of it.
+ * the index lookup (docs/plans/QUERY_PERFORMANCE.md), so timing execute() alone would miss most of it.
  *
  * Not covered: iterating a statement with foreach (PHP's internal iterator bypasses fetch()).
  * MOOP's helpers use fetchAll()/fetch(); a page that iterates instead is under-counted, not

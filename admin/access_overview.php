@@ -1,7 +1,7 @@
 <?php
 /**
  * ACCESS OVERVIEW — Admin Controller. "Who can see what", every item on one page.
- * Plan: notes/PERMISSIONS_PLAN.md §4c (step 5). Rows: lib/access_overview.php (read-only; it asks the
+ * Plan: docs/security/DATA_ACCESS_RULES.md, "Access overview page". Rows: lib/access_overview.php (read-only; it asks the
  * same functions the site uses). Content: admin/pages/access_overview.php.
  *
  * Edits only what lives in access_rules.json -- pages and analyses -- through the ONE shared dialog

@@ -2,11 +2,11 @@
 /**
  * KEGG on the site: pathway names and classes, and links to KEGG's own maps with a gene set's KOs coloured.
  *
- * The data are three annotation sources loaded by the pipeline (notes/KEGG_PATHWAY_PLAN_2026-11-13.md):
+ * The data are three annotation sources loaded by the pipeline (docs/plans/archive/KEGG_PATHWAY_PLAN_2026-11-13.md):
  * "KEGG Orthology (eggNOG)" (type Gene Families), "KEGG Pathway (eggNOG)" and "KEGG Module (eggNOG)" (type
  * Pathways). feature_annotation.score = how many KOs eggNOG gave the gene (1 = one; more = eggNOG offered
  * several possible KOs and a pathway may come from any of them).
- * Web plan: notes/KEGG_GENE_PAGE_PLAN.md.
+ * Web plan: docs/plans/archive/KEGG_GENE_PAGE_PLAN.md.
  *
  * Maps are LINKED, never hosted: KEGG's pathway images may not be republished without a licence. KEGG draws
  * the map and colours the KOs we name. The form kegg.jp/pathway/mapX+K... is a 404 (checked 2026-11-14);

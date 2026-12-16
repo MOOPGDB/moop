@@ -3,7 +3,7 @@
  * Crosswalk -- ID mappings between transcriptomes, microarrays, ESTs and reference genes, one
  * read-only SQLite file per organism:   organisms/<organism>/crosswalk.sqlite
  * On simrbase this is Planosphere's Rosetta Stone; the visible name is per site ('name' below).
- * Plan: notes/archive/PLANOSPHERE_PAGE_ROSETTA_PLAN.md (step 3).
+ * Plan: docs/plans/archive/PLANOSPHERE_PAGE_ROSETTA_PLAN.md (step 3).
  *
  * MODEL: every accession maps to one or more REFERENCE genes (the hubs: schMedS3 h1 genes and h2
  * genes). Two accessions are "the same gene" when they reach the same reference gene. Hubs whose
@@ -355,7 +355,7 @@ function moop_crosswalk_build(string $organism): array {
 
 /**
  * May the viewer see crosswalk rows reached through this hub or source? The ONE access rule for
- * everything read from crosswalk.sqlite (notes/PERMISSIONS_PLAN.md step 1): a row is shown only when
+ * everything read from crosswalk.sqlite (docs/security/DATA_ACCESS_RULES.md, "Crosswalk rows"): a row is shown only when
  * both its hub (the reference gene's gene set) and its source (where the id comes from) are visible.
  *
  * - A hub/source that is a gene set loaded on this site follows that gene set (moop_dataset_visible):

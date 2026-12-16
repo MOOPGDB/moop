@@ -1,7 +1,7 @@
 <?php
 /**
  * Gene page picture -- drawing and the picture cache (step 3 of
- * notes/GENE_PAGE_TRACK_IMAGE_PLAN_2026-12-03.md). Settings: lib/gene_track_picture.php.
+ * docs/plans/GENE_PAGE_TRACK_IMAGE_PLAN_2026-12-03.md). Settings: lib/gene_track_picture.php.
  *
  * One picture per gene, drawn only when a visitor asks for it and then kept for everyone:
  *   {cache_path}/gene_track_pictures/{organism}/{assembly}/{gene_set}/{fingerprint}/{gene}.svg.gz

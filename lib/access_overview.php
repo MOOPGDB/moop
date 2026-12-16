@@ -1,7 +1,7 @@
 <?php
 /**
  * ACCESS OVERVIEW -- "who can see what", every item on one list (admin/access_overview.php).
- * Plan: notes/PERMISSIONS_PLAN.md §4c (step 5).
+ * Plan: docs/security/DATA_ACCESS_RULES.md, "Access overview page".
  *
  * Read-only: this file decides NOTHING. Every answer comes from the same functions the site uses
  * to show or hide the item (groups file + users.json for data sets, lib/access_rules.php for pages

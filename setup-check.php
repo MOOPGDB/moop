@@ -1247,7 +1247,7 @@ $mon_timer = '/etc/systemd/system/moop-monitor.timer';
 $mon_cmd   = 'sudo scripts/install_monitor.sh   (once; safe to re-run)';
 if (detectWebServer() === 'apache') {
     warn('Rate limits, security headers and the System Monitor are nginx configuration — not set up on Apache',
-         'See notes/BOT_PROTECTION_PLAN.md; the Apache equivalents are not written yet.');
+         'See docs/security/BOT_PROTECTION.md; the Apache equivalents are not written yet.');
 } else {
     // One collector per server (/etc/moop-monitor.conf). On a second site it serves the first one:
     // that is the design, not a fault -- and its leftovers in this cache are not a stopped timer.
@@ -1303,7 +1303,7 @@ if (detectWebServer() === 'apache') {
 
 section("Load Resilience");
 
-// Both found by the 2026-10-23 capacity test (notes/CAPACITY_TEST_2026-10-23.md), both root
+// Both found by the 2026-10-23 capacity test (docs/security/LOAD_RESILIENCE.md), both root
 // steps that lived only on the first host until 2026-11-03 -- a new machine built from the
 // README had neither. Root-owned files under /etc, readable by everyone on a stock install.
 $fpm_dropins = glob('/etc/systemd/system/php*-fpm.service.d/moop-resilience.conf') ?: [];

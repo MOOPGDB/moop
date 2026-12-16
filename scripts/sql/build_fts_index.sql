@@ -68,7 +68,7 @@ DROP TABLE IF EXISTS feature_search;
 --    so a gene whose NAME matches still turns up with its annotation rows.
 --    annotation_type_code exists so the candidate pool can be filtered BY TYPE inside
 --    the index, which is what lets search stop paying for bm25() -- see
---    notes/SEARCH_COST_MODEL_2026-07-31.md. It is a CODE, never the type name:
+--    docs/plans/SEARCH_COST_MODEL_2026-07-31.md. It is a CODE, never the type name:
 --    unicode61 splits on '_' and porter stems the pieces, so a column holding
 --    "RBBH_Homolog" indexes the token "homolog" and so does "Homologs". Filtering on
 --    Homologs then returned 870,674 rows where only 69,398 qualified (69,398 + 801,276

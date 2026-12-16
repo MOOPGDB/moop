@@ -1,6 +1,6 @@
 <?php
 /**
- * Genome-browser files by SESSION instead of a token in the address (notes/TRACKS_PROXY_PLAN.md,
+ * Genome-browser files by SESSION instead of a token in the address (docs/security/TRACK_FILE_ACCESS.md,
  * "Phase 2 -- revised 2026-12-16").
  *
  * WHY: every file JBrowse reads used to carry ?token=<JWT> in its address, so tokens sat in

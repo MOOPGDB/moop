@@ -106,7 +106,7 @@ $display_config = [
 $assembly_meta_file = "$organism_data/$organism_name/{$assembly_info['genome_accession']}/genome.json";
 $assembly_meta = loadJsonFile($assembly_meta_file, []);
 
-// Genome-mode BUSCO, if the pipeline ever ships one (notes/BUSCO_GENE_SET_SPEC.md): busco.json in
+// Genome-mode BUSCO, if the pipeline ever ships one (docs/BUSCO_GENE_SET_SPEC.md): busco.json in
 // the assembly directory, the same shape as a gene set's. None today -> no card.
 $busco = moop_load_busco("$organism_data/$organism_name/{$assembly_info['genome_accession']}");
 

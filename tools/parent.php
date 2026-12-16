@@ -531,7 +531,7 @@ if ($download_file_flag && !empty($sequence_type)) {
 
 // Expression: "is this gene expressed?" — one word per experiment, read straight from the gene
 // set's expression bundles (plain files copied over from the compute box; this page only reads).
-// Spec: notes/EXPRESSION_BUNDLE_SPEC.md. No bundles → no section. Gene-set access is already
+// Spec: docs/EXPRESSION_BUNDLE_SPEC.md. No bundles → no section. Gene-set access is already
 // settled — this feature was loaded through $accessible_gene_set_ids — and each experiment's own
 // access (access_rules.json, else its bundle's access_level) is checked inside.
 require_once __DIR__ . '/../lib/expression_functions.php';
@@ -585,7 +585,7 @@ if (moop_images_open($organism_name)) {
 // Spatial atlases (3-D predicted expression, e.g. EndoAtlas): a card per atlas this gene is in. Looked up on
 // the same id list as the images (this gene, its transcripts, every crosswalk accession and their genes), so
 // a RefSeq gene page finds its NV2 gene. The viewer loads its data on opening (js/modules/spatial-atlas.js).
-// Organisms without an atlas: one glob. lib/spatial_atlas.php, notes/SPATIAL_ATLAS_PLAN.md.
+// Organisms without an atlas: one glob. lib/spatial_atlas.php, docs/plans/SPATIAL_ATLAS_PLAN.md.
 require_once __DIR__ . '/../lib/spatial_atlas.php';
 $atlas_section = [];
 foreach (moop_atlases_for_organism($organism_name) as $__at) {
@@ -655,7 +655,7 @@ if (isset($__tsv)) {
 // Genome-browser picture of chosen tracks (ChIP etc.) around this gene, when the assembly has one
 // switched on (Admin -> Manage JBrowse -> Gene page picture). Only asks the cache; drawing happens
 // when the visitor presses Show picture (api/gene_track_picture.php). Assemblies without it: one
-// settings-file read. notes/GENE_PAGE_TRACK_IMAGE_PLAN_2026-12-03.md.
+// settings-file read. docs/plans/GENE_PAGE_TRACK_IMAGE_PLAN_2026-12-03.md.
 $track_picture = null;
 if (!$genome_is_transcripts) {
     require_once __DIR__ . '/../lib/gene_track_picture_draw.php';

@@ -1,7 +1,7 @@
 <?php
 /**
  * Content pages: pages an admin writes in Markdown (About, Protocols, FAQ, ...) -- cuttingclass
- * step 2 (notes/CUTTINGCLASS_PLAN.md). Opt-in: a site with no pages shows nothing new, and a page
+ * step 2 (docs/plans/CUTTINGCLASS_PLAN.md). Opt-in: a site with no pages shows nothing new, and a page
  * appears in a menu only when a menu links it.
  *
  * Each page is one file, {metadata_path}/pages/{slug}.json -- SITE DATA, not code, so the

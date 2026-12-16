@@ -1,6 +1,6 @@
 <?php
 /**
- * Interface translations -- cuttingclass step 5b (notes/CUTTINGCLASS_PLAN.md). t() and friends
+ * Interface translations -- cuttingclass step 5b (docs/plans/CUTTINGCLASS_PLAN.md). t() and friends
  * live in includes/config_init.php; this file is loaded only on a site with more than one
  * language, so simrbase never reads it.
  *

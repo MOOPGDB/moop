@@ -106,7 +106,7 @@ $display_config = [
 // from $gs_dir -- the directory the files were actually found in. geneset.json used to be read
 // from the accession directory regardless, the same mistake that broke the Genome button.
 $gene_set_meta = loadJsonFile("$gs_dir/geneset.json", []);
-// Derived by the pipeline (notes/BUSCO_GENE_SET_SPEC.md). No file -> null -> no card.
+// Derived by the pipeline (docs/BUSCO_GENE_SET_SPEC.md). No file -> null -> no card.
 $busco = moop_load_busco($gs_dir);
 
 // Annotation Summary: THIS gene set's counts, by type. It used to read the organism-wide cache,
@@ -119,7 +119,7 @@ $busco = moop_load_busco($gs_dir);
 $annot_type_totals = moop_load_gene_set_annotation_type_genes($organism_name, $genome_accession, $gene_set_name) ?? [];
 arsort($annot_type_totals);
 
-// KEGG pathways of this gene set (lib/kegg.php; notes/KEGG_GENE_PAGE_PLAN.md step 4). A read failure is said
+// KEGG pathways of this gene set (lib/kegg.php; docs/plans/archive/KEGG_GENE_PAGE_PLAN.md step 4). A read failure is said
 // on the page, never shown as "no pathways".
 require_once __DIR__ . '/../lib/kegg.php';
 $kegg = null;

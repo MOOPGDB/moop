@@ -416,7 +416,7 @@ function moop_lang_url(string $code): string {
 }
 
 /**
- * Interface text in the visitor's language -- cuttingclass step 5b (notes/CUTTINGCLASS_PLAN.md).
+ * Interface text in the visitor's language -- cuttingclass step 5b (docs/plans/CUTTINGCLASS_PLAN.md).
  * Wrap the English as written: <?= t('Log In') ?>. The Spanish comes from the site's catalog
  * (Admin -> Manage Translations, lib/i18n.php); text with no translation shows in English, so
  * nothing ever renders blank. Placeholders are sprintf's: t('Showing %d of %d hits', $n, $total).

@@ -1,7 +1,7 @@
 <?php
 /**
  * Who may see things that are not data sets themselves: content pages and analyses.
- * Plan: notes/PERMISSIONS_PLAN.md. Data sets keep their own home (groups file + users.json).
+ * Plan: docs/security/DATA_ACCESS_RULES.md. Data sets keep their own home (groups file + users.json).
  *
  * One file, {metadata_path}/access_rules.json -- SITE DATA, written by the web, snapshot to the
  * private backup. Only items that differ from their default are stored, so it stays short:

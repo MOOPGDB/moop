@@ -2,7 +2,7 @@
 /**
  * SYSTEM MONITOR — resources, traffic, the heaviest pages, and who is using them.
  *
- * Two sources (notes/SYSTEM_MONITOR_PLAN.md):
+ * Two sources (docs/plans/archive/SYSTEM_MONITOR_PLAN.md):
  *   - the root collector's files (scripts/moop_monitor.py, once a minute): CPU, RAM, disk,
  *     php-fpm workers, nginx traffic and 429s, nginx rate-limit sync — read via
  *     lib/system_monitor.php;

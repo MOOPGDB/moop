@@ -13,7 +13,7 @@
  *            mode: 'tool' | 'card' })                          // card: "similar" rows link to the tool
  *         -> { show(geneId) }
  *
- * What the authors' app does, kept here (notes/SPATIAL_ATLAS_PLAN.md): values in mesh vertex order;
+ * What the authors' app does, kept here (docs/plans/SPATIAL_ATLAS_PLAN.md): values in mesh vertex order;
  * plotted x,y,z from OBJ axes per meta.axis_map; faces drawn i=third, j=first, k=second corner; viridis;
  * their lighting; black background; the segment grid as black dots; camera eye (0, 1, 1.2), aspect
  * 1:1:0.8; hover off. Differences, on purpose: the colour bar says Low/High (their tiny raw numbers

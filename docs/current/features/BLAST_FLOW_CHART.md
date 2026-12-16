@@ -114,7 +114,7 @@
 ## Attribution
 
 MOOP's BLAST viewer was inspired by locBLAST; no locBLAST code is used. See
-`notes/THIRD_PARTY_LICENSES.md` — that is the one home for this, so it does not
+`THIRD_PARTY_LICENSES.md` — that is the one home for this, so it does not
 drift.
 
 ### Current Implementation

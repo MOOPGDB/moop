@@ -95,7 +95,7 @@ RW_DIRS=(
 # EXECUTION layer instead, by nginx: docs/nginx/moop-security.conf denies HTTP to /moop/organisms/
 # and .php under /moop/data/, so a .php written into a data tree cannot run. Verified by direct
 # test 2026-07-16 (a real .php in data/genomes/ 404s; the same file in the docroot executes).
-# Do NOT "re-tighten" this to read-only without reading notes/MOOP_INDEXES_PLAN.md first — the
+# Do NOT "re-tighten" this to read-only without reading docs/plans/MOOP_INDEXES_PLAN.md first — the
 # index/-subdir plan that would have required it was evaluated and declined.
 
 # ── 0. The guard MUST exist before we make anything writable ──────────────────

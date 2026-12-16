@@ -653,7 +653,7 @@ function getAllAnnotationsForFeatures($feature_ids, $dbFile, $gene_set_ids = [])
  *
  * The statements live in their own tables (gene_naming, gene_naming_link, gene_naming_run),
  * not in the annotation tables — so search, the badges, the pickers and MOOPmart cannot see
- * them by construction. See notes/NAMING_STATEMENTS_ON_SITE_PLAN.md, "FINAL DESIGN".
+ * them by construction. See docs/plans/NAMING_STATEMENTS_ON_SITE_PLAN.md, "FINAL DESIGN".
  *
  * Tolerant of a database that has no naming tables: most do not yet, and a gene page must
  * never fail because an optional section is absent. Returns no statements in that case.

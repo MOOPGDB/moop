@@ -1,7 +1,7 @@
 <?php
 /**
  * Track files on THIS server (data/tracks/) for a visitor's genome browser, decided by their
- * session -- no token in the address (lib/jbrowse/track_allow.php, notes/TRACKS_PROXY_PLAN.md).
+ * session -- no token in the address (lib/jbrowse/track_allow.php, docs/security/TRACK_FILE_ACCESS.md).
  *
  * The file must be listed in the browser setup api/jbrowse2/config.php would build for this
  * visitor for the assembly the address names. Serving, path checks and Range are tracks.php's --

@@ -5,7 +5,7 @@
  * Displays: summary table, coverage maps, alignment viewer
  * 
  * Inspired by locBLAST (https://github.com/AshokHub/locBLAST) -- no locBLAST code is used.
- * See notes/THIRD_PARTY_LICENSES.md.
+ * See THIRD_PARTY_LICENSES.md.
  */
 
 /**

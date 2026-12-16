@@ -3,7 +3,7 @@
 /**
  * Refresh an expression bundle's sample metadata from the track Google Sheet.
  *
- * Division of labour (notes/EXPRESSION_COUNT_TABLES_PLAN.md):
+ * Division of labour (docs/plans/archive/EXPRESSION_COUNT_TABLES_PLAN.md):
  *   - the SHEET owns descriptive metadata — stage, tissue, condition, accessions, citation —
  *     because that is where the organism's researchers curate it;
  *   - the bundle's samples.tsv owns GROUPING and ORDER (sample_id, group, replicate), which is a

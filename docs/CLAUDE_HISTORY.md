@@ -6,7 +6,7 @@ Moved verbatim out of CLAUDE.md on 2026-11-11 to keep the per-session file short
 
 **Measured, on this host (figures refreshed 2026-10-21):** 85 databases totalling **33 GB**
 against ~12 GB of page cache, so most data is still cold most of the time. The data volume
-now answers a random read in **0.55 ms** (`notes/bench/disk_random_read.py`, O_DIRECT; it was
+now answers a random read in **0.55 ms** (`scripts/bench/disk_random_read.py`, O_DIRECT; it was
 32 ms in July — `lsblk` still reports it rotational because it is a VMware virtual disk, so
 trust the latency, not the flag). `COUNT(*) FROM annotation` on Procerodes_sp takes **8–18 ms
 cold and ~2 ms warm** (eviction verified with mincore). A cold cross-organism search over the
@@ -28,8 +28,8 @@ multipliers. The `notes/` files below predate the storage change — their mecha
 their absolute timings do not.
 
 Numbers, fast/slow query shapes and the cross-organism fan-out cost:
-`notes/QUERY_PERFORMANCE.md`. The cold-search cost model, and why `bm25()` was removed from
-the search fast path, is `notes/SEARCH_COST_MODEL_2026-07-31.md`.
+`docs/plans/QUERY_PERFORMANCE.md`. The cold-search cost model, and why `bm25()` was removed from
+the search fast path, is `docs/plans/SEARCH_COST_MODEL_2026-07-31.md`.
 
 ## Results-table defects, 2026-07-23 (from §9b)
 
@@ -76,14 +76,13 @@ shows: keep it that way, don't add a log nobody reads.
 ## Done — do not re-open (from Known Issues)
 
 **Done — do not re-open:**
-- **HTTPS (2026-11-11).** `simrbase-dev.stowers.org` (internal DNS) serves the renewed
-  `*.stowers.org` cert (to 2027-04-12, chain verifies); IT changed the tracks server's CORS to
-  accept both origins. Port 80 now 301s browsers to `https://simrbase-dev.stowers.org$request_uri`
+- **HTTPS (2026-11-11).** The site's hostname serves a valid certificate; the remote tracks
+  server's CORS accepts both origins. Port 80 301s browsers to `https://<hostname>$request_uri`
   — `scripts/install_https_redirect.sh <hostname>`; setup-check reports it. **This machine's own
-  addresses stay on http** (127.0.0.1, ::1, <web host IP>): the System Monitor's fpm-status,
+  addresses stay on http** (127.0.0.1, ::1, the host's own IP): the System Monitor's fpm-status,
   `render_compare.php` and the page audit call `http://127.0.0.1/` — a 301 there would break them
-  silently. To test the redirect from here, use another loopback source:
-  `curl -sI --interface 127.0.0.2 -H 'Host: simrbase-dev.stowers.org' http://127.0.0.1/moop/`.
+  silently. To test the redirect from the host, use another loopback source:
+  `curl -sI --interface 127.0.0.2 -H 'Host: <hostname>' http://127.0.0.1/`.
   The session cookie stays **conditional** on HTTPS (`includes/session_init.php`) on purpose:
   every browser request is now https, so it is Secure in practice, and making it unconditional
   would silently break login on a new install that has no TLS yet. Still to do: HSTS (after the

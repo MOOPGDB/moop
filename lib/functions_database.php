@@ -339,7 +339,7 @@ function getDbConnection($dbFile) {
     // issues an O_RDWR|O_CREAT on the file, which SELinux denies once organisms/ is
     // read-only — SQLite falls back to read-only so it "works", but spams the audit log
     // (~740 { write } AVC/min, observed 2026-07-14). READONLY opens O_RDONLY directly.
-    // See notes/MOOP_INDEXES_PLAN.md.
+    // See docs/plans/MOOP_INDEXES_PLAN.md.
     // Exception: the ':memory:' coordinator used for cross-organism ATTACH
     // (api/feature_search.php) must stay writable AND enable URI filenames so it can
     // ATTACH the real DBs as 'file:...?mode=ro' (also read-only). SQLITE_OPEN_URI has no

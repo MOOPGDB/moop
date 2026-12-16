@@ -13,7 +13,7 @@
  *                                    moopmart_export.php, feature_search.php)
  *
  * Measured on this host with the page cache evicted and the eviction VERIFIED via
- * mincore (notes/bench/cache.py — an unverified evict() measures a cache hit and calls
+ * mincore (scripts/bench/cache.py — an unverified evict() measures a cache hit and calls
  * it disk latency):
  *
  *     access decision, JSON + directory tests            1.7 ms
@@ -26,7 +26,7 @@
  * modal that follows is already warm. The reason to remove the databases from this path
  * is CONTENTION. One sample of the same cold measurement, taken while the disk was busy,
  * came back at 3,887 ms — 16x — because it is 85 seeks against the rotational volume
- * that is already the bottleneck for search (see notes/QUERY_PERFORMANCE.md). Those 85
+ * that is already the bottleneck for search (see docs/plans/QUERY_PERFORMANCE.md). Those 85
  * opens exist to read two tiny tables: 92 gene_set rows across the entire deployment.
  *
  * The facts are therefore cached in one small JSON file under cache_path, fingerprinted

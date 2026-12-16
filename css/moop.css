@@ -50,7 +50,7 @@
    The six colours the public tool pages actually use, in ONE place.
    
    They were 24 inline `style="background-color:#…"` literals across 15 files (surveyed
-   2026-07-21, notes/ADMIN_UI_FOLLOWUPS.md §6). The pages looked consistent, but only because
+   2026-07-21, docs/plans/ADMIN_UI_FOLLOWUPS.md §6). The pages looked consistent, but only because
    the copies happened to still agree — changing the site teal meant finding every one, and
    missing one is invisible until someone spots two slightly different headers. Same fragility
    that produced the admin-card drift b2a2474 had to unpick.

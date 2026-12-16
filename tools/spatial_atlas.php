@@ -8,7 +8,7 @@
  *   tools/spatial_atlas.php?organism=O&assembly=A&gene_set=G&atlas=N[&gene=ID]   (when names repeat)
  *
  * gene may be any ID of the gene the crosswalk knows (a RefSeq gene finds its NV2 gene). Access:
- * moop_atlas_visible() (gene set visible AND the atlas rule). Plan: notes/SPATIAL_ATLAS_PLAN.md.
+ * moop_atlas_visible() (gene set visible AND the atlas rule). Plan: docs/plans/SPATIAL_ATLAS_PLAN.md.
  */
 include_once __DIR__ . '/tool_init.php';
 include_once __DIR__ . '/../includes/layout.php';

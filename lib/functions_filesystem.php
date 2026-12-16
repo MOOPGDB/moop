@@ -11,7 +11,7 @@ require_once __DIR__ . '/genome_meta.php';   // moop_genome_declares_blast_only(
  *
  * THE way to list organisms from disk. Eight places did it themselves and disagreed — half
  * skipped dot-directories, half did not — so a hidden directory (organisms/.retired/, where the
- * Retire button moves data; notes/RETIRE_DATA_PLAN.md) would have been reported as a broken
+ * Retire button moves data; docs/plans/archive/RETIRE_DATA_PLAN.md) would have been reported as a broken
  * organism by the Setup Checklist, housekeeping and the permission scan.
  *
  * @return list<string> directory names (e.g. "Danio_rerio")

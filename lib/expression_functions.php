@@ -2,7 +2,7 @@
 /**
  * Gene expression from TPM (bulk) or CPM (single-cell) tables -- each experiment says its unit.
  *
- * Contract: notes/EXPRESSION_BUNDLE_SPEC.md. In short:
+ * Contract: docs/EXPRESSION_BUNDLE_SPEC.md. In short:
  *
  *   organisms/{Org}/{Asm}/{GeneSet}/expression/{experiment}/   an "expression bundle":
  *       counts.tsv, tpm.tsv, samples.tsv, experiment.json, [qc.tsv], [provenance.json]
@@ -727,7 +727,7 @@ function moop_expression_series_html(array $groups, string $level, array $series
 }
 
 // ============================================================================
-// Reading bundles straight from disk — notes/EXPRESSION_BUNDLE_SPEC.md
+// Reading bundles straight from disk — docs/EXPRESSION_BUNDLE_SPEC.md
 // ============================================================================
 //
 // The web server only READS. Bundles are built on the compute box and copied over whole; nothing

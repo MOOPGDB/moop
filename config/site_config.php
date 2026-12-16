@@ -567,7 +567,7 @@ AATGCGTCCACAACAGTTATCAATCAA',
         'tracks_directory' => "$site_path/data/tracks/",
         'token_expiration' => 3600,  // 1 hour in seconds
         // Genome-browser files by SESSION instead of a token in each address (lib/jbrowse/track_allow.php,
-        // notes/TRACKS_PROXY_PLAN.md Phase 2). On: this site's own files (data/genomes, data/tracks)
+        // docs/security/TRACK_FILE_ACCESS.md, "Session mode (no token in the address)"). On: this site's own files (data/genomes, data/tracks)
         // get token-free addresses and the visitor's live login decides each file. Remote
         // tracks-server files also need tracks_server.session_auth_path (and its nginx location).
         'session_track_urls' => false,
@@ -618,7 +618,7 @@ AATGCGTCCACAACAGTTATCAATCAA',
     // writes tools_config.php, because a web-written .php file turns any write bug into code
     // execution. A tool listed here disappears from the toolbox and the navbar's Tools menu, and
     // its own page answers 404 (ConfigManager::isToolEnabled(), moop_tool_page_guard()).
-    // Added for cuttingclass (notes/CUTTINGCLASS_PLAN.md step 1); opt-in, so absent = unchanged.
+    // Added for cuttingclass (docs/plans/CUTTINGCLASS_PLAN.md step 1); opt-in, so absent = unchanged.
     'tools_disabled' => [],
 
     // The navbar Tools menu and the toolbox: order, which tools each shows, and labels --
@@ -700,7 +700,7 @@ AATGCGTCCACAACAGTTATCAATCAA',
         'sync_schedule' => '',                                     // e.g., 'daily', 'weekly'
         // Path on THIS site that nginx forwards to the tracks server (e.g. 'tracks-proxy'), so
         // visitors outside the network never contact the tracks server directly. '' = off.
-        // Set it ONLY after the nginx location exists -- see notes/TRACKS_PROXY_PLAN.md.
+        // Set it ONLY after the nginx location exists -- see docs/security/TRACK_FILE_ACCESS.md.
         'proxy_path' => '',
         // nginx location that checks the session (api/jbrowse2/track_auth.php) and then fetches the
         // tracks-server file with a token minted for that hop, e.g. 'api/jbrowse2/tracks-auth'.

@@ -1,7 +1,7 @@
 <?php
 /**
  * One-off conversion: the EndoAtlas authors' Dash app (He et al. 2023) -> a spatial atlas BUNDLE
- * (the input format of scripts/build_spatial_atlas.php; notes/SPATIAL_ATLAS_PLAN.md).
+ * (the input format of scripts/build_spatial_atlas.php; docs/plans/SPATIAL_ATLAS_PLAN.md).
  *
  *   php scripts/spatial_atlas_from_endoatlas.php <unpacked app dir> <bundle dir>
  *

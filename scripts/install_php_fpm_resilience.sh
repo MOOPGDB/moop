@@ -16,7 +16,7 @@
 #                        (a deliberate `systemctl stop` still stops it)
 #
 # It does NOT stop memory exhaustion -- capping concurrent BLASTs does that (see
-# notes/CAPACITY_TEST_2026-10-23.md). It turns "site down until a human notices" into "one
+# docs/security/LOAD_RESILIENCE.md). It turns "site down until a human notices" into "one
 # search fails".
 #
 # Installs /etc/systemd/system/php-fpm.service.d/moop-resilience.conf. Leaves php-fpm's own

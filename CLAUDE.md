@@ -23,10 +23,9 @@ organisms. It integrates with **JBrowse2** (genome browser) and **Galaxy**
 (bioinformatics workflows). Access to data is controlled: not all organisms or
 assemblies are public.
 
-- Web root: `/var/www/html/moop/`
-- Users file: `/var/www/moop-private/users.json` — bcrypt-hashed passwords. **Moved OUTSIDE
-  the served document root on 2026-07-17** (it previously sat at `/var/www/html/users.json`,
-  inside `/var/www/html`). php-fpm (`httpd_t`) both reads and writes it (Manage Users), so it
+- Web root: the checkout itself (this server's paths: `CLAUDE_SITE.md`, imported at the end).
+- Users file: `users.json` — bcrypt-hashed passwords, kept **OUTSIDE the served document root**
+  (moved out 2026-07-17). php-fpm (`httpd_t`) both reads and writes it (Manage Users), so it
   needs SELinux `httpd_sys_rw_content_t` + a persistent `semanage` rule — see
   `scripts/fix_moop_selinux.sh`. A plain `chmod` will NOT make it writable; under SELinux the
   label decides — a read-only `httpd_sys_content_t` label (what a `mv` from the docroot leaves
@@ -34,7 +33,7 @@ assemblies are public.
   `site_config.php` default, overridable via the `users_file` key in `config_editable.json`.
   The old docroot deny rules in `docs/nginx|apache/moop-security.conf` are kept as
   defense-in-depth against a stray copy ever landing back in the docroot.
-- Organism data: `/var/www/html/moop/organisms/{organism}/{assembly}/`
+- Organism data: `organisms/{organism}/{assembly}/`
 - SQLite databases: one per organism at `organisms/{organism}/organism.sqlite`
   (opened **read-only** — `PDO::SQLITE_OPEN_READONLY`; the web workload is queries only)
 
@@ -99,7 +98,7 @@ moop/
 ├── metadata/           JSON metadata (groups, annotation config, taxonomy tree)
 ├── logs/               Error log + login_attempts.json
 ├── docs/               Architecture documentation
-└── notes/              Planning documents (not user-facing)
+└── docs/plans/         Design plans + decision records the code cites (working notes are private)
 ```
 
 ---
@@ -175,7 +174,7 @@ Folder paths still use `root_path`/`site_path`. Setting: `link_prefix` (2026-11-
 A content page linking to ANOTHER site writes `{name}/…` (e.g. `href="{simrbase}/tools/blast.php"`);
 the address comes from `linked_sites` (Site Configuration -> Linked sites), so that site moving is
 one setting (`moop_linked_sites_expand()`, lib/content_pages.php, 2026-11-13). Moving a
-site: `notes/MOVE_SITE_TO_OWN_ADDRESS.md` — all three sites moved by 2026-11-25; leftovers in the work list §0. A site at its own address needs `/robots.txt` and `/favicon.ico` rules in its server block (setup-check tests the favicon, 2026-11-30).
+site: `docs/plans/archive/MOVE_SITE_TO_OWN_ADDRESS.md` — all three sites moved by 2026-11-25; leftovers in the work list §0. A site at its own address needs `/robots.txt` and `/favicon.ico` rules in its server block (setup-check tests the favicon, 2026-11-30).
 
 ### 4. Access Control Model
 
@@ -267,7 +266,7 @@ the main color, so "look here" keeps its meaning on any theme. Never type an amb
 **`tools/` pages are deliberately different** — solid teal fill with white text, bolder than the
 admin wash, because public pages announce while admin pages get out of the way. Do not "unify" the
 two. Note the tools colours are still 24 inline hex literals rather than shared classes; the plan to
-promote them is in `notes/ADMIN_UI_FOLLOWUPS.md` §6.
+promote them is in `docs/plans/ADMIN_UI_FOLLOWUPS.md` §6.
 
 ### 7. JavaScript Conventions
 
@@ -294,7 +293,7 @@ Any text a VISITOR can see — page text, buttons, placeholders, `title`/`aria-l
 is written as `<?= t('Log In') ?>`, not typed bare into the template. That is what lets a site
 with more than one language (cuttingclass) show it in Spanish; on simrbase (English only) `t()`
 returns the same bytes, so nothing changes. Functions are in `includes/config_init.php`, the
-catalog and spreadsheet in `lib/i18n.php`; plan in `notes/CUTTINGCLASS_PLAN.md` §5b.
+catalog and spreadsheet in `lib/i18n.php`; plan in `docs/plans/CUTTINGCLASS_PLAN.md` §5b.
 
 - `t()` escapes (ENT_COMPAT) — use it in HTML text and double-quoted attributes. `t_plain()` does
   not — for code that escapes for itself. `t_markup('across %s organisms', '<strong>85</strong>')`
@@ -379,7 +378,7 @@ reads like one, and it works against the goal the schema is built around. Where 
 creates a staleness risk, the answer is regeneration discipline (proactive build + a rebuild
 control), not schema growth.
 
-**Before optimising SQL, measure cold AND warm** (and check you are not measuring the disk). The search's unfiltered fast path is worth 2–3× on cold cross-organism searches — never send a filter by default. Figures and history: `docs/CLAUDE_HISTORY.md` §Query timings; `notes/QUERY_PERFORMANCE.md`, `notes/SEARCH_COST_MODEL_2026-07-31.md`.
+**Before optimising SQL, measure cold AND warm** (and check you are not measuring the disk). The search's unfiltered fast path is worth 2–3× on cold cross-organism searches — never send a filter by default. Figures and history: `docs/CLAUDE_HISTORY.md` §Query timings; `docs/plans/QUERY_PERFORMANCE.md`, `docs/plans/SEARCH_COST_MODEL_2026-07-31.md`.
 
 ### 9b. Say so when the code is bad — the user wants to know
 
@@ -470,7 +469,7 @@ any new host; `setup-check.php` verifies it.
 
 - **`organisms/` is writable by design.** The web builds indexes in place. Making it
   read-only was tried, broke that, and the `index/`-subdir plan to work around it was
-  **evaluated and declined** — see `notes/MOOP_INDEXES_PLAN.md` before re-litigating.
+  **evaluated and declined** — see `docs/plans/MOOP_INDEXES_PLAN.md` before re-litigating.
 - **`jbrowse2/` must stay read-only.** It is the browser app's own JavaScript, which every
   user's browser runs — and the guard blocks `.php`, not `.js`. Update it from the CLI
   (`npx @jbrowse/cli upgrade`), never via the web server. This is the one tree where the
@@ -493,7 +492,7 @@ any new host; `setup-check.php` verifies it.
   both). `sensitive` is the single source of truth: it drives the world-access check, the fix
   commands on the permissions page, and the `chmod` the dashboard suggests
   (`moop_permission_sensitive_paths()` / `moop_permission_dir_mode()` — never hardcode 2775
-  or 2770 at a call site). Added 2026-09-16, after `/var/www/moop-site-data/users.json` sat at
+  or 2770 at a call site). Added 2026-09-16, after the site-data backup's `users.json` sat at
   mode 664 in a world-traversable directory — every local user could read the bcrypt hashes —
   while the checker reported nothing, because no rule covered the file and the `writable`
   branch tests world-*write* (0002) and never world-*read*. The dashboard had meanwhile been
@@ -506,7 +505,7 @@ any new host; `setup-check.php` verifies it.
 **Gotchas that will cost you an afternoon:**
 - **Edited PHP files save as `640 smr:smr`, which php-fpm cannot read → site-wide 500.**
   `chmod 644` any web-served file you edit. The real error is in
-  `/var/log/php-fpm/www-error.log` (root-only) — it is not an opcache problem.
+  php-fpm's own error log (root-only) — it is not an opcache problem.
 - **git does the same thing, and that IS handled — but only in a clone that opted in.**
   Any checkout/merge/rebase/cherry-pick/reset that writes a served `.php` leaves it 640 and
   500s the whole site (2026-09-16). `.githooks/` fixes it automatically, but **git will not
@@ -667,7 +666,7 @@ The following were added/fixed; keep these patterns:
 | Admin API auth | `admin/api/generate_registry.php` | Must use `admin_init.php` |
 | Trusted server URL fix | `includes/ConfigManager.php::isTrustedTracksServer()` | Prevents subdomain bypass |
 | Proxy/IP warning | `includes/access_control.php` | Logs warning if X-Forwarded-For seen with IP ranges active |
-| Bot protection (2026-10-28) | `robots.txt`, `docs/nginx/moop-ratelimit*.conf`, `lib/human_check.php` | nginx per-address limits by request class (page/api/jbrowse/heavy), internal ranges exempt. Both the exempt ranges (`auto_login_ip_ranges`) and the heavy group (`rate_limit_heavy`, managed on Admin → System Monitor, which recommends candidates from measured cost) live in MOOP config; the System Monitor's root collector applies them to nginx within a minute — nothing to re-run. **A new export/download endpoint belongs in `rate_limit_heavy`** (site_config.php default), or it gets the lighter page limit. `moop_monitor_class()` mirrors the nginx map order — change both together. Turnstile check built, off until launch. Plan: `notes/BOT_PROTECTION_PLAN.md` |
+| Bot protection (2026-10-28) | `robots.txt`, `docs/nginx/moop-ratelimit*.conf`, `lib/human_check.php` | nginx per-address limits by request class (page/api/jbrowse/heavy), internal ranges exempt. Both the exempt ranges (`auto_login_ip_ranges`) and the heavy group (`rate_limit_heavy`, managed on Admin → System Monitor, which recommends candidates from measured cost) live in MOOP config; the System Monitor's root collector applies them to nginx within a minute — nothing to re-run. **A new export/download endpoint belongs in `rate_limit_heavy`** (site_config.php default), or it gets the lighter page limit. `moop_monitor_class()` mirrors the nginx map order — change both together. Turnstile check built, off until launch. Plan: `docs/security/BOT_PROTECTION.md` |
 
 ---
 
@@ -685,7 +684,7 @@ assembly dialog). Moves the data to `organisms/.retired/` (rename, nothing delet
 removes its group entries and JBrowse settings; **Restore** in the Retired card undoes it. An
 assembly or gene set stays in `organism.sqlite` until the pipeline rebuilds without it — it is
 hidden meanwhile because every scope, search included, is built from groups + directories.
-There is no web "delete" for data, by design. `lib/retire.php`, `notes/RETIRE_DATA_PLAN.md`.
+There is no web "delete" for data, by design. `lib/retire.php`, `docs/plans/archive/RETIRE_DATA_PLAN.md`.
 
 ### Add or refresh an ontology (PLANA, BSPO, ECO, GO)
 Read `docs/ONTOLOGIES.md`. The reasoning runs in the planosphere/PAGE GitHub Action (a push does
@@ -705,15 +704,15 @@ Or call the API endpoint `admin/api/generate_blast_indexes.php` via POST.
 Admin Dashboard → Manage Site Configuration. Changes go to `config/config_editable.json`.
 
 ### Add a new user or change access
-Admin Dashboard → Manage Users. User data is stored in `/var/www/moop-private/users.json`
+Admin Dashboard → Manage Users. User data is stored in `users.json`
 (see the note at the top — it lives OUTSIDE the document root; the path is config-driven via
 the `users_file` key, `site_config.php` default overridable in `config_editable.json`).
 Locked out / forgotten password: `sudo -u apache php scripts/reset_password.php <user>`
 (`--list`, `--unlock`); README §Troubleshooting.
 
 ### Update every site on this host after a push
-`scripts/update_sites.sh` (as smr, not sudo; `--check` = report only). It finds every MOOP
-checkout under `/var/www/html` (cuttingclass, planosphere, moop — simrbase last), pulls
+`scripts/update_sites.sh` (as the repo owner, not sudo; `--check` = report only). It finds every MOOP
+checkout under the web root (this host's list: `CLAUDE_SITE.md`), pulls
 `--ff-only`, fixes permissions, runs setup-check, and must end "All N sites at the same
 commit." Never hand-edit a site's checkout; it refuses to update one with local changes.
 
@@ -724,13 +723,13 @@ commit." Never hand-edit a site's checkout; it refuses to update one with local 
 The moop git repo contains only application code — everything needed to set up
 a new MOOP site from scratch. Site-specific data is versioned separately.
 
-**App repo** (`/var/www/html/moop/`):
+**App repo** (the checkout):
 - PHP source, JS, CSS, templates, docs
 - `.example` template files for config and metadata
 - `composer.json` (but not `vendor/` or `composer.phar` — run `composer install`)
 
 **Site-data backup directory** (`site_data_path`; `site_config.php` ships
-`<parent of root_path>/<site>-site-data` — `/var/www/moop-site-data` here (the default; since 2026-11-06
+`<parent of root_path>/<site>-site-data` (the default; since 2026-11-06
 Site Configuration stores only values that differ from the shipped default) — read it through ConfigManager,
 never from `site_config.php`):
 - `config/config_editable.json` — admin-edited settings
@@ -750,7 +749,7 @@ never from `site_config.php`):
   README it writes into the backup directory says so.
 - Status is stored in `$_SESSION['site_data_backup']` for the admin dashboard
 - **Edited site data by hand (a site's `css/custom.css`)? Back it up NOW:**
-  `php /var/www/html/<site>/scripts/backup_site_data.php` (as smr) — the same copy, immediately,
+  `php <site checkout>/scripts/backup_site_data.php` (as the repo owner) — the same copy, immediately,
   then commit in the backup repo. Copies are 660 in 2770 dirs so smr and apache can both write
   them (2026-11-13; before that they were apache-only and an edit waited for the hourly run).
 
@@ -798,7 +797,8 @@ never from `site_config.php`):
 
 ## Known Issues / TODO
 
-Planning docs live in `notes/`. Verified against the tree on 2026-07-16 — several
+Design plans the code cites live in `docs/plans/`; working notes (work list, hand-offs to compute)
+live in the private moop-notes repo. Verified against the tree on 2026-07-16 — several
 long-standing entries here had already been fixed, and one contradicted §10 of this file.
 
 **Open:**
@@ -808,7 +808,7 @@ long-standing entries here had already been fixed, and one contradicted §10 of 
   would build for that viewer (organism+assembly alone would leak collaborator tracks on public
   assemblies). Settings `jbrowse2.session_track_urls` (local files; switch on Manage JBrowse → Tracks Server) and
   `tracks_server.session_auth_path` (remote; needs `docs/nginx/moop-tracks-auth.conf.example`
-  deployed FIRST; setup-check probes it, `scripts/tracks_auth_probe.php`). `notes/TRACKS_PROXY_PLAN.md` Phase 2.
+  deployed FIRST; setup-check probes it, `scripts/tracks_auth_probe.php`). docs/security/TRACK_FILE_ACCESS.md, "Session mode (no token in the address)".
 - **Medium:** `Content-Security-Policy` is **ENFORCED since 2026-10-28** (in `/etc/nginx/nginx.conf`,
   both server blocks) and still lists `'unsafe-inline'` -- but since 2026-11-25 every PHP response
   also sends a SECOND, strict `script-src` with a per-request nonce (`includes/csp.php`, sent from
@@ -825,15 +825,15 @@ long-standing entries here had already been fixed, and one contradicted §10 of 
   worker's synchronous XHR to a blob: URL) is refused and read as "cancelled" -- big tracks stick at
   "Rendering plot", small ones draw, no error in the track. `connect-src` must hold `data: blob:`.
   Allowed outside hosts: `challenges.cloudflare.com` (Turnstile, script + frame),
-  `upload.wikimedia.org` (img fallback), `tracks.stowers.org:8080` (connect),
+  `upload.wikimedia.org` (img fallback), the remote tracks server (connect; host in `CLAUDE_SITE.md`),
   `www.youtube-nocookie.com` (frame: content-page video, the only iframe `lib/content_pages.php` keeps),
   `www.kegg.jp` (form-action: `api/kegg_map.php` POSTs a big pathway's KOs to KEGG's map, 2026-11-14 -- a GET
   link over ~2,000 characters is refused by KEGG).
 - **Low:** The Apache no-exec guard (`docs/apache/moop-security.conf`) ships **unverified** —
   written against a working nginx deployment, never run on Apache. Its VERIFY block has the
   exec test; settle it on the first Apache host.
-- **Done (2026-07-17):** `users.json` moved OUT of the document root to
-  `/var/www/moop-private/` — config-driven (`users_file`), SELinux `httpd_sys_rw_content_t`.
+- **Done (2026-07-17):** `users.json` moved OUT of the document root
+  — config-driven (`users_file`), SELinux `httpd_sys_rw_content_t`.
   See the top-of-file note. Docroot deny rules kept as defense-in-depth. Do not re-open.
 - **Low:** Two sources of truth decide "does the web write here" — a rule's `why_write` and
   the allowlist in `moop_permission_check_mode()`. They drift, and drift fails silently
@@ -843,7 +843,16 @@ long-standing entries here had already been fixed, and one contradicted §10 of 
 
 **Done — do not re-open:** HTTPS + redirect (2026-11-11; this machine's own addresses stay on http), security headers, session cookie attributes + per-site cookie names (`moop_session_start()`, `moop_cookie_name()`), admin API CSRF, BLAST temp cleanup, vendored libraries/SRI, users.json move. Details and reasons: `docs/CLAUDE_HISTORY.md` §Done.
 
-⚠️ **This machine's own addresses stay on http** (127.0.0.1, ::1, <web host IP>): the System
+⚠️ **This machine's own addresses stay on http** (127.0.0.1, ::1, the host's own IP): the System
 Monitor's fpm-status and the page audit call `http://127.0.0.1/` — a 301 there breaks them
 silently. (`render_compare.php` asks for a site with a `public_url` by NAME, connected to this
 machine's IP, and its public viewer is the admin's "view as PUBLIC" preview, past Turnstile — 2026-11-24.) Only the site's hostname redirects to https.
+
+---
+
+## This server (private)
+
+Where things are on the Stowers web server lives in the private moop-notes repo, not here. On a machine
+that has it, it is loaded below; elsewhere this line adds nothing.
+
+@~/moop-notes/CLAUDE_SITE.md

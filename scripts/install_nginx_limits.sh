@@ -5,7 +5,7 @@
 # queries and each export far more. These nginx limits cap what one address can take, by kind
 # of request (pages, AJAX, genome browser, exports/downloads). Internal/VPN/institute addresses —
 # MOOP's auto_login_ip_ranges — are never limited. Numbers and reasoning:
-# docs/nginx/moop-ratelimit.conf. Plan: notes/BOT_PROTECTION_PLAN.md.
+# docs/nginx/moop-ratelimit.conf. Plan: docs/security/BOT_PROTECTION.md.
 #
 # Installs:
 #   /etc/nginx/conf.d/moop-ratelimit.conf     zones, request classes, exempt ranges (http context),

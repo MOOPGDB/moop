@@ -2,7 +2,7 @@
 # Build the JBrowse bundle that scripts/install_jbrowse_cli.sh installs: ONE Node runtime plus
 #   @jbrowse/cli  -- `jbrowse text-index` (gene search index), GFF sorting
 #   @jbrowse/img  -- `jb2export`, draws tracks to SVG/PNG without a browser (gene page track
-#                    picture, notes/GENE_PAGE_TRACK_IMAGE_PLAN_2026-12-03.md). Needs Node >= 23,
+#                    picture, docs/plans/GENE_PAGE_TRACK_IMAGE_PLAN_2026-12-03.md). Needs Node >= 23,
 #                    so it cannot use the system node (v20 on RHEL 9) -- one more reason the
 #                    bundle carries its own.
 # in the layout the installer expects (node + lib/node_modules/@jbrowse/{cli,img}).

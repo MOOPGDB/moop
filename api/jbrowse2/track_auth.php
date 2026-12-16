@@ -1,7 +1,7 @@
 <?php
 /**
  * nginx auth_request for tracks-server files: may THIS visitor's session read this file? If so,
- * mint the per-file token for the server-to-server hop (notes/TRACKS_PROXY_PLAN.md, Phase 2).
+ * mint the per-file token for the server-to-server hop (docs/security/TRACK_FILE_ACCESS.md, "Session mode (no token in the address)").
  *
  * Browser:  GET /api/jbrowse2/tracks-auth?organism=…&assembly=…&file=…   (cookie, no token)
  * nginx:    asks this script (an internal subrequest), passing the original address as

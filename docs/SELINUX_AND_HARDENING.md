@@ -101,7 +101,7 @@ attacker who already has app-level arbitrary file write — and it would not eve
 realistic corruption vector, since a SELinux rule on `httpd_t` does nothing about a CLI
 loader or pipeline bug running as an unconfined user. The plan to restructure indexes into
 a writable `index/` subdir so the tree could be tightened again was evaluated and
-**declined**; see `notes/MOOP_INDEXES_PLAN.md` for the full rationale and the specific
+**declined**; see `docs/plans/MOOP_INDEXES_PLAN.md` for the full rationale and the specific
 conditions that would justify revisiting it.
 
 **Related, and worth keeping:** the app opens every SQLite database **read-only**
@@ -252,6 +252,6 @@ nginx reads its config as root. Check with `sudo`.
   building and flooded the audit log. The nginx no-exec rules on the data trees close the
   serious threat (persistent RCE) without breaking anything; see the `organisms/` section
   above. The follow-on plan to restructure indexes so the tree could be tightened again was
-  evaluated and declined (`notes/MOOP_INDEXES_PLAN.md`).
+  evaluated and declined (`docs/plans/MOOP_INDEXES_PLAN.md`).
 - **SQLite opens are read-only** (2026-07-15). `PDO::SQLITE_OPEN_READONLY` on every file
   database; the web workload is queries only. Ended the ~740 AVC denials/minute.

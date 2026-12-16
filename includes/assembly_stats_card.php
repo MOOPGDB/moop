@@ -4,7 +4,7 @@
  * condensed form of the same figures; this is all of them.
  *
  * Expects $assembly_stats from moop_assembly_stats_or_fallback() (lib/gene_set_summary.php):
- * the pipeline's assembly_stats.json (notes/ASSEMBLY_STATS_SPEC.md) when there is one, else the
+ * the pipeline's assembly_stats.json (docs/ASSEMBLY_STATS_SPEC.md) when there is one, else the
  * scaffold figures derived from the .fai. A figure that is absent is simply not shown.
  *
  * Laid out to be read at a glance (user, 2026-10-20: nine label/value pairs in two columns were

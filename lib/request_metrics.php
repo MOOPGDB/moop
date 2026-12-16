@@ -1,7 +1,7 @@
 <?php
 /**
  * Request log for the System Monitor — one line per PHP request: what ran, how long, how much
- * memory, and for whom. Plan: notes/SYSTEM_MONITOR_PLAN.md (piece 1).
+ * memory, and for whom. Plan: docs/plans/archive/SYSTEM_MONITOR_PLAN.md (piece 1).
  *
  * Why PHP and not the nginx log: nginx cannot see peak memory or who is logged in, and those
  * are the two questions that matter most here — RAM is what runs out first on this host

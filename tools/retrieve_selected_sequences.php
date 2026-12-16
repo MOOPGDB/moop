@@ -57,7 +57,7 @@ $uniquenames_string = trim($_POST['uniquenames'] ?? $_GET['uniquenames'] ?? '');
 // v1 anywhere in the data tree — so every caller that omitted gene_set (the FASTA button on
 // the search-results table omitted it always) built a path that could not exist, failed the
 // is_dir() check below, and rendered the page with no sequences and no explanation. See
-// notes/ASSEMBLY_WITHOUT_GENE_SET_PLAN.md — inventing 'v1' is a site-wide habit, and this is
+// docs/plans/ASSEMBLY_WITHOUT_GENE_SET_PLAN.md — inventing 'v1' is a site-wide habit, and this is
 // one of the places it caused a user-visible failure.
 $organism_data_path = $config->getPath('organism_data');
 $assembly_dir       = "$organism_data_path/$organism_name/$assembly_name";

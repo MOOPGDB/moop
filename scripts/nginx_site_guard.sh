@@ -20,7 +20,7 @@
 # folder name. The prefix is the second argument, else the site's own config_editable.json
 # 'link_prefix', else "/" + the folder (the default, which is today's behaviour). A site at its
 # domain's root ("/") gets every rule INCLUDING the server-wide ones: it has its own server block,
-# so no other site's file supplies them there (notes/MOVE_SITE_TO_OWN_ADDRESS.md).
+# so no other site's file supplies them there (docs/plans/archive/MOVE_SITE_TO_OWN_ADDRESS.md).
 #
 # The ONE definition of "this site's guard". fix_moop_selinux.sh and setup-check.php compare the
 # deployed file against this script's output, so the rule cannot drift between the docs and the

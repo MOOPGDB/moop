@@ -2,7 +2,7 @@
 /**
  * BLAST queue: at most a memory budget's worth of BLAST runs at once; the rest wait in line.
  *
- * Why: the capacity test (notes/CAPACITY_TEST_2026-10-23.md) found that nothing limited
+ * Why: the capacity test (docs/security/LOAD_RESILIENCE.md) found that nothing limited
  * concurrent BLASTs, and a genome tblastn needs 1.2 GB (bat) to 2.9 GB (wallaby). Eight at
  * once ran the 15 GB server out of memory and took the site down.
  *

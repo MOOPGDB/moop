@@ -2,7 +2,7 @@
 /**
  * Expression tool: a list of genes x chosen experiments -> heatmap (+ TSV).
  *
- * Reads the gene set's expression bundles (notes/EXPRESSION_BUNDLE_SPEC.md) through the same
+ * Reads the gene set's expression bundles (docs/EXPRESSION_BUNDLE_SPEC.md) through the same
  * functions as the gene page's Expression card, so both show the same numbers.
  *
  * Request (GET, or POST -- so another page, e.g. the Data Exporter, can send a long list):

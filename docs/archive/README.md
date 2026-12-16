@@ -21,8 +21,8 @@ marks a file that was in `docs/JBrowse2/`.
 | File | What it was | Superseded by |
 |------|-------------|---------------|
 | `JBrowse2_ADMIN_DASHBOARD_PLAN.md` | Feb plan for a JBrowse admin page | Built: Admin -> Manage JBrowse |
-| `IMPROVEMENT_IDEAS.md`, `IMPROVEMENT_ROADMAP.md` | Feb wish list + its summary | `notes/SITE_WORK_LIST_2026-11-18.md` |
-| `DUAL_ASSEMBLY_CONFIG_PLAN.md`, `DUAL_ASSEMBLY_TRACKS_PLAN.md` | Feb synteny session notes (classes since removed) | `notes/SYNTENY_PLAN.md` |
+| `IMPROVEMENT_IDEAS.md`, `IMPROVEMENT_ROADMAP.md` | Feb wish list + its summary | `moop-notes plans/SITE_WORK_LIST_2026-11-18.md (private)` |
+| `DUAL_ASSEMBLY_CONFIG_PLAN.md`, `DUAL_ASSEMBLY_TRACKS_PLAN.md` | Feb synteny session notes (classes since removed) | `docs/plans/SYNTENY_PLAN.md` |
 | `JBrowse2_SECURITY_SUMMARY.md`, `JBrowse2_SECURITY_QUICKSTART.md`, `JBrowse2_SECURITY_FLOW_DIAGRAM.md` | Feb snapshots of the track-token fix | `docs/JBrowse2/technical/SECURITY.md` |
 | `JBrowse2_TODO_URL_WHITELIST_SECURITY.md` | "In progress" plan for per-file track tokens | Done: tokens are bound to one file (`lib/jbrowse/track_token.php`) |
 | `JBrowse2__DOCUMENTATION_INDEX.md` | Feb index of JBrowse docs | `docs/JBrowse2/README.md` |

@@ -1,7 +1,7 @@
 <?php
 /**
  * System Monitor — MOOP's side of the root collector (scripts/moop_monitor.py, installed by
- * scripts/install_monitor.sh). Plan: notes/SYSTEM_MONITOR_PLAN.md.
+ * scripts/install_monitor.sh). Plan: docs/plans/archive/SYSTEM_MONITOR_PLAN.md.
  *
  * MOOP never touches nginx itself. It PUBLISHES what it wants (nginx_wanted.json, in the cache
  * directory) and the root collector — once a minute — re-validates it and applies it, so a change

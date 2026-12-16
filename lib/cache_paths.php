@@ -307,7 +307,7 @@ function moop_wikipedia_cache_file(string $scientific_name): string
  * 2026-08-05: mRNA 2,980,598 rows / 79 organisms, transcript 48,562 / 2 (Schmidtea_lugubris,
  * Schmidtea_nova), gene 7,812 / 9 (7,708 of them Bradyrhizobium_diazoefficiens — a bacterium,
  * gene-level by nature, not by defect). Hardcoding 'mRNA' returns ZERO annotation results for
- * Bradyrhizobium. See notes/SEARCH_FEATURE_LEVEL_DECISION.md.
+ * Bradyrhizobium. See docs/plans/SEARCH_FEATURE_LEVEL_DECISION.md.
  *
  * Cached because the derivation is a GROUP BY over feature_annotation joined to feature —
  * cheap warm, but this sits on the search path, and CLAUDE.md §9 is explicit that cold row

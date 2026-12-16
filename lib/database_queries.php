@@ -556,7 +556,7 @@ function moop_resolve_input_ids($input_ids, $dbFile, array $gene_set_ids = [], &
  * admitting 'gene' on their account would re-introduce the gene+mRNA duplication for that
  * organism's entire name search. A level has to be genuinely used to count.
  *
- * See notes/SEARCH_FEATURE_LEVEL_DECISION.md.
+ * See docs/plans/SEARCH_FEATURE_LEVEL_DECISION.md.
  *
  * @return string[] Non-empty list of feature_type values.
  */
@@ -896,7 +896,7 @@ function searchFeaturesAndAnnotations($search_term, $is_quoted_search, $dbFile, 
             // docsize entry per MATCHED document. The quota pool reads none of that, and
             // cost stops scaling with term frequency: binding matches 322,361 documents and
             // now costs about what ubiquitin's 75,512 do. 1.6-4.5x less I/O, precision
-            // unchanged at 100/100. See notes/SEARCH_COST_MODEL_2026-07-31.md.
+            // unchanged at 100/100. See docs/plans/SEARCH_COST_MODEL_2026-07-31.md.
             //
             // Pool is 1.5x the cap, not 2x: measured better on BOTH axes than 2x (binding
             // 23.9 -> 19.7 MB with the same six types on page one). Below 1.5x the type
@@ -1196,7 +1196,7 @@ require_once __DIR__ . '/parent_functions.php';
  * Losing a result to a failed lookup is the "a miss deletes" shape that has bitten this
  * codebase before.
  *
- * See notes/SEARCH_FEATURE_LEVEL_DECISION.md.
+ * See docs/plans/SEARCH_FEATURE_LEVEL_DECISION.md.
  */
 function moop_resolve_hits_to_level(array $rows, $dbFile, $organism_name = '', string $typed = '') {
     if (count($rows) < 2) return $rows;
@@ -1279,7 +1279,7 @@ function moop_resolve_hits_to_level(array $rows, $dbFile, $organism_name = '', s
  * would otherwise show only its mRNA dd_Smed_v6_2529_0_1, which also matched. 2026-11-19, Sofia: the group page listed SMED30003001 (transcript) AND
  * gene-SMED30003001 (gene) for one ID, while the menu-bar box gave one result. The gene's id
  * contains the transcript's, so both match; a gene cannot be lifted DOWN, so the climb above
- * kept both (notes/SEARCH_FEATURE_LEVEL_DECISION.md, "Petromyzon keeps 2 by design" -- reversed).
+ * kept both (docs/plans/SEARCH_FEATURE_LEVEL_DECISION.md, "Petromyzon keeps 2 by design" -- reversed).
  *
  * Never loses a gene: a gene whose children did NOT match stays. Direct children only (gene ->
  * mRNA, the shape every gene set here has). Rows without feature_id/parent_feature_id are kept.

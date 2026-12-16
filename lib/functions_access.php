@@ -542,7 +542,7 @@ function moop_search_narrow_scope(?array $permitted, array $client_pairs, string
  *
  * Replaces three copies that invented a gene set called 'v1' for an assembly with no subdirectory
  * -- a directory that never existed, so Manage Groups offered it and then flagged it stale
- * (notes/ASSEMBLY_WITHOUT_GENE_SET_PLAN.md item 6).
+ * (docs/plans/ASSEMBLY_WITHOUT_GENE_SET_PLAN.md item 6).
  *
  * @return list<string>
  */

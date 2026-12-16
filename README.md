@@ -142,7 +142,7 @@ and shows what it is doing:
 - **The System Monitor collector**: a root timer that records CPU, RAM, disk, php-fpm load and
   nginx traffic once a minute for the admin dashboard. It never runs MOOP code as root.
 
-Why and how: `notes/BOT_PROTECTION_PLAN.md`, `notes/SYSTEM_MONITOR_PLAN.md`. Apache hosts: not
+Why and how: `docs/security/BOT_PROTECTION.md`, `docs/plans/archive/SYSTEM_MONITOR_PLAN.md`. Apache hosts: not
 covered yet — these are nginx configuration.
 
 **8. Keep one heavy search from taking the site down** (safe to re-run).
@@ -155,7 +155,7 @@ sudo scripts/install_nginx_timeouts.sh       # nginx (only) waits long enough fo
 Both were found by a capacity test: without the first, ONE BLAST that runs out of memory
 stops php-fpm and the whole site stays down until someone restarts it by hand; without the
 second, nginx gives up after 60 s and shows a 504 while a queued search is still running.
-Background: `notes/CAPACITY_TEST_2026-10-23.md`.
+Background: `docs/security/LOAD_RESILIENCE.md`.
 
 **9. Install the JBrowse tools** if you will use the genome browser — the CLI builds the
 gene-name search index, and `jb2export` draws the gene page's genome-browser pictures through a
@@ -187,7 +187,7 @@ that name.
 `location = /robots.txt` (`php scripts/build_robots.php <site folder>` makes the file) and
 `location = /favicon.ico { rewrite ^ /images/favicon.ico last; }` (the path is the icon chosen in
 Site Configuration). Without the second, every client that asks for `/favicon.ico` runs the PHP
-Not found page. The full checklist is `notes/MOVE_SITE_TO_OWN_ADDRESS.md`; `setup-check.php`
+Not found page. The full checklist is `docs/plans/archive/MOVE_SITE_TO_OWN_ADDRESS.md`; `setup-check.php`
 tests `/favicon.ico` at the site's `public_url`.
 
 **11. Log in** at `https://your-name/moop/` (or `http://your-host/moop/` before step 10) with
@@ -467,7 +467,7 @@ first host got by hand over time. Go through this list as well, in roughly this 
    `install_monitor.sh`.
 
    Optional, recommended: **keep tokens out of the browser's addresses** (session mode,
-   `notes/TRACKS_PROXY_PLAN.md` Phase 2). `jbrowse2.session_track_urls = true` covers this
+   docs/security/TRACK_FILE_ACCESS.md, "Session mode (no token in the address)"). `jbrowse2.session_track_urls = true` covers this
    site's own files at once. For tracks-server files, first deploy
    `docs/nginx/moop-tracks-auth.conf.example` in the site's server block (root, `nginx -t`,
    reload), then set `tracks_server.session_auth_path` — never the other way round.
@@ -487,7 +487,7 @@ first host got by hand over time. Go through this list as well, in roughly this 
    only ranges you would trust with every restricted assembly.
 9. **Memory.** RAM, not CPU, runs out first under load: one tblastn against a 3 GB genome
    uses ~2.9 GB. Size the machine for your biggest genomes × the number of searches you
-   expect at once (`notes/CAPACITY_TEST_2026-10-23.md`).
+   expect at once (`docs/security/LOAD_RESILIENCE.md`).
 
 ---
 

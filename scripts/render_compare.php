@@ -2,7 +2,7 @@
 /**
  * Render comparison: prove a change left a site's pages exactly as they were.
  *
- * Built first for the cuttingclass work (notes/CUTTINGCLASS_PLAN.md, step 0). Every cuttingclass
+ * Built first for the cuttingclass work (docs/plans/CUTTINGCLASS_PLAN.md, step 0). Every cuttingclass
  * feature must be opt-in, so simrbase -- which never turns them on -- must render byte-for-byte
  * as before. This is how that is checked rather than assumed: capture the real pages, make the
  * change, capture again, compare.

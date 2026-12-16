@@ -81,7 +81,7 @@ if (!$is_orphaned) {
 }
 
 // Note: no audit-trail entry is written. MOOP has no audit log today, and logs/error.log
-// is not it — see notes/ERROR_LOG_IMPROVEMENTS_PLAN.md, where the viewer's core problem is
+// is not it — see docs/plans/ERROR_LOG_IMPROVEMENTS_PLAN.md, where the viewer's core problem is
 // already that routine messages drown the real failures. The removed/kept lists are
 // returned to the caller and shown in the UI instead.
 $result = unregisterAssembly($organism, $assembly, $config);

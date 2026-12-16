@@ -544,8 +544,8 @@ if (!defined('MOOP_BLAST_ONLY')) define('MOOP_BLAST_ONLY', 'blast_only');
 
 /**
  * A BLAST-only GENOME: an organism_assembly_groups.json entry whose gene_set is 'blast_only'
- * (MOOP_BLAST_ONLY) stands for the assembly itself -- a genome offered for BLAST with no gene set loaded (notes/PERMISSIONS_PLAN.md
- * step 6; notes/ASSEMBLY_WITHOUT_GENE_SET_PLAN.md). Valid only under an organism that is already
+ * (MOOP_BLAST_ONLY) stands for the assembly itself -- a genome offered for BLAST with no gene set loaded (docs/security/DATA_ACCESS_RULES.md
+ * step 6; docs/plans/ASSEMBLY_WITHOUT_GENE_SET_PLAN.md). Valid only under an organism that is already
  * on the site (has organism.sqlite) and when the assembly directory holds the genome FASTA
  * (sequence_types.genome.pattern) or its BLAST index (the FASTA may be removed after indexing),
  * no gene-set subdirectory (then it is that gene set's genome, not a BLAST-only one), and its

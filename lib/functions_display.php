@@ -800,7 +800,7 @@ function moop_strip_naming_tag(string $text): string
  *
  * Source: the naming script itself, https://github.com/MOOPGDB/moop-pipeline/blob/main/analysis_parsers/assign_gene_names_v2.pl
  * (sub tagged and its comment block, oma_support(), relationship_tag(), swissprot_name(); compute
- * side owns it), with notes/GENE_NAMING_METHODS.md "Evidence tags". Checked against every gene
+ * side owns it), with https://github.com/MOOPGDB/moop-pipeline/blob/main/docs/GENE_NAMING_METHODS.md "Evidence tags". Checked against every gene
  * description in every organism.sqlite on 2026-11-24: 1.67M tagged genes, none with a code missing
  * here. Facts that are easy to get wrong:
  *   - sim and pthr are written ONLY by oma_support(), i.e. on names from a human OMA ortholog (ISO);

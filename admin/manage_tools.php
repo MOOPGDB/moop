@@ -7,7 +7,7 @@
  * that file is code, and a web-written .php file turns any write bug into code execution.
  *
  * A switched-off tool leaves the toolbox and the navbar's Tools menu, and its own page answers
- * 404 (moop_tool_page_guard()). Built for cuttingclass (notes/CUTTINGCLASS_PLAN.md step 1);
+ * 404 (moop_tool_page_guard()). Built for cuttingclass (docs/plans/CUTTINGCLASS_PLAN.md step 1);
  * with nothing switched off -- the default -- every tool shows exactly as shipped.
  *
  * CSRF is verified in admin_init.php on every POST. POST-redirect-GET.

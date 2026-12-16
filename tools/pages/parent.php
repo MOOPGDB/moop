@@ -583,7 +583,7 @@
         // Expression — "is this gene expressed?", in words. Deliberately no chart and no numbers
         // on the face of it (user, 2026-10-09: "most users don't care about TPM, they like
         // genes"); the TPM behind each word is in the hover text for those who do.
-        // Spec: notes/EXPRESSION_COUNT_TABLES_PLAN.md.
+        // Spec: docs/plans/archive/EXPRESSION_COUNT_TABLES_PLAN.md.
         $__ex      = $expression_summary;
         $__n_exp   = count($__ex['experiments']);
         $__tpm     = fn(?float $v) => $v === null ? '' : ($v < 10 ? number_format($v, 1) : number_format($v, 0));
@@ -1851,7 +1851,7 @@ if (!empty($image_section)) echo help_modal('gene-images-help', 'Images', [
     ]],
 ], ['intro' => 'Pictures of this gene\'s expression from published analyses.']);
 
-// Text agreed with Sofia 12-04 (notes/GENE_PAGE_TRACK_IMAGE_PLAN_2026-12-03.md, "The card's (i) text").
+// Text agreed with Sofia 12-04 (docs/plans/GENE_PAGE_TRACK_IMAGE_PLAN_2026-12-03.md, "The card's (i) text").
 if (!empty($track_picture)) echo help_modal('track-picture-help', $__tp_title, [
     ['heading' => 'What the picture shows', 'cards' => [
         ['label' => 'ChIP-seq signal', 'text' => 'Signals from experiments that map where proteins and chemical marks sit on the DNA (ChIP-seq), around this gene. Each row is one mark at one stage; the gene\'s exons are the boxes at the top.'],

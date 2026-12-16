@@ -5,7 +5,7 @@
  * Why: AI-training crawlers request every URL they can find, from thousands of IPs, and ignore
  * robots.txt. Each gene page is several SQLite queries; each export or download is far more.
  * A challenge a real browser passes invisibly — and a mass crawler cannot afford — stops them
- * before any data code runs. Plan and layers: notes/BOT_PROTECTION_PLAN.md.
+ * before any data code runs. Plan and layers: docs/security/BOT_PROTECTION.md.
  *
  * Who is checked: anonymous visitors only. Logged-in users never are, and internal/VPN
  * addresses are auto-logged-in by access_control.php (auto_login_ip_ranges), so they never

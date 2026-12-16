@@ -309,7 +309,7 @@ It refuses to run `.php` in data/cache trees, and since 2026-11-25 returns 404 f
 
 nginx per-address rate limits by request class (`docs/nginx/moop-ratelimit*.conf`; the heavy
 group and the exempt ranges are MOOP settings applied by the System Monitor's collector) and a
-Cloudflare Turnstile human check (`lib/human_check.php`). Plan: `notes/BOT_PROTECTION_PLAN.md`.
+Cloudflare Turnstile human check (`lib/human_check.php`). Plan: `docs/security/BOT_PROTECTION.md`.
 
 ## Troubleshooting logins
 

@@ -4,7 +4,7 @@
  * Convert a directory of per-sample htseq-count files into an expression bundle.
  *
  * This is a CONVERTER, not part of the build: MOOP's builder reads only bundles
- * (notes/EXPRESSION_COUNT_TABLES_PLAN.md), so how data is delivered can change without touching
+ * (docs/plans/archive/EXPRESSION_COUNT_TABLES_PLAN.md), so how data is delivered can change without touching
  * it. When the compute box starts producing bundles itself, this script is simply no longer needed.
  *
  * Usage:

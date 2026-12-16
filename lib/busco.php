@@ -2,7 +2,7 @@
 /**
  * BUSCO completeness for the gene set page (and the assembly page, for a genome-mode run).
  *
- * The contract is notes/BUSCO_GENE_SET_SPEC.md: the annotation pipeline normalises BUSCO's own
+ * The contract is docs/BUSCO_GENE_SET_SPEC.md: the annotation pipeline normalises BUSCO's own
  * output into busco.json (analysis_parsers/parse_BUSCO_to_MOOP_JSON.pl) and copy2moop_v2.sh ships
  * it beside geneset.json. MOOP never parses BUSCO's files, so a BUSCO upgrade never touches this.
  *

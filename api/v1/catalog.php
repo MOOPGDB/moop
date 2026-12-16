@@ -5,7 +5,7 @@
  * every other api/v1 call takes organism / assembly / gene_set values from here.
  *
  * api/v1/ is a PROMISE: these names and fields stay as they are once published in llms.txt
- * (notes/AGENT_ACCESS_AUDIT_2026-11-17.md). Add fields freely; never rename or remove one --
+ * (docs/plans/AGENT_ACCESS_AUDIT_2026-11-17.md). Add fields freely; never rename or remove one --
  * a change that breaks callers goes in api/v2/.
  *
  * GET, no parameters. JSON. Access: the same per-visitor list the scope selector uses

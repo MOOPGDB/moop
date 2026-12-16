@@ -7,7 +7,7 @@
 
 /**
  * Does this assembly directory's genome.json declare it BLAST-only -- a genome offered for BLAST
- * with no gene set ("blast_only": true)? Sofia, 2026-11-14 (notes/ASSEMBLY_WITHOUT_GENE_SET_PLAN.md
+ * with no gene set ("blast_only": true)? Sofia, 2026-11-14 (docs/plans/ASSEMBLY_WITHOUT_GENE_SET_PLAN.md
  * item 8): the declaration says what the assembly IS, so an assembly mid-setup (genome copied, gene
  * set still coming) is not mistaken for one; access still comes from its groups entry
  * (gene_set "blast_only").

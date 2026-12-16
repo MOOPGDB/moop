@@ -352,7 +352,7 @@ class AutoTrack implements TrackTypeInterface
         
         try {
             // Read-only open (this only reads) — avoids the O_RDWR write-open that
-            // SELinux denies once organisms/ is read-only. See notes/MOOP_INDEXES_PLAN.md.
+            // SELinux denies once organisms/ is read-only. See docs/plans/MOOP_INDEXES_PLAN.md.
             $db = new SQLite3($dbPath, SQLITE3_OPEN_READONLY);
             $result = $db->querySingle("SELECT genome_name FROM genome LIMIT 1");
             $db->close();

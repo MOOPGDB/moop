@@ -1,7 +1,7 @@
 <?php
 /**
  * RETIRE / RESTORE AN ORGANISM, ASSEMBLY OR GENE SET — takes it off the site and cleans up what
- * MOOP made for it, reversibly. Plan and reasoning: notes/RETIRE_DATA_PLAN.md.
+ * MOOP made for it, reversibly. Plan and reasoning: docs/plans/archive/RETIRE_DATA_PLAN.md.
  *
  * Nothing is deleted. The directory is MOVED (rename) to
  * organisms/.retired/<YYYYMMDD-HHMMSS>_<Organism>[__<Assembly>[__<GeneSet>]]/data/ — same

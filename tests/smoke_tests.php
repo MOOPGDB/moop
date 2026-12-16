@@ -2048,7 +2048,7 @@ ok(moop_gene_symbol('LOC5512485', 'g') === '' && moop_gene_symbol('LOCK1', 'g') 
 // ----------------------------------------------------------------------------
 group('expression: bundles (TPM tables) → yes/no');
 // ----------------------------------------------------------------------------
-// notes/EXPRESSION_COUNT_TABLES_PLAN.md. A made-up gene set: g1 has two transcripts, g2 one,
+// docs/plans/archive/EXPRESSION_COUNT_TABLES_PLAN.md. A made-up gene set: g1 has two transcripts, g2 one,
 // g3 none in the table. All on temp files; no site data.
 require_once "$BASE/lib/expression_functions.php";
 $_xd = sys_get_temp_dir() . '/moop_expr_test_' . getmypid();
@@ -2225,7 +2225,7 @@ ok(preg_match('/expr-s-blue.*?<circle class="expr-dot" cx="\d+(\.\d+)?" cy="(\d+
    'series strips: share one scale -- amanitin falling from 40 to 20 TPM sits lower on its 14 px strip');
 ok(moop_expression_series_html($_grp(['2h wt' => 0.1, '2h ama' => 0.2]), 'off', $_sr, 'TPM') === '', 'series strips: an "off" gene draws nothing');
 
-// --- reading bundles straight from disk (notes/EXPRESSION_BUNDLE_SPEC.md) + overrides
+// --- reading bundles straight from disk (docs/EXPRESSION_BUNDLE_SPEC.md) + overrides
 $_old_log = ini_set('error_log', '/dev/null');   // skipped experiments are logged; keep test output clean
 $_root = "$_xd/bundles"; @mkdir($_root);
 $_mk = function (string $slug, array $files) use ($_root) {
@@ -4520,7 +4520,7 @@ ok($_home([]) === ['mode' => 'builtin', 'page' => ''] && $_home(['mode' => 'nons
 ok($_home(['mode' => 'intro', 'page' => 'about']) === ['mode' => 'intro', 'page' => 'about'], 'home: a page above MOOP\'s home');
 $_c = $_cprp->getValue($_cpcfg); unset($_c['home']); $_cprp->setValue($_cpcfg, $_c);
 
-// Who may see a page (notes/PERMISSIONS_PLAN.md step 2, lib/access_rules.php). Private reads exactly
+// Who may see a page (docs/security/DATA_ACCESS_RULES.md, "Content pages", lib/access_rules.php). Private reads exactly
 // like missing (null -> page.php's 404), and every visitor-facing reader goes through the same check.
 $_apsess = $_SESSION ?? [];
 $_as = function (string $level, array $access = [], string $user = '') { $_SESSION = ['access_level' => $level, 'access' => $access, 'username' => $user ?: strtolower($level)]; };
@@ -4635,7 +4635,7 @@ ok(!moop_dataset_visible('Org', 'asm', 'gs', 'clade:x') && moop_dataset_visible(
    'analyses: an unreadable access_rules.json makes every analysis admins-only (fail closed); data sets are unaffected');
 unlink(moop_access_rules_file());
 
-// Spatial atlas (lib/spatial_atlas.php, notes/SPATIAL_ATLAS_PLAN.md): values rounded per gene and decoded back;
+// Spatial atlas (lib/spatial_atlas.php, docs/plans/SPATIAL_ATLAS_PLAN.md): values rounded per gene and decoded back;
 // the build checks a bundle and lists what it cannot use; access is kind 'atlas' and fails closed.
 echo "\nSpatial atlas (lib/spatial_atlas.php)\n";
 require_once "$BASE/lib/spatial_atlas.php";
@@ -5360,7 +5360,7 @@ unset($_xn['crosswalk']['Test']['folder']); $_xrp->setValue($_xc, $_xn);
 ok(moop_crosswalk_build('Test')['ok'] === false && strpos(moop_crosswalk_build('Test')['error'], "no 'folder'") !== false
    && isset(moop_crosswalk_sources()['Test']),
    'a crosswalk without a build folder still works (built elsewhere); only a local build needs the folder');
-// Access (notes/PERMISSIONS_PLAN.md step 1): a private gene set's ids, and every mapping through a
+// Access (docs/security/DATA_ACCESS_RULES.md, "Crosswalk rows"): a private gene set's ids, and every mapping through a
 // private reference gene, are LEFT OUT of every crosswalk read -- not merely unlinked. Gene set gsH1
 // (hub H1) is public; smed (hub SMED + source smed_20140614) belongs to a lab group only.
 $_xsess = $_SESSION ?? [];
@@ -5743,7 +5743,7 @@ ok(substr_count($_h, 'aria-current="page"') === 1 && str_contains($_h, '<a aria-
 $_rp->setValue($_cfg, $_saved);
 
 // ----------------------------------------------------------------------------
-// BLAST-only genomes (PERMISSIONS_PLAN step 6): a groups entry with gene_set 'blast_only' is the assembly
+// BLAST-only genomes (docs/security/DATA_ACCESS_RULES.md, "BLAST-only genomes"): a groups entry with gene_set 'blast_only' is the assembly
 // itself -- valid only with a genome FASTA or BLAST index under an organism already on the site,
 // and returned by getAccessibleGeneSets() only to a caller that asks (BLAST, the genome browser).
 $_bt = sys_get_temp_dir() . '/moop_blastonly_' . getmypid();

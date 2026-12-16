@@ -1,6 +1,6 @@
 #!/bin/bash
 # MOOP System Monitor — the root collector, run once a minute by a systemd timer.
-# Plan: notes/SYSTEM_MONITOR_PLAN.md. Collector: scripts/moop_monitor.py (read its header).
+# Plan: docs/plans/archive/SYSTEM_MONITOR_PLAN.md. Collector: scripts/moop_monitor.py (read its header).
 #
 # Installs:
 #   /usr/local/sbin/moop-monitor                     the collector (copy of scripts/moop_monitor.py)

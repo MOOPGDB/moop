@@ -2,7 +2,7 @@
 /**
  * Spatial expression atlas -- a 3-D model of an animal (a mesh) with one predicted expression
  * value per mesh vertex per gene. EndoAtlas (He et al. 2023, Nematostella) is the first; any later
- * atlas is another data file, not new code. Plan + formats: notes/SPATIAL_ATLAS_PLAN.md.
+ * atlas is another data file, not new code. Plan + formats: docs/plans/SPATIAL_ATLAS_PLAN.md.
  *
  * ONE read-only SQLite file per atlas, in the folder of the gene set whose IDs it uses:
  *     organisms/<organism>/<assembly>/<gene set>/spatial_atlas/<name>.sqlite

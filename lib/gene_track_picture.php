@@ -15,7 +15,7 @@
  * visitor, with no per-user access logic in the renderer. The renderer (step 3) checks again at draw
  * time, because a track's access can change after it was chosen here.
  *
- * Plan: notes/GENE_PAGE_TRACK_IMAGE_PLAN_2026-12-03.md.
+ * Plan: docs/plans/GENE_PAGE_TRACK_IMAGE_PLAN_2026-12-03.md.
  */
 
 require_once __DIR__ . '/functions_json.php';

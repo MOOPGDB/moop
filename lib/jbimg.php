@@ -8,7 +8,7 @@
  * systemd service draws it (scripts/jbimg_worker.mjs -- protocol in its header; installed by
  * scripts/install_jbrowse_cli.sh). One picture at a time, host-wide; a normal one takes 3-5 s.
  *
- * Plan: notes/GENE_PAGE_TRACK_IMAGE_PLAN_2026-12-03.md.
+ * Plan: docs/plans/GENE_PAGE_TRACK_IMAGE_PLAN_2026-12-03.md.
  */
 
 require_once __DIR__ . '/cache_paths.php';
