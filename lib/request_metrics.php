@@ -574,7 +574,10 @@ function moop_metrics_visitors(iterable $rows): array {
     $human_rows = [];  // anonymous person key => requests counted in $gate['people']
     $sessions = [];    // anonymous person key => sid => [requests after the check, all page loads, any referrer]
     foreach ($rows as $r) {
-        if (!$r || $r['ip'] === '127.0.0.1' || $r['ip'] === '::1') continue;
+        // Not visitors at all: this machine's own requests (setup-check, test downloads, render_compare --
+        // from its network address too, not just 127.0.0.1) and uptime monitors, which poll forever from
+        // the institute network and kept planosphere "busy" in reboot_check.sh (2026-12-16).
+        if (!$r || moop_metrics_is_own_address($r['ip']) || moop_metrics_is_monitor((string) ($r['agent'] ?? ''))) continue;
         // What outside visitors asked for and did not find (path recorded from 2026-12-03).
         if ($r['script'] === 'tools/not_found.php' && $r['level'] === 'PUBLIC' && !moop_geoip_is_private_or_self($r['ip'])) {
             parse_str((string) ($r['params'] ?? ''), $q);
@@ -792,6 +795,23 @@ function moop_metrics_agent_add(array &$a, array $r): void {
     $a['_burst'][$bk] = ($a['_burst'][$bk] ?? 0) + 1;
     $e['burst'] = max($e['burst'], $a['_burst'][$bk]);
     unset($e);
+}
+
+/** This machine: loopback, or one of its own addresses (what gethostname() resolves to). */
+function moop_metrics_is_own_address(string $ip): bool {
+    static $own = null;
+    if ($own === null) {
+        $own = ['127.0.0.1' => true, '::1' => true];
+        $host = gethostname();
+        foreach (($host !== false ? (gethostbynamel($host) ?: []) : []) as $a) $own[$a] = true;
+    }
+    return isset($own[$ip]);
+}
+
+/** An uptime / health-check monitor, by User-Agent: it polls on a timer and is never a person. */
+function moop_metrics_is_monitor(string $ua): bool {
+    return $ua !== '' && preg_match('/Blackbox Exporter|Prometheus|UptimeRobot|Pingdom|StatusCake|Site24x7|check_http'
+        . '|monitoring-plugins|Nagios|Zabbix|kube-probe|ELB-HealthChecker|Better ?Uptime|Uptime-Kuma|Datadog\/Synthetics/i', $ua) === 1;
 }
 
 function moop_geoip_is_private_or_self(string $ip): bool {

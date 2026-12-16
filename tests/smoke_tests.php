@@ -3360,6 +3360,15 @@ ok(($_v['people']['user:alice']['kind'] ?? '') === 'user' && ($_v['people']['172
    && ($_v['crawlers']['google']['requests'] ?? 0) === 1, 'users keyed by name, the institute network by address, crawlers apart');
 ok(($_v['people']['5.5.5.5']['orgs'] ?? []) === ['Schmidtea_mediterranea' => 1] && ($_v['people']['5.5.5.5']['requests'] ?? 0) === 1,
    "the challenge page itself is not counted as a request; organism views are");
+$_own = (gethostbynamel((string) gethostname()) ?: ['127.0.0.1'])[0];
+$_vm = moop_metrics_visitors([
+    $_vr(1, 'index.php', 'GET', 200, '172.16.26.8', 'IP_IN_RANGE', 'IP_USER_172.16.26.8') + ['agent' => 'Blackbox Exporter/0.27.0'],
+    $_vr(2, 'index.php', 'HEAD', 403, '18.192.166.72') + ['agent' => 'Mozilla/5.0+(compatible; UptimeRobot/2.0; http://www.uptimerobot.com/)'],
+    $_vr(3, 'api/download_file.php', 'GET', 200, $_own, 'IP_IN_RANGE', "IP_USER_$_own") + ['agent' => 'curl/7.76.1'],
+    $_vr(4, 'index.php', 'GET', 200, '172.16.40.7', 'IP_IN_RANGE', 'IP_USER_172.16.40.7') + ['agent' => 'Mozilla/5.0 (Macintosh)'],
+]);
+ok(array_keys($_vm['people']) === ['172.16.40.7'],
+   'uptime monitors and this machine\'s own network address are not visitors (reboot_check said "busy" for them, 2026-12-16)');
 $_m = moop_metrics_visitors_merge([$_v, ['people' => ['6.6.6.6' => $_v['people']['6.6.6.6']]]]);
 ok(count($_m['people']) === 5 && $_m['people']['6.6.6.6']['requests'] === 2, 'across days, a person counts once; requests add up');
 $_vo = moop_metrics_visitor_organisms($_v['people']);
