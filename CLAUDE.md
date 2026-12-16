@@ -834,6 +834,9 @@ long-standing entries here had already been fixed, and one contradicted §10 of 
   workers**: JBrowse's worker fetches its WebAssembly decompressor from a `data:` URL, which the
   page console never shows; enforcing without `data:` in `connect-src` broke every JBrowse track
   until fixed the same day. Use Chrome's `Audits.issueAdded` (CDP), not page console messages.
+  Same trap again 2026-12-16: without `blob:` in `connect-src`, JBrowse 4.3's stop-token check (a
+  worker's synchronous XHR to a blob: URL) is refused and read as "cancelled" -- big tracks stick at
+  "Rendering plot", small ones draw, no error in the track. `connect-src` must hold `data: blob:`.
   Allowed outside hosts: `challenges.cloudflare.com` (Turnstile, script + frame),
   `upload.wikimedia.org` (img fallback), `tracks.stowers.org:8080` (connect),
   `www.youtube-nocookie.com` (frame: content-page video, the only iframe `lib/content_pages.php` keeps),
