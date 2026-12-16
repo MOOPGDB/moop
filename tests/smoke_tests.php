@@ -6304,6 +6304,65 @@ ok(moop_sendfile_uri($_f) === null, 'not nginx: PHP always sends');
 if ($_ss === null) unset($_SERVER['SERVER_SOFTWARE']); else $_SERVER['SERVER_SOFTWARE'] = $_ss;
 exec('rm -rf ' . escapeshellarg($_sf));
 
+// Genome-browser files by session, no token in the address (lib/jbrowse/track_allow.php, 2026-12-16).
+group('JBrowse session-mode file addresses');
+require_once dirname(__DIR__) . '/lib/jbrowse/track_allow.php';
+$_ta = ['org' => 'Org_a', 'asm' => 'GCA_1'];
+$_tcm = ConfigManager::getInstance(); $_tcp = new ReflectionProperty($_tcm, 'config'); $_tcp->setAccessible(true);
+$_tc_prev = $_tcp->getValue($_tcm);
+$_tc = $_tc_prev; $_site = (string) ($_tc['site'] ?? 'moop');
+$_tc['tracks_server'] = ['enabled' => true, 'url' => 'https://tracks.example.org/moop', 'proxy_path' => 'api/jbrowse2/tracks-proxy'];
+$_tc['jbrowse2']['trusted_tracks_servers'] = [];
+$_tc['jbrowse2']['session_track_urls'] = false;
+$_tcp->setValue($_tcm, $_tc);
+$_adapter = ['type' => 'BamAdapter',
+    'bamLocation'  => ['uri' => 'https://tracks.example.org/moop/data/tracks/Org_a/GCA_1/r.bam'],
+    'index'        => ['location' => ['uri' => 'https://tracks.example.org/moop/data/tracks/Org_a/GCA_1/r.bam.bai']],
+    'seq'          => ['uri' => "/$_site/data/genomes/Org_a/GCA_1/reference.fasta"],
+    'local'        => ['uri' => "/$_site/data/tracks/Org_a/GCA_1/x.bw"],
+    'outside'      => ['uri' => 'https://hgdownload.example.net/x.bw']];
+$_claims = [];
+$_out = addTokenToAdapterUrls($_adapter, 'Org_a', 'GCA_1', 'PUBLIC', true, $_claims);
+ksort($_claims);
+ok(array_keys($_claims) === ['genomes:Org_a/GCA_1/reference.fasta', 'remote:Org_a/GCA_1/r.bam', 'remote:Org_a/GCA_1/r.bam.bai', 'tracks:Org_a/GCA_1/x.bw'],
+   'collect mode lists each served file by kind (an outside server\'s file is not ours to serve)');
+ok($_out === $_adapter, 'collect mode mints no token and leaves the addresses alone');
+
+// Switch on, in this process only. Local files lose their tokens; remote ones keep theirs until
+// session_auth_path is set (its nginx location must exist first).
+$_tc['jbrowse2']['session_track_urls'] = true; $_tcp->setValue($_tcm, $_tc);
+$_kp = moop_jwt_key_paths()['private'] ?? '';
+if (is_readable($_kp)) {
+    $_on = addTokenToAdapterUrls($_adapter, 'Org_a', 'GCA_1', 'PUBLIC');
+    ok(strpos($_on['seq']['uri'], 'token=') === false && strpos($_on['seq']['uri'], '/api/jbrowse2/genome_file.php?organism=Org_a&assembly=GCA_1&file=Org_a%2FGCA_1%2Freference.fasta') !== false
+       && strpos($_on['local']['uri'], '/api/jbrowse2/track_file.php?organism=Org_a&assembly=GCA_1&file=') !== false && strpos($_on['local']['uri'], 'token=') === false,
+       'session mode: this site\'s files get token-free addresses naming organism + assembly');
+    ok(strpos($_on['bamLocation']['uri'], '/api/jbrowse2/tracks-proxy/api/jbrowse2/tracks.php?file=') !== false && strpos($_on['bamLocation']['uri'], 'token=') !== false,
+       'session mode without session_auth_path: tracks-server files keep their token (nginx location not proven)');
+    $_tc['tracks_server']['session_auth_path'] = 'api/jbrowse2/tracks-auth'; $_tcp->setValue($_tcm, $_tc);
+    $_on = addTokenToAdapterUrls($_adapter, 'Org_a', 'GCA_1', 'PUBLIC');
+    ok(strpos($_on['bamLocation']['uri'], '/api/jbrowse2/tracks-auth?organism=Org_a&assembly=GCA_1&file=Org_a%2FGCA_1%2Fr.bam') !== false && strpos($_on['bamLocation']['uri'], 'token=') === false,
+       'session mode + session_auth_path: tracks-server files go through the checking nginx location, no token');
+    $_srv = addTokenToAdapterUrls($_adapter, 'Org_a', 'GCA_1', 'PUBLIC', false);
+    ok(strpos($_srv['bamLocation']['uri'], 'https://tracks.example.org/moop/api/jbrowse2/tracks.php?file=') === 0 && strpos($_srv['seq']['uri'], 'token=') !== false,
+       'the picture service (not a browser) still gets signed addresses');
+    ok(strpos($_on['outside']['uri'], 'token') === false, 'an outside server never gets a token');
+} else {
+    ok(true, 'session-mode address tests skipped: no JWT key in this checkout');
+}
+$_tcp->setValue($_tcm, $_tc_prev);
+
+ok(moop_track_auth_parse('/api/jbrowse2/tracks-auth?organism=O&assembly=A&file=O%2FA%2Fr.bam') === ['O', 'A', 'O/A/r.bam'],
+   'track_auth: organism, assembly, file');
+$_bad = ['?organism=O&assembly=A&file=a&file=b' => 'a repeated key', '?organism=O&assembly=A&file=a&token=t' => 'an extra key',
+         '?organism=O&assembly=A' => 'no file', '?organism=O&assembly=A&file=O/../B/x' => '..', '?organism=O&assembly=A&file=O//x' => '//',
+         '?organism=O&assembly=A&file=x%0Ay' => 'a control character', '' => 'nothing', '?organism=O&assembly=A&file%5B%5D=x' => 'file[]'];
+$_bad_ok = true;
+foreach ($_bad as $_q => $_why) if (moop_track_auth_parse('/api/jbrowse2/tracks-auth' . $_q) !== null) { $_bad_ok = false; echo "   accepted: $_why\n"; }
+ok($_bad_ok, 'track_auth refuses repeated/extra keys, a missing file, .., //, control characters');
+ok(!moop_jbrowse_session_file_allowed('../x', 'A', 'tracks:x') && !moop_jbrowse_session_file_allowed('O', 'A/B', 'tracks:x')
+   && !moop_jbrowse_session_file_allowed('O', 'A', 'tracks:O/../x'), 'session check: bad organism/assembly names and .. are refused before any lookup');
+
 // ----------------------------------------------------------------------------
 echo "\n" . str_repeat('-', 60) . "\n";
 echo "Smoke tests: $PASS passed, $FAIL failed\n";

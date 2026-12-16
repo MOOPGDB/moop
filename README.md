@@ -465,6 +465,12 @@ first host got by hand over time. Go through this list as well, in roughly this 
    Either way, add the new site's origin (`https://newhost`) to the tracks server's CORS
    allow-list. The CSP side follows automatically from `tracks_server.url` when you run
    `install_monitor.sh`.
+
+   Optional, recommended: **keep tokens out of the browser's addresses** (session mode,
+   `notes/TRACKS_PROXY_PLAN.md` Phase 2). `jbrowse2.session_track_urls = true` covers this
+   site's own files at once. For tracks-server files, first deploy
+   `docs/nginx/moop-tracks-auth.conf.example` in the site's server block (root, `nginx -t`,
+   reload), then set `tracks_server.session_auth_path` — never the other way round.
 5. **Organism data.** `organisms/` is filled by the build pipeline, not by MOOP. Arrange
    with whoever runs the pipeline which organisms go to the new site and where they are
    copied. MOOP only needs them under `organisms/` (or `organism_data`).

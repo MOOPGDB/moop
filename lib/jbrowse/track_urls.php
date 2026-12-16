@@ -97,7 +97,7 @@ function addTokensToTrack($track_def, $organism, $assembly) {
  *                            tracks proxy is NOT applied, so the real tracks-server URL is kept
  * @return array - Adapter config with per-file tokens added appropriately
  */
-function addTokenToAdapterUrls($adapter, $organism, $assembly, $track_access_level = 'PUBLIC', bool $for_browser = true) {
+function addTokenToAdapterUrls($adapter, $organism, $assembly, $track_access_level = 'PUBLIC', bool $for_browser = true, ?array &$claims = null) {
     $config = ConfigManager::getInstance();
     $warn_on_external_private = $config->getBoolean('jbrowse2.warn_on_external_private_tracks', true);
     $site = $config->getString('site', 'moop');
@@ -109,6 +109,17 @@ function addTokenToAdapterUrls($adapter, $organism, $assembly, $track_access_lev
     // e.g. "tracks-proxy" -> "/tracks-proxy" (or "/moop/tracks-proxy" on a folder-served site); '' = off
     $tracks_proxy_path = trim((string)($tracks_server_cfg['proxy_path'] ?? ''), '/');
     $tracks_proxy_base = ($tracks_proxy_path === '' || !$for_browser) ? '' : moop_url_base() . '/' . $tracks_proxy_path;
+
+    // Session mode (lib/jbrowse/track_allow.php): the browser gets addresses WITHOUT a token and the
+    // file endpoint checks the live session. Only for the browser; the picture service keeps tokens.
+    // $claims !== null = COLLECT mode: record each file as "<kind>:<path>" and mint nothing -- that
+    // is how track_allow.php learns which files a viewer's setup lists, from this same code.
+    $collect = ($claims !== null);
+    $session_local = $for_browser && !$collect && function_exists('moop_jbrowse_session_urls_local') && moop_jbrowse_session_urls_local();
+    $session_auth_url = ($for_browser && !$collect && function_exists('moop_jbrowse_session_auth_url')) ? moop_jbrowse_session_auth_url() : '';
+    $session_query = function (string $file) use ($organism, $assembly): string {
+        return http_build_query(['organism' => $organism, 'assembly' => $assembly, 'file' => $file], '', '&', PHP_QUERY_RFC3986);
+    };
 
     foreach ($adapter as $key => &$value) {
         if (is_array($value)) {
@@ -138,10 +149,22 @@ function addTokenToAdapterUrls($adapter, $organism, $assembly, $track_access_lev
                             if (($q = strpos($file_path, '?')) !== false) {
                                 $file_path = substr($file_path, 0, $q);
                             }
+                            if ($collect) {
+                                // Only the configured tracks server is reachable through track_auth.php.
+                                if ($tracks_server_url !== '' && $remote_base === $tracks_server_url) $claims['remote:' . $file_path] = true;
+                                continue;
+                            }
+                            if ($session_auth_url !== '' && $remote_base === $tracks_server_url) {
+                                // nginx asks track_auth.php (session check), then fetches with a token
+                                // minted for the server-to-server hop. The browser never sees one.
+                                $value['uri'] = $session_auth_url . '?' . $session_query($file_path);
+                                continue;
+                            }
                             // Token bound to THIS file — it authorizes only $file_path.
                             $token = generateTrackToken($organism, $assembly, $file_path);
                             $value['uri'] = $remote_base . '/api/jbrowse2/tracks.php?file=' . urlencode($file_path) . '&token=' . urlencode($token);
                         } else {
+                            if ($collect) continue;   // not a file the session endpoints serve
                             // Trusted external, non-tracks URL: token is decorative (no ?file to bind).
                             $token = generateTrackToken($organism, $assembly, $uri);
                             $separator = strpos($uri, '?') !== false ? '&' : '?';
@@ -194,6 +217,11 @@ function addTokenToAdapterUrls($adapter, $organism, $assembly, $track_access_lev
                         if (($q = strpos($file_path, '?')) !== false) {
                             $file_path = substr($file_path, 0, $q);
                         }
+                        if ($collect) { $claims['tracks:' . $file_path] = true; continue; }
+                        if ($session_local) {
+                            $value['uri'] = moop_url_base() . '/api/jbrowse2/track_file.php?' . $session_query($file_path);
+                            continue;
+                        }
                         // Token bound to THIS file.
                         $token = generateTrackToken($organism, $assembly, $file_path);
                         $value['uri'] = moop_url_base() . "/api/jbrowse2/tracks.php?file=" . urlencode($file_path) . '&token=' . urlencode($token);
@@ -206,10 +234,16 @@ function addTokenToAdapterUrls($adapter, $organism, $assembly, $track_access_lev
                         if (($q = strpos($file_path, '?')) !== false) {
                             $file_path = substr($file_path, 0, $q);
                         }
+                        if ($collect) { $claims['genomes:' . $file_path] = true; continue; }
+                        if ($session_local) {
+                            $value['uri'] = moop_url_base() . '/api/jbrowse2/genome_file.php?' . $session_query($file_path);
+                            continue;
+                        }
                         $token = generateTrackToken($organism, $assembly, 'genomes/' . $file_path);
                         $value['uri'] = moop_url_base() . "/api/jbrowse2/genome_file.php?file=" . urlencode($file_path) . '&token=' . urlencode($token);
 
                     } elseif (preg_match("#^/{$site}/#", $uri)) {
+                        if ($collect) continue;
                         // CASE 4: Other MOOP paths served directly by MOOP.
                         // Token is decorative here (not routed through tracks.php); bind to the path.
                         $token = generateTrackToken($organism, $assembly, $uri);
@@ -222,7 +256,7 @@ function addTokenToAdapterUrls($adapter, $organism, $assembly, $track_access_lev
 
             } else {
                 // Recurse into nested adapter structures
-                $value = addTokenToAdapterUrls($value, $organism, $assembly, $track_access_level, $for_browser);
+                $value = addTokenToAdapterUrls($value, $organism, $assembly, $track_access_level, $for_browser, $claims);
             }
         }
     }

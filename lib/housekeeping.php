@@ -122,6 +122,12 @@ function housekeeping_task_registry(): array {
             'desc'  => 'Deletes gene-page genome-browser pictures drawn more than 30 days ago; each is redrawn the next time a visitor asks for it (which also picks up a track file replaced under the same name).',
         ],
         [
+            'name'  => 'jbrowse_allowed_files_prune',
+            'fn'    => 'housekeeping_jbrowse_allowed_files_prune',
+            'label' => 'Genome browser access lists: drop old ones',
+            'desc'  => 'Deletes cached lists of which genome-browser files each kind of visitor may read (session mode, lib/jbrowse/track_allow.php) once older than a day; each is rebuilt on the next request.',
+        ],
+        [
             'name'  => 'request_metrics_retention',
             'fn'    => 'housekeeping_request_metrics_retention',
             'label' => 'Request log: daily summaries + pruning',
@@ -656,6 +662,13 @@ function housekeeping_gene_track_pictures_prune() {
     if ($r['removed'] > 0) {
         error_log("MOOP housekeeping: dropped {$r['removed']} gene page picture file(s) older than " . MOOP_GTP_CACHE_DAYS . ' days');
     }
+}
+
+/** Session-mode access lists (lib/jbrowse/track_allow.php): each is trusted for 5 minutes, kept a day. */
+function housekeeping_jbrowse_allowed_files_prune() {
+    require_once __DIR__ . '/jbrowse/track_allow.php';
+    $removed = moop_jbrowse_allowed_files_prune(86400);
+    if ($removed > 0) error_log("MOOP housekeeping: dropped $removed genome-browser access list(s) older than a day");
 }
 
 /** Visitor-location database (lib/geoip.php): monthly, background run only (big download). */

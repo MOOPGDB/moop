@@ -31,6 +31,10 @@ require_once __DIR__ . '/../../lib/jbrowse/track_token.php';
 $TRACKS_BASE_DIR    = $TRACKS_BASE_DIR    ?? __DIR__ . '/../../data/tracks';
 $TOKEN_FILE_PREFIX  = $TOKEN_FILE_PREFIX  ?? '';   // the token's `file` claim is PREFIX . ?file=
 $ALLOWED_REAL_ROOTS = $ALLOWED_REAL_ROOTS ?? [];   // where symlinks under the base may resolve
+// Session mode (lib/jbrowse/track_allow.php): a MOOP-side wrapper (track_file.php, genome_file.php)
+// may set a callable that decides a TOKENLESS request from the visitor's session: fn(string $file): bool.
+// Never set here, so this file on its own -- and the copy on the tracks server -- still demands a token.
+$SESSION_CHECK      = $SESSION_CHECK      ?? null;
 
 // Get parameters
 $file = $_GET['file'] ?? '';
@@ -57,6 +61,16 @@ if (strpos($file, '..') !== false || strpos($file, '//') !== false) {
     echo json_encode(['error' => 'Invalid file path']);
     exit;
 }
+
+// 2. NO TOKEN: the wrapper's session check decides, or the request is refused (as before).
+if ($token === '' && is_callable($SESSION_CHECK)) {
+    if (!$SESSION_CHECK($file)) {
+        http_response_code(403);
+        header('Content-Type: application/json');
+        echo json_encode(['error' => 'Access denied']);
+        exit;
+    }
+} else {
 
 // 2. REQUIRE JWT TOKEN
 if (empty($token)) {
@@ -94,6 +108,8 @@ if ($token_file === '' || $token_file !== $TOKEN_FILE_PREFIX . $file) {
     error_log("Tracks server: token/file mismatch - IP {$_SERVER['REMOTE_ADDR']} requested '$file' with token for '" . ($token_file !== '' ? $token_file : '(no file claim)') . "'");
     exit;
 }
+
+}   // end of the token branch
 
 // 5. BUILD AND SERVE FILE
 $resolved_base = realpath($TRACKS_BASE_DIR);

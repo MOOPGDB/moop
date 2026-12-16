@@ -77,8 +77,12 @@ if (!function_exists('moop_cookie_name')) {
 if (!function_exists('moop_session_start')) {
     /**
      * Start the session with MOOP's cookie attributes. Safe to call more than once.
+     *
+     * $read_only: read the session and release its lock at once (read_and_close) -- for endpoints
+     * hit many times in parallel, like genome-browser files (lib/jbrowse/track_allow.php). Changes
+     * to $_SESSION in that request are then not saved.
      */
-    function moop_session_start(): void
+    function moop_session_start(bool $read_only = false): void
     {
         if (session_status() !== PHP_SESSION_NONE) {
             return;   // already started (or sessions disabled) — params would be ignored
@@ -98,6 +102,6 @@ if (!function_exists('moop_session_start')) {
             'secure'   => $is_https,
         ]);
 
-        session_start();
+        session_start($read_only ? ['read_and_close' => true] : []);
     }
 }

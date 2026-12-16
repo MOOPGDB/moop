@@ -452,6 +452,8 @@ Current tasks (`run_housekeeping()`):
   written on every Site Configuration save. (`lib/system_monitor.php`, `scripts/moop_monitor.py`)
 - `gene_track_pictures_prune` — drops gene-page genome-browser pictures older than 30 days
   (`{cache}/gene_track_pictures/`, `lib/gene_track_picture_draw.php`); redrawn when next asked for.
+- `jbrowse_allowed_files_prune` — drops cached genome-browser access lists (session mode,
+  `{cache}/jbrowse_allowed_files/`) older than a day; each is trusted 5 minutes anyway.
 - `request_metrics_retention` — deletes `{cache}/metrics/requests-*.tsv` older than 30 days
   (the per-request log names users and addresses; `lib/request_metrics.php`).
 
@@ -813,9 +815,13 @@ Planning docs live in `notes/`. Verified against the tree on 2026-07-16 — seve
 long-standing entries here had already been fixed, and one contradicted §10 of this file.
 
 **Open:**
-- **Medium:** JWT tokens passed as URL query parameter in JBrowse track requests
-  (visible in server logs) — architectural constraint from JBrowse2. Two routes exist:
-  `notes/TRACKS_PROXY_PLAN.md` (simpler) and an `Authorization`-header variant.
+- **Medium — fix BUILT 2026-12-16, switched off:** JWT tokens in JBrowse file addresses (logs,
+  history, shared links). Session mode (`lib/jbrowse/track_allow.php`): token-free addresses, each
+  file checked against the live login with ONE rule — the file must be in the setup config.php
+  would build for that viewer (organism+assembly alone would leak collaborator tracks on public
+  assemblies). Settings `jbrowse2.session_track_urls` (local files) and
+  `tracks_server.session_auth_path` (remote; needs `docs/nginx/moop-tracks-auth.conf.example`
+  deployed FIRST). `notes/TRACKS_PROXY_PLAN.md` Phase 2.
 - **Medium:** `Content-Security-Policy` is **ENFORCED since 2026-10-28** (in `/etc/nginx/nginx.conf`,
   both server blocks) and still lists `'unsafe-inline'` -- but since 2026-11-25 every PHP response
   also sends a SECOND, strict `script-src` with a per-request nonce (`includes/csp.php`, sent from

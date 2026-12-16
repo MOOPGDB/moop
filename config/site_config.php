@@ -566,6 +566,11 @@ AATGCGTCCACAACAGTTATCAATCAA',
         'genomes_directory' => "$site_path/data/genomes/",
         'tracks_directory' => "$site_path/data/tracks/",
         'token_expiration' => 3600,  // 1 hour in seconds
+        // Genome-browser files by SESSION instead of a token in each address (lib/jbrowse/track_allow.php,
+        // notes/TRACKS_PROXY_PLAN.md Phase 2). On: this site's own files (data/genomes, data/tracks)
+        // get token-free addresses and the visitor's live login decides each file. Remote
+        // tracks-server files also need tracks_server.session_auth_path (and its nginx location).
+        'session_track_urls' => false,
         'default_assembly' => 'GCA_004027475.1',
         'default_organism' => 'Anoura_caudifer',
         
@@ -697,6 +702,11 @@ AATGCGTCCACAACAGTTATCAATCAA',
         // visitors outside the network never contact the tracks server directly. '' = off.
         // Set it ONLY after the nginx location exists -- see notes/TRACKS_PROXY_PLAN.md.
         'proxy_path' => '',
+        // nginx location that checks the session (api/jbrowse2/track_auth.php) and then fetches the
+        // tracks-server file with a token minted for that hop, e.g. 'api/jbrowse2/tracks-auth'.
+        // '' = remote files keep their tokens. Needs jbrowse2.session_track_urls too. Set it ONLY
+        // after the location is live: docs/nginx/moop-tracks-auth.conf.example.
+        'session_auth_path' => '',
         'notes' => 'Reference genomes (/data/genomes/) always stay on MOOP server. 
                     Track data (/data/tracks/) can be synced to remote server for performance.',
     ],

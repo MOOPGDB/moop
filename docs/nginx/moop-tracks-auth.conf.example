@@ -1,0 +1,46 @@
+# Tracks-server files WITHOUT a token in the browser's address (notes/TRACKS_PROXY_PLAN.md, Phase 2).
+#
+# Include in the site's server block (simrbase: append to /etc/nginx/moop-sites/moop/tracks-proxy.conf),
+# next to the existing /api/jbrowse2/tracks-proxy/ location, which STAYS: genome browsers opened before
+# the switch keep their token addresses until they reload.
+#
+# Flow: the browser asks /api/jbrowse2/tracks-auth?organism=&assembly=&file= with its session cookie.
+# nginx first asks track_auth.php (internal subrequest). 403 -> the visitor gets 403. 200 -> nginx
+# fetches the file from the tracks server with the token track_auth.php minted for that one file; the
+# browser never sees it, and it is not in this server's access log.
+#
+# Replace: TRACKS_SERVER_IP:8080 / tracks.stowers.org (tracks server, as in tracks-proxy.conf),
+#          /var/www/html/moop (the site folder), php-fpm (the upstream php.conf uses).
+#
+# Path under /api/jbrowse2/ on purpose: the rate-limit map classes it "jbrowse" (30 r/s, burst 300).
+# THEN, and only then, set tracks_server.session_auth_path = "api/jbrowse2/tracks-auth" (with
+# jbrowse2.session_track_urls = true). Setting it first breaks every remote track.
+
+location = /api/jbrowse2/tracks-auth {
+    auth_request     /_moop_track_auth;
+    auth_request_set $moop_track_file  $upstream_http_x_track_file;
+    auth_request_set $moop_track_token $upstream_http_x_track_token;
+
+    # Variables in proxy_pass are filled in after the check above has run.
+    proxy_pass            https://TRACKS_SERVER_IP:8080/moop/api/jbrowse2/tracks.php?file=$moop_track_file&token=$moop_track_token;
+    proxy_set_header      Host tracks.stowers.org;
+    proxy_set_header      X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header      Cookie "";                        # this site's session stays on this site
+    proxy_ssl_server_name on;
+    proxy_ssl_name        tracks.stowers.org;
+    proxy_ssl_verify      off;                              # inside hop to a fixed address (as tracks-proxy.conf)
+    proxy_http_version    1.1;
+    proxy_set_header      Connection "";
+    proxy_buffering       off;
+    proxy_read_timeout    120s;
+}
+
+location = /_moop_track_auth {
+    internal;
+    include        fastcgi_params;
+    fastcgi_param  SCRIPT_FILENAME   /var/www/html/moop/api/jbrowse2/track_auth.php;
+    fastcgi_param  MOOP_ORIGINAL_URI $request_uri;
+    fastcgi_param  CONTENT_LENGTH    "";
+    fastcgi_pass_request_body off;
+    fastcgi_pass   php-fpm;
+}
