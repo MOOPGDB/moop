@@ -48,7 +48,7 @@ $src_cell = function (string $s) use ($sources, $source_about): string {
           ['label' => 'to_source, to_id', 'text' => 'An ID of the same gene in a source you ticked. These columns are left out when nothing is ticked.'],
           ['label' => 'mapped_through', 'text' => 'The reference genes that both IDs map to. For Schmidtea mediterranea these are S3 genes on haplotype 1 (h1…) and haplotype 2 (h2…): the ID says which.'],
           ['label' => 'description', 'text' => 'This site\'s description of the first of those genes.'],
-          ['label' => 'note', 'text' => 'Another name for your ID (a spelling, a gene name or a clone name), a locus or contig name that stands for several IDs, or why an ID reaches no gene.'],
+          ['label' => 'note', 'text' => 'Another name for your ID (a spelling, a gene name or a clone name), a locus or contig name that stands for several IDs, or why an ID is not linked to a reference gene.'],
       ],
   ]], ['intro' => 'One row for each pair of IDs: an ID you typed, and an ID of the same gene in a source you ticked. An ID with several matches takes several rows.']);
   ?>
@@ -134,7 +134,7 @@ $src_cell = function (string $s) use ($sources, $source_about): string {
     <div class="card-body">
       <p class="small mb-2"><?= t('Translate a list of any size, up to a whole transcriptome, into the sources ticked in step 2. The IDs come from the box in step 1, or from a text file with one ID per line.') ?></p>
       <p class="small text-muted mb-2"><?= t('A large list takes a while: about a minute for 40,000 IDs. The file has one row per ID, reference gene and mapped ID, so it is long. It is meant for a spreadsheet or a script, not for reading.') ?></p>
-      <p class="small text-muted mb-3"><?= t('IDs that reach no gene are listed too, each with the reason.') ?></p>
+      <p class="small text-muted mb-3"><?= t('IDs not linked to a reference gene are listed too, each with the reason.') ?></p>
       <div class="mb-3" style="max-width:30rem;">
         <label class="form-label small fw-semibold" for="cwBulkFile"><?= t('File of IDs (optional)') ?></label>
         <input class="form-control form-control-sm" type="file" id="cwBulkFile" accept=".txt,.tsv,.csv,text/plain">

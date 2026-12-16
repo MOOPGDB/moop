@@ -89,9 +89,11 @@ $rows  = array_map(fn($l) => array_combine($head, array_pad(explode("\t", $l), c
 $found = array_merge(array_unique(array_column($rows, 'from_id')), array_unique(array_column($rows, 'typed_id')), array_keys($via));
 $not_found = array_values(array_diff($typed, $found));
 
-// Why: an ID the crosswalk KNOWS but that reaches no gene (non-coding, did not align, no gene at that
-// spot ...) is not "not found". Without this an agent told the person a real Ensembl transcript did not
-// exist (2026-12-10). Same lookup and wording as the ID Translator page's "no gene" note.
+// Why: an ID the crosswalk KNOWS but that is not linked to a reference gene (non-coding, did not align,
+// no gene at that spot ...) is not "not found". Without this an agent told the person a real Ensembl transcript did not
+// exist (2026-12-10). Same lookup and wording as the ID Translator page's "not linked" note. The list's key is `not_linked`;
+// `no_gene` repeats it under its old name for callers written before 2026-12-16 ("not linked", never
+// "no gene": the ID may be a gene on this site in its own right -- moop_crosswalk_unlinked_reason()).
 $no_gene = [];
 if ($not_found) {
     $why = moop_crosswalk_unlinked($organism, $not_found);
@@ -113,8 +115,9 @@ if ($not_found) {
 $json(200, [
     'organism'  => $organism,
     'rows'      => $rows,
-    'not_found' => $not_found,   // every ID with no translation (unchanged meaning); see no_gene for why
-    'no_gene'   => $no_gene,     // those of them the site knows, with the reason they reach no gene
+    'not_found'  => $not_found,  // every ID with no translation (unchanged meaning); see not_linked for why
+    'not_linked' => $no_gene,    // those of them the site knows, with the reason they are not linked to a reference gene
+    'no_gene'    => $no_gene,    // the same list under its old name (before 2026-12-16); kept so older callers still work
     'via'       => (object) $via,   // gene ID -> the transcripts it was translated through
     'notes'     => array_values(array_filter([
         $too_many ? 'Only the first ' . V1_TRANSLATE_MAX_IDS . ' IDs were translated.' : null,

@@ -180,10 +180,11 @@ answer this way:
   gene. When the reference gene has a different database ID of its own (for zebrafish, a different
   `ZDB-GENE`) or the gene belongs to a family of near-identical copies, say that the ID reaches this
   gene by position, and that the two sources may name different family members.
-- `not_found` lists every ID with no translation. Those the site knows but that reach no gene are listed
-  again in `no_gene`, with the `reason` (not protein-coding, did not align, aligned where no gene is
+- `not_found` lists every ID with no translation. Those the site knows but that are not linked to a
+  reference gene are listed again in `not_linked` (also sent as `no_gene`, its older name), with the `reason` (not protein-coding, did not align, aligned where no gene is
   annotated ...) and, when it aligned, where (`aligned_at`). Report that reason. Never call such an ID
-  "unknown" or "not a real ID". Only an ID in `not_found` and not in `no_gene` is absent from the data.
+  "unknown" or "not a real ID". Only an ID in `not_found` and not in `not_linked` is absent from the data. "Not linked" does not mean
+  "not a gene": the ID may be a gene of its own source, just not tied to the reference gene set.
 - The gene record's `also_known_as` lists the IDs and names from every source that reach the gene, the
   same way (by position), with their `source`.
 
