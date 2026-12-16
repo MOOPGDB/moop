@@ -207,7 +207,7 @@
           <?php if ($jb_age): ?><span class="text-muted">(checked <?= htmlspecialchars($jb_age) ?>)</span><?php endif; ?>
         </div>
         <?php // docs/ is not served (nginx guard, 2026-11-25): the upgrade guide is read on GitHub. ?>
-        <a href="<?= $jb_old ? 'https://github.com/srobb1/moop/blob/main/docs/JBrowse2/UPGRADING.md' : 'https://github.com/GMOD/jbrowse-components/releases' ?>"
+        <a href="<?= $jb_old ? 'https://github.com/MOOPGDB/moop/blob/main/docs/JBrowse2/UPGRADING.md' : 'https://github.com/GMOD/jbrowse-components/releases' ?>"
            class="btn btn-sm <?= $jb_old ? 'btn-warning' : 'btn-outline-secondary' ?> flex-shrink-0"
            target="_blank" rel="noopener">
           <i class="fa fa-book"></i> <?= $jb_old ? 'How to upgrade' : 'Release notes' ?>

@@ -37,7 +37,7 @@ handles.
 **1. Clone it into your document root.**
 
 ```bash
-git clone https://github.com/srobb1/moop.git /var/www/html/moop
+git clone https://github.com/MOOPGDB/moop.git /var/www/html/moop
 cd /var/www/html/moop
 git config core.hooksPath .githooks
 .githooks/moop-fix-web-perms

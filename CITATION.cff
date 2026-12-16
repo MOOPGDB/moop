@@ -10,7 +10,7 @@ authors:
   - given-names: "Sofia M. C."
     family-names: Robb
     orcid: "https://orcid.org/0000-0002-3528-5267"
-repository-code: "https://github.com/srobb1/moop"
+repository-code: "https://github.com/MOOPGDB/moop"
 license: MIT
 keywords:
   - genomics

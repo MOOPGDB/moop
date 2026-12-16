@@ -787,7 +787,7 @@ RewriteRule ^/<?= htmlspecialchars($siteName) ?>/jbrowse2/index\.html$ /<?= html
             <pre class="bg-light p-2 rounded small mt-1">location = /<?= htmlspecialchars($siteName) ?>/jbrowse2/index.html {
     rewrite ^ /<?= htmlspecialchars($siteName) ?>/auth_gateway.php last;
 }</pre>
-            <p class="mb-0 text-muted small">See the README's <a href="https://github.com/srobb1/moop#web-server-configuration" target="_blank">Web server configuration</a> section for full details, including security headers.</p>
+            <p class="mb-0 text-muted small">See the README's <a href="https://github.com/MOOPGDB/moop#web-server-configuration" target="_blank">Web server configuration</a> section for full details, including security headers.</p>
         </div>
     </div>
 

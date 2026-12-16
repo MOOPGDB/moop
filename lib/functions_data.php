@@ -28,7 +28,7 @@ require_once __DIR__ . '/group_taxonomy_check.php';  // curated-group vs taxonom
 function moop_user_agent(): string {
     static $ua = null;
     if ($ua !== null) return $ua;
-    $contact = 'https://github.com/srobb1/moop';
+    $contact = 'https://github.com/MOOPGDB/moop';
     $email = class_exists('ConfigManager') ? ConfigManager::getInstance()->getString('admin_email') : '';
     if ($email !== '' && filter_var($email, FILTER_VALIDATE_EMAIL) && !preg_match('/@example\.(com|org)$/i', $email)) {
         $contact .= "; $email";

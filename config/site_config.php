@@ -152,7 +152,7 @@ return [
         'license_url'    => '',
         'copyright_holder' => '',
         'links' => [
-            ['label' => 'MOOP on GitHub', 'url' => 'https://github.com/srobb1/moop'],
+            ['label' => 'MOOP on GitHub', 'url' => 'https://github.com/MOOPGDB/moop'],
         ],
     ],
     

@@ -45,7 +45,7 @@
     <div class="card mb-3">
       <div class="card-body">
         <h5 class="fw-bold">Software</h5>
-        <p class="text-muted mb-2">Only PHP and a web server are needed to start. The rest can be added later &mdash; MOOP loses individual features rather than failing to start. Install commands for each Linux distribution are in <a href="https://github.com/srobb1/moop/blob/main/docs/INSTALL.md" target="_blank" rel="noopener">docs/INSTALL.md</a>; <code>php setup-check.php</code> lists anything missing on your server.</p>
+        <p class="text-muted mb-2">Only PHP and a web server are needed to start. The rest can be added later &mdash; MOOP loses individual features rather than failing to start. Install commands for each Linux distribution are in <a href="https://github.com/MOOPGDB/moop/blob/main/docs/INSTALL.md" target="_blank" rel="noopener">docs/INSTALL.md</a>; <code>php setup-check.php</code> lists anything missing on your server.</p>
         <table class="table table-sm">
           <thead class="table-light">
             <tr>

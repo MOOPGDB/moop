@@ -202,7 +202,7 @@ $n_org = count(array_unique(array_column($mine, 'organism')));
           <h3 class="h6 fw-semibold mb-1"><?= t('This site') ?></h3>
           <p class="text-muted small mb-0">
             <?= htmlspecialchars($siteTitle) ?> runs on MOOP. To cite it, cite the
-            <a href="https://github.com/srobb1/moop" target="_blank" rel="noopener">MOOP GitHub repository</a>.
+            <a href="https://github.com/MOOPGDB/moop" target="_blank" rel="noopener">MOOP GitHub repository</a>.
           </p>
         </div>
       </div>

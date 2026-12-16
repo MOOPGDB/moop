@@ -39,6 +39,14 @@ for site in "${SITES[@]}"; do
         echo "$dirty" | sed 's/^/     /'
         status=1; break
     fi
+    # Since 2026-12-16 the code lives at MOOPGDB/moop (clean history; srobb1/moop is the old,
+    # frozen copy). A site still pulling from srobb1 would silently stop getting updates.
+    origin="$(git -C "$site" remote get-url origin 2>/dev/null)"
+    if [[ "$origin" != *github.com[:/]MOOPGDB/moop* ]]; then
+        echo "   origin is '$origin', not MOOPGDB/moop -- not updating. Switch it:"
+        echo "     git -C $site remote set-url origin https://github.com/MOOPGDB/moop.git"
+        status=1; break
+    fi
     if [[ $CHECK_ONLY -eq 0 ]]; then
         if ! git -C "$site" pull -q --ff-only; then
             echo "   git pull failed -- stopping"; status=1; break

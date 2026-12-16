@@ -141,7 +141,7 @@ Create official Docker container with all dependencies pre-installed and configu
 **Usage:**
 ```bash
 # Clone repository
-git clone https://github.com/srobb1/moop.git
+git clone https://github.com/MOOPGDB/moop.git
 cd moop
 
 # Start container
@@ -840,8 +840,8 @@ Next steps:
   3. Go to Admin > Manage Site Configuration
   4. Add your first organism
 
-Documentation: https://github.com/srobb1/moop/docs
-Support: https://github.com/srobb1/moop/issues
+Documentation: https://github.com/MOOPGDB/moop/docs
+Support: https://github.com/MOOPGDB/moop/issues
 
 Happy mooping!
 ```

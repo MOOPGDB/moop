@@ -145,7 +145,7 @@ $credit_list = function (array $rows): string {
             <h5 class="fw-semibold text-dark mb-2"><i class="fab fa-github"></i> <?= t('Open source') ?></h5>
             <p class="text-muted mb-0">
               <?= t_markup('MOOP is open source. Visit the %s to view the code or report a problem.',
-                  '<a href="https://github.com/srobb1/moop" target="_blank" rel="noopener" class="text-decoration-none">' . t('GitHub repository') . '</a>') . "\n" ?>
+                  '<a href="https://github.com/MOOPGDB/moop" target="_blank" rel="noopener" class="text-decoration-none">' . t('GitHub repository') . '</a>') . "\n" ?>
             </p>
           </div>
         </div>

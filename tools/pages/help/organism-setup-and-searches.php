@@ -1049,8 +1049,8 @@ ORDER BY feature_name;</code></pre>
         <div class="alert alert-info mt-3">
           <strong><i class="fa fa-info-circle"></i> Administrator note:</strong> The auth gateway
           requires a web server rewrite rule. The nginx and Apache config files and how to deploy them are in
-          the README on GitHub: <a href="https://github.com/srobb1/moop#quick-start" target="_blank" rel="noopener">Quick Start, step 4</a>
-          and <a href="https://github.com/srobb1/moop#web-server-configuration" target="_blank" rel="noopener">Web server configuration</a>.
+          the README on GitHub: <a href="https://github.com/MOOPGDB/moop#quick-start" target="_blank" rel="noopener">Quick Start, step 4</a>
+          and <a href="https://github.com/MOOPGDB/moop#web-server-configuration" target="_blank" rel="noopener">Web server configuration</a>.
         </div>
 
         <h6 class="mt-3">Track Authentication (JWT Tokens):</h6>
