@@ -224,6 +224,55 @@ foreach ($unique_sources as $source) {
 
 ksort($download_tree);
 
+// OLDER VERSIONS (2026-12-16): download-only archives of replaced gene sets, kept in
+// organisms/{organism}/.older_versions/{assembly}/{gene_set}/ (see api/download_file.php older=1).
+// They are not site gene sets -- no database, gene pages or genome browser -- so they are listed
+// apart, under their organism, and only for an organism already in the tree. Access is the
+// organism's (moop_older_version_access), the same rule download_file.php enforces.
+// What each one is comes from its README.txt header ("Gene set:" / "Genome:" lines), the file
+// shipped with the data, so the page and the download can never describe it differently.
+$older_versions = [];   // [organism] => list of ['assembly','gene_set','gene_set_label','genome','genome_url','files','file_count','total_label']
+$organism_data_root = $config->getPath('organism_data');
+foreach (array_keys($download_tree) as $organism) {
+    $older_root = "$organism_data_root/$organism/.older_versions";
+    if (!is_dir($older_root) || !moop_older_version_access($organism)) continue;
+    foreach (scandir($older_root) as $asm) {
+        if (!moop_plain_name($asm) || !is_dir("$older_root/$asm")) continue;
+        foreach (scandir("$older_root/$asm") as $gs) {
+            $gs_dir = "$older_root/$asm/$gs";
+            if (!moop_plain_name($gs) || !is_dir($gs_dir)) continue;
+            $files = _downloads_list_files($gs_dir, $excluded_exts, $excluded_filenames, $ext_priority);
+            if (empty($files)) continue;
+            // README first: it is what explains the rest.
+            usort($files, fn($a, $b) => ($b['name'] === 'README.txt') <=> ($a['name'] === 'README.txt'));
+
+            $gs_label = $gs;
+            $genome   = $asm;
+            $readme   = "$gs_dir/README.txt";
+            if (is_readable($readme)) {
+                foreach (array_slice(file($readme, FILE_IGNORE_NEW_LINES) ?: [], 0, 15) as $line) {
+                    if (preg_match('/^\s*Gene set:\s*(.+?)\s*$/', $line, $m)) $gs_label = $m[1];
+                    if (preg_match('/^\s*Genome:\s*(.+?)\s*$/',   $line, $m)) $genome   = $m[1];
+                }
+            }
+            // The folder name is the assembly accession; link it at NCBI when it is one.
+            $genome_url = preg_match('/^GC[AF]_\d+\.\d+$/', $asm)
+                ? 'https://www.ncbi.nlm.nih.gov/datasets/genome/' . $asm . '/' : '';
+
+            $older_versions[$organism][] = [
+                'assembly'       => $asm,
+                'gene_set'       => $gs,
+                'gene_set_label' => $gs_label,
+                'genome'         => $genome,
+                'genome_url'     => $genome_url,
+                'files'          => $files,
+                'file_count'     => count($files),
+                'total_label'    => _downloads_format_size(array_sum(array_column($files, 'size'))),
+            ];
+        }
+    }
+}
+
 // Load common names for organisms that have downloadable files
 $organism_common_names = [];
 $organism_data_path = $config->getPath('organism_data');
@@ -260,6 +309,7 @@ $data = [
     'download_tree'    => $download_tree,
     'assembly_labels'  => $assembly_labels,
     'assembly_files'   => $assembly_files,
+    'older_versions'   => $older_versions,
     'context_organism' => $context_organism,
     'context_assembly' => $context_assembly,
     'context_gene_set' => $context_gene_set,

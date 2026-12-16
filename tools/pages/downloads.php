@@ -247,6 +247,64 @@ $clear_url   = moop_url_base() . '/tools/downloads.php';
 
           </div><!-- end assembly-block -->
           <?php endforeach; ?>
+
+          <?php if (!empty($older_versions[$organism])): ?>
+          <!-- Older versions: download-only archives of replaced gene sets (tools/downloads.php).
+               Links only, no checkboxes: they are not current data, and the zip endpoint does
+               not serve them. Grey, not the gene-set colour, so they never read as current. -->
+          <div class="mt-2 mb-1">
+            <div class="small fw-semibold text-muted px-2">
+              <i class="fas fa-history me-1"></i><?= t('Older versions — download only') . "\n" ?>
+            </div>
+            <div class="small text-muted px-2 mb-1">
+              <?= t('Replaced gene sets, kept so earlier work can be reproduced. They have no gene pages, search or genome browser tracks on this site. Their coordinates belong to the genome named on each one, which may not be a genome on this site. Read the README first.') . "\n" ?>
+            </div>
+            <?php foreach ($older_versions[$organism] as $oi => $ov): $ov_id = $org_id . '_old_' . $oi; ?>
+            <div class="ps-3 mb-1">
+              <div class="d-flex align-items-center px-2 rounded bg-secondary text-white flex-wrap"
+                   style="cursor:pointer; padding-top:2px; padding-bottom:2px;"
+                   data-collapse-target="#<?= $ov_id ?>">
+                <span class="fw-semibold me-auto user-select-none">
+                  <span class="badge bg-light text-dark me-1" style="font-size:0.7rem;"><?= t('Older version') ?></span><?= htmlspecialchars($ov['gene_set_label']) ?>
+                  <small class="fw-normal" style="opacity:0.85;"> · <?= t('on %s', $ov['genome']) ?></small>
+                </span>
+                <small class="me-3 flex-shrink-0" style="opacity:0.8;">
+                  <?= $ov['file_count'] === 1 ? t('%d file, %s', 1, $ov['total_label'])
+                                              : t('%d files, %s', $ov['file_count'], $ov['total_label']) ?>
+                </small>
+                <i class="fas fa-chevron-down toggle-icon text-white"></i>
+              </div>
+              <div class="collapse" id="<?= $ov_id ?>">
+                <div class="ps-2 pt-1">
+                  <?php if ($ov['genome_url'] !== ''): ?>
+                  <div class="small px-2 py-1">
+                    <?= t('Genome sequence (not included here):') ?>
+                    <a href="<?= htmlspecialchars($ov['genome_url']) ?>" target="_blank" rel="noopener"><?= htmlspecialchars($ov['assembly']) ?> <?= t('at NCBI') ?> <i class="fas fa-external-link-alt small"></i></a>
+                  </div>
+                  <?php endif; ?>
+                  <?php foreach ($ov['files'] as $file):
+                      $ov_url = moop_url_base() . '/api/download_file.php'
+                              . '?organism=' . urlencode($organism)
+                              . '&assembly=' . urlencode($ov['assembly'])
+                              . '&gene_set=' . urlencode($ov['gene_set'])
+                              . '&older=1'
+                              . '&filename=' . urlencode($file['name']);
+                  ?>
+                  <div class="d-flex align-items-center py-1 px-2 file-row border-bottom">
+                    <a href="<?= htmlspecialchars($ov_url) ?>"
+                       class="me-auto text-decoration-none file-link ms-4<?= !empty($file['color_class']) ? ' ' . htmlspecialchars($file['color_class']) : '' ?><?= $file['name'] === 'README.txt' ? ' fw-semibold' : '' ?>"
+                       download="<?= htmlspecialchars($file['name']) ?>">
+                      <i class="fas fa-file me-1 text-muted small"></i><?= htmlspecialchars($file['name']) ?>
+                    </a>
+                    <span class="badge bg-secondary ms-3 flex-shrink-0"><?= htmlspecialchars($file['size_label']) ?></span>
+                  </div>
+                  <?php endforeach; ?>
+                </div>
+              </div>
+            </div>
+            <?php endforeach; ?>
+          </div>
+          <?php endif; ?>
         </div>
       </div><!-- end organism collapse -->
 
