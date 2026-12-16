@@ -513,6 +513,22 @@ function loadTracksServerConfig() {
 
             _jwtPublicKey = data.jwt_public_key;
 
+            // Token-free track addresses: local files follow the switch; remote files only once
+            // nginx's tracks-auth location is set up too (tracks_server.session_auth_path).
+            const sessionBox = document.getElementById('sessionTrackUrls');
+            if (sessionBox) {
+                sessionBox.checked = !!data.session_track_urls;
+                const remoteNote = document.getElementById('sessionTrackUrlsRemote');
+                if (cfg.enabled && cfg.url) {
+                    remoteNote.textContent = data.session_auth_path
+                        ? 'Files on the remote tracks server are checked the same way (via ' + data.session_auth_path + ').'
+                        : 'Files on the remote tracks server still carry a token: that needs a web-server setting too (docs/nginx/moop-tracks-auth.conf.example).';
+                    remoteNote.hidden = false;
+                } else {
+                    remoteNote.hidden = true;
+                }
+            }
+
             const badge = document.getElementById('tracksServerBadge');
             if (cfg.enabled && cfg.url) {
                 badge.textContent = 'Remote: ' + cfg.url;
@@ -531,6 +547,33 @@ function loadTracksServerConfig() {
             }
         })
         .catch(err => console.error('loadTracksServerConfig error:', err));
+}
+
+/**
+ * Save the "check track files against the visitor's login" switch (jbrowse2.session_track_urls).
+ */
+function saveSessionTrackUrls() {
+    const box = document.getElementById('sessionTrackUrls');
+    const out = document.getElementById('sessionTrackUrlsResult');
+    const formData = new FormData();
+    formData.append('action', 'save_session_track_urls');
+    formData.append('on', box.checked ? '1' : '0');
+    box.disabled = true;
+    out.className = 'small mt-2 text-muted';
+    out.textContent = 'Saving...';
+    fetch(`${siteUrl}/admin/api/jbrowse_tracks_server.php`, { method: 'POST', body: formData })
+        .then(r => r.json())
+        .then(data => {
+            out.className = 'small mt-2 ' + (data.success ? 'text-success' : 'text-danger');
+            out.textContent = data.success ? data.message : (data.error || 'Save failed');
+            if (!data.success) box.checked = !box.checked;   // show what is really stored
+        })
+        .catch(() => {
+            out.className = 'small mt-2 text-danger';
+            out.textContent = 'Save failed: no answer from the server.';
+            box.checked = !box.checked;
+        })
+        .finally(() => { box.disabled = false; });
 }
 
 /**
@@ -604,6 +647,7 @@ $(document).ready(function() {
     on('showJwtKeyBtn', 'click', showJWTPublicKey);
     on('copyJwtKeyBtn', 'click', copyJWTPublicKey);
     on('tracksServerResetBtn', 'click', () => loadTracksServerConfig());
+    on('sessionTrackUrls', 'change', saveSessionTrackUrls);
     ['filterAssembly', 'filterType', 'filterAccess'].forEach(id => on(id, 'change', filterTracks));
     on('selectAll', 'change', toggleSelectAll);
     // Row buttons (unregistered assemblies; the track table, whose rows come from

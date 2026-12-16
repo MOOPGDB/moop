@@ -188,3 +188,65 @@ function moop_jbrowse_session_readonly(): void {
     require_once __DIR__ . '/../../includes/access_control.php';
     require_once __DIR__ . '/../functions_access.php';
 }
+
+/**
+ * setup-check: is nginx's tracks-auth location really there and checking? (2026-12-16)
+ * Once tracks_server.session_auth_path is set, every remote track goes through that location; if
+ * it is missing (a new host, a reverted nginx file) every remote track fails, with nothing saying
+ * why. Two real requests with no login, the way a public visitor's browser makes them:
+ *   1. a remote file a PUBLIC visitor's browser setup lists -> must answer 206 (or 200);
+ *   2. the same name plus a suffix no setup lists          -> must be refused (403).
+ * Call from the CLI only: the file is picked as the caller's viewer, which must be PUBLIC.
+ * Returns ['ok' => true|false|null, 'detail' => text]; null = not in use or nothing to test.
+ */
+function moop_tracks_auth_probe_run(string $public_host, string $base_path): array {
+    $url = moop_jbrowse_session_auth_url();
+    if ($url === '') {
+        return ['ok' => null, 'detail' => 'not in use: remote track files keep a token in their address'];
+    }
+    if (!function_exists('curl_init')) return ['ok' => false, 'detail' => 'PHP curl extension missing; cannot test'];
+    if (get_access_level() !== 'PUBLIC') return ['ok' => null, 'detail' => 'not tested: must run as a public viewer (CLI)'];
+
+    // The first public assembly whose setup lists a remote file.
+    $pick = null;
+    foreach (glob(rtrim(ConfigManager::getInstance()->getPath('metadata_path'), '/') . '/jbrowse2-configs/assemblies/*.json') ?: [] as $f) {
+        $def = loadJsonFile($f, []);
+        $org = (string) ($def['organism'] ?? ''); $asm = (string) ($def['assemblyId'] ?? '');
+        if ($org === '' || $asm === '') continue;
+        foreach (array_keys(moop_jbrowse_allowed_files_compute($org, $asm)) as $claim) {
+            if (strncmp($claim, 'remote:', 7) === 0) { $pick = [$org, $asm, substr($claim, 7)]; break 2; }
+        }
+    }
+    if ($pick === null) return ['ok' => null, 'detail' => 'not tested: no public assembly lists a tracks-server file'];
+    [$org, $asm, $file] = $pick;
+
+    $ask = function (string $file) use ($public_host, $base_path, $org, $asm): array {
+        $path = $base_path . '/api/jbrowse2/tracks-auth?organism=' . rawurlencode($org)
+              . '&assembly=' . rawurlencode($asm) . '&file=' . rawurlencode($file);
+        $ch = curl_init($public_host !== '' ? "https://$public_host$path" : "http://127.0.0.1$path");
+        $opts = [CURLOPT_RETURNTRANSFER => true, CURLOPT_TIMEOUT => 15, CURLOPT_FOLLOWLOCATION => false,
+                 CURLOPT_RANGE => '0-0', CURLOPT_USERAGENT => 'MOOP-tracks-auth-probe'];
+        if ($public_host !== '') $opts[CURLOPT_RESOLVE] = ["$public_host:443:127.0.0.1"];
+        curl_setopt_array($ch, $opts);
+        curl_exec($ch);
+        $code = (int) curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
+        $err  = curl_error($ch);
+        curl_close($ch);
+        return [$code, $err];
+    };
+
+    [$code, $err] = $ask($file);
+    $what = "$org/$asm $file";
+    if ($code === 0) return ['ok' => false, 'detail' => "no answer from the site ($err)"];
+    if ($code === 404) {
+        return ['ok' => false, 'detail' => "HTTP 404 for a public tracks-server file ($what): nginx has no tracks-auth location, so EVERY remote track fails"];
+    }
+    if ($code !== 206 && $code !== 200) {
+        return ['ok' => false, 'detail' => "HTTP $code for a public tracks-server file ($what) -- 403: the check refused it; 401: the tracks server refused the token; 502/504: nginx cannot reach the tracks server"];
+    }
+    [$code2] = $ask($file . '.moop-probe-not-listed');
+    if ($code2 !== 403) {
+        return ['ok' => false, 'detail' => "a file no browser setup lists answered HTTP $code2, not 403: the location does not ask track_auth.php first"];
+    }
+    return ['ok' => true, 'detail' => "a public file answered $code, an unlisted one 403 ($org/$asm)"];
+}

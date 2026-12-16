@@ -5,6 +5,8 @@
  * Actions:
  *   get_config  - return current tracks server config + JWT public key
  *   save_config - persist settings to config_editable.json
+ *   save_session_track_urls - switch jbrowse2.session_track_urls (track files checked against the
+ *                 visitor's login instead of a token in the address; lib/jbrowse/track_allow.php)
  *   test_jwt    - verify JWT key pair works
  */
 
@@ -39,6 +41,9 @@ switch ($action) {
                 'url'           => $tracks_server['url'] ?? '',
                 'validate_jwt'  => $tracks_server['validate_jwt'] ?? true,
             ],
+            'session_track_urls' => $config->getBoolean('jbrowse2.session_track_urls', false),
+            // Remote files go token-free only when nginx's tracks-auth location is set too.
+            'session_auth_path'  => (string) ($tracks_server['session_auth_path'] ?? ''),
             'jwt_public_key' => $pub_key,
             'jwt_key_exists' => $pub_key !== null,
         ]);
@@ -90,6 +95,28 @@ switch ($action) {
         }
 
         echo json_encode(['success' => true, 'message' => 'Tracks server configuration saved.']);
+        break;
+
+    // ------------------------------------------------------------------ //
+    case 'save_session_track_urls':
+        $on = filter_var($_POST['on'] ?? false, FILTER_VALIDATE_BOOLEAN);
+        $config_file = $config->getPath('root_path') . '/' . $config->getString('site') . '/config/config_editable.json';
+        if (!file_exists($config_file)) {
+            echo json_encode(['success' => false, 'error' => 'config_editable.json not found']);
+            exit;
+        }
+        $editable = loadJsonFile($config_file, []);
+        $jb = (array) ($editable['jbrowse2'] ?? []);
+        // Store only a value that differs from the shipped default (false).
+        if ($on) { $jb['session_track_urls'] = true; } else { unset($jb['session_track_urls']); }
+        if ($jb) { $editable['jbrowse2'] = $jb; } else { unset($editable['jbrowse2']); }
+        if (file_put_contents($config_file, json_encode($editable, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES)) === false) {
+            echo json_encode(['success' => false, 'error' => 'Failed to write config file']);
+            exit;
+        }
+        echo json_encode(['success' => true, 'message' => $on
+            ? 'Track files are now checked against each visitor\'s login. Pages opened before this keep working.'
+            : 'Track files are now sent with a token in their address.']);
         break;
 
     // ------------------------------------------------------------------ //

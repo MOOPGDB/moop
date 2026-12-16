@@ -819,9 +819,9 @@ long-standing entries here had already been fixed, and one contradicted §10 of 
   history, shared links). Session mode (`lib/jbrowse/track_allow.php`): token-free addresses, each
   file checked against the live login with ONE rule — the file must be in the setup config.php
   would build for that viewer (organism+assembly alone would leak collaborator tracks on public
-  assemblies). Settings `jbrowse2.session_track_urls` (local files) and
+  assemblies). Settings `jbrowse2.session_track_urls` (local files; switch on Manage JBrowse → Tracks Server) and
   `tracks_server.session_auth_path` (remote; needs `docs/nginx/moop-tracks-auth.conf.example`
-  deployed FIRST). `notes/TRACKS_PROXY_PLAN.md` Phase 2.
+  deployed FIRST; setup-check probes it, `scripts/tracks_auth_probe.php`). `notes/TRACKS_PROXY_PLAN.md` Phase 2.
 - **Medium:** `Content-Security-Policy` is **ENFORCED since 2026-10-28** (in `/etc/nginx/nginx.conf`,
   both server blocks) and still lists `'unsafe-inline'` -- but since 2026-11-25 every PHP response
   also sends a SECOND, strict `script-src` with a per-request nonce (`includes/csp.php`, sent from

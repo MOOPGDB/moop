@@ -957,6 +957,25 @@ $_nc_json = preg_match('/Metadata: (\{.*\})\s*$/s', $_nc_out, $_nc_m) ? json_dec
 ok(($_nc_json['metadata']['google_sheets_metadata']['chip_target'] ?? null) === 'H3K4me3',
    'the new column reaches the track JSON with no code change');
 
+// MAF tracks must be a flat JBrowse track config, like every other type. Until 2026-12-16 the
+// builder wrapped type + adapter in a "config" key: JBrowse threw "TrackType 'undefined' not found"
+// on every view of the assembly and the track never loaded (Petromyzon, Nothobranchius).
+require_once dirname(__DIR__) . '/lib/jbrowse/TrackTypes/MAFTrack.php';
+$_maf = (new MAFTrack(new PathResolver(ConfigManager::getInstance()), ConfigManager::getInstance()))->buildMetadata('https://tracks.example.org/OrgA/GCA_1/x.maf.bb', [
+    'organism' => 'OrgA', 'assembly' => 'GCA_1', 'track_id' => 'x.maf.bb', 'browser_track_id' => 'track_x',
+    'name' => 'Cactus', 'access_level' => 'PUBLIC', 'maf' => 'OrgA,Org A;OrgB,Org B',
+]);
+ok(!isset($_maf['config']) && ($_maf['type'] ?? null) === 'MafTrack' && ($_maf['adapter']['type'] ?? null) === 'BigMafAdapter'
+   && ($_maf['trackId'] ?? null) === 'track_x' && ($_maf['assemblyNames'] ?? null) === ['OrgA_GCA_1'],
+   'a MAF track is a flat JBrowse config: top-level type, adapter, trackId, assemblyNames');
+ok(array_column($_maf['adapter']['samples'] ?? [], 'id') === ['OrgA', 'OrgB'] && ($_maf['metadata']['access_level'] ?? null) === 'PUBLIC',
+   'the sheet\'s maf column becomes the species rows; access level kept in metadata');
+
+$_mafrow = ($_ts_parser->parseTracks("TRACK_ID\tNAME\tACCESS\tTRACK_PATH\tmaf\n"
+    . "x.maf.bb\tCactus\tPublic\thttps://tracks.example.org/x.maf.bb\tOrgA,Org A;OrgB,Org B\n", 'OrgA', 'GCA_1')['regular'][0] ?? []);
+ok(($_mafrow['maf'] ?? null) === 'OrgA,Org A;OrgB,Org B' && !isset($_mafrow['sheet_metadata']['maf']),
+   'the sheet\'s maf column reaches the track data (not as description) -- it was dropped until 2026-12-16');
+
 // CATEGORY may be a folder path: "A / B / C" is three nested folders in JBrowse's track list.
 ok(GoogleSheetsParser::categoryPath('Gene Expression / Reitzel Lab /  Light removal 2019') === ['Gene Expression', 'Reitzel Lab', 'Light removal 2019'],
    'a CATEGORY path becomes one folder per level, spaces tidied');

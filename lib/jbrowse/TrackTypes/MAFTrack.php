@@ -161,48 +161,36 @@ class MAFTrack extends BaseTrack implements TrackTypeInterface
         // Determine adapter type and configuration based on file extension
         $adapterConfig = $this->buildAdapterConfig($filePath, $options, $isRemote);
         
-        // Build metadata structure
+        // A JBrowse track config, flat, like every other track type. This used to return
+        // {trackId, name, ..., "config": {type, adapter, ...}}: no top-level type or adapter, so
+        // JBrowse threw "TrackType 'undefined' not found" on every view of the assembly and the
+        // track never loaded; config.php never saw its file to put a token or session address on.
         $metadata = [
             'trackId' => $browserTrackId,
             'name' => $trackName,
-            'organism' => $organism,
-            'assembly' => $assembly,
+            'assemblyNames' => ["{$organism}_{$assembly}"],
             'category' => $category,
-            'description' => $description,
+            'type' => 'MafTrack',
+            'adapter' => $adapterConfig,
             'metadata' => [
                 'management_track_id' => $trackId,
+                'description' => $description,
                 'access_level' => $accessLevel,
                 'track_type' => 'maf',
                 'file_path' => $filePath,
-                'is_remote' => $isRemote,
+                'is_remote' => (bool) $isRemote,
                 'adapter_type' => $adapterConfig['type'],
                 'date_created' => date('Y-m-d H:i:s'),
             ]
         ];
-        
-        // Sheet fields go under google_sheets_metadata, as for every other track type. These
-        // three used to put them loose in metadata, where the browser's faceted selector (which
-        // reads google_sheets_metadata, see moop_jbrowse_browser_metadata()) and the sheet-origin
-        // check (TrackGenerator) both missed them.
+
+        // Sheet fields go under google_sheets_metadata, as for every other track type (the
+        // browser's faceted selector and TrackGenerator's sheet-origin check read them there).
         $sheetsMetadata = GoogleSheetsParser::sheetMetadata($options);
         if (!empty($sheetsMetadata)) {
             $metadata['metadata']['google_sheets_metadata'] = $sheetsMetadata;
         }
-        
-        // Build JBrowse2 track configuration
-        $metadata['config'] = [
-            'type' => 'MafTrack',
-            'trackId' => $trackId,
-            'name' => $trackName,
-            'category' => $category,
-            'assemblyNames' => ["{$organism}_{$assembly}"],
-            'adapter' => $adapterConfig,
-            'metadata' => [
-                'management_track_id' => $trackId,
-                'access_level' => $accessLevel,
-            ]
-        ];
-        
+
         return $metadata;
     }
     

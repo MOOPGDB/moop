@@ -524,6 +524,17 @@ class GoogleSheetsParser
             'assembly' => $row['assembly'],
         ];
 
+        // Inputs some track types need: MAF species rows ("maf") and synteny assemblies/BED files.
+        // They are CONTROL_COLUMNS (not description), and until 2026-12-16 that meant they were
+        // dropped from the track data altogether: every MAF track was built with no species and
+        // drew nothing. Sheet headers "assembly_1" are read by the builders as "assembly1".
+        foreach (['maf' => 'maf', 'assembly1' => 'assembly1', 'assembly_1' => 'assembly1',
+                  'assembly2' => 'assembly2', 'assembly_2' => 'assembly2',
+                  'bed1_path' => 'bed1_path', 'bed2_path' => 'bed2_path'] as $column => $key) {
+            $value = trim((string) ($row[$column] ?? ''));
+            if ($value !== '' && !isset($track[$key])) $track[$key] = $value;
+        }
+
         // Every other column is description: kept by name, empty cells dropped (sheetMetadata()).
         // The flat copies under METADATA_FIELDS stay for code that still reads them by name.
         $sheet = [];

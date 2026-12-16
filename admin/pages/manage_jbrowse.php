@@ -425,9 +425,27 @@
         <p class="text-muted">
           <i class="fa fa-info-circle"></i>
           Track data files can be served from this MOOP server or a dedicated remote tracks server.
-          All track requests are authenticated with short-lived JWT tokens signed by your private key.
+          Each file request is checked either against the visitor's login (switch below) or with a
+          short-lived JWT token in its address, signed by your private key.
           The remote server only needs the <strong>public key</strong> — never share the private key.
         </p>
+
+        <div class="border rounded p-3 mb-3">
+          <div class="form-check form-switch mb-1">
+            <input class="form-check-input" type="checkbox" id="sessionTrackUrls">
+            <label class="form-check-label" for="sessionTrackUrls">
+              <strong>Check track files against the visitor's login</strong> (recommended)
+            </label>
+          </div>
+          <small class="text-muted d-block">
+            Track and genome files on this server get plain addresses, with no token in them, so no
+            token ends up in server logs, browser history or shared links. Each file is still checked:
+            a visitor gets only the files in their own genome-browser setup. Pages that are already open
+            keep working either way.
+          </small>
+          <small class="text-muted d-block mt-1" id="sessionTrackUrlsRemote" hidden></small>
+          <div id="sessionTrackUrlsResult" class="small mt-2" role="status"></div>
+        </div>
 
         <div class="row mb-3">
           <div class="col-md-6">

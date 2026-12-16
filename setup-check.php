@@ -1436,6 +1436,24 @@ if ($has_nginx && !$has_apache) {
          "         location ~ ^$sc_prefix/data/tracks/ { deny all; return 403; }");
 }
 
+// Remote track files without a token (tracks_server.session_auth_path, 2026-12-16): once set, EVERY
+// remote track goes through nginx's tracks-auth location, so a missing location must be a failure
+// here, not a browser full of empty tracks. Run in a child process: it needs the runtime config.
+$ta_out = [];
+exec(escapeshellarg(PHP_BINARY) . ' ' . escapeshellarg("$base/scripts/tracks_auth_probe.php") . ' 2>/dev/null', $ta_out);
+$ta = json_decode((string) end($ta_out), true);
+if (!is_array($ta)) {
+    warn('Could not test the tracks-auth location (scripts/tracks_auth_probe.php gave no answer)');
+} elseif ($ta['ok'] === true) {
+    pass('Remote track files are checked against the visitor\'s login: ' . $ta['detail']);
+} elseif ($ta['ok'] === false) {
+    fail('Remote track files without a token: ' . $ta['detail'],
+         "Deploy docs/nginx/moop-tracks-auth.conf.example in this site's server block (nginx -t, reload),\n" .
+         "         or clear tracks_server.session_auth_path in config_editable.json to go back to token addresses.");
+} else {
+    pass('Remote track files without a token: ' . $ta['detail']);
+}
+
 // ── Section 8: Users File ───────────────────────────────────────────────────
 
 section("Users File");
