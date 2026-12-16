@@ -815,7 +815,7 @@ Planning docs live in `notes/`. Verified against the tree on 2026-07-16 — seve
 long-standing entries here had already been fixed, and one contradicted §10 of this file.
 
 **Open:**
-- **Medium — fix BUILT 2026-12-16, switched off:** JWT tokens in JBrowse file addresses (logs,
+- **Medium — FIXED on simrbase 2026-12-16 (both settings on; planosphere/cuttingclass off):** JWT tokens in JBrowse file addresses (logs,
   history, shared links). Session mode (`lib/jbrowse/track_allow.php`): token-free addresses, each
   file checked against the live login with ONE rule — the file must be in the setup config.php
   would build for that viewer (organism+assembly alone would leak collaborator tracks on public
