@@ -6382,6 +6382,28 @@ ok($_bad_ok, 'track_auth refuses repeated/extra keys, a missing file, .., //, co
 ok(!moop_jbrowse_session_file_allowed('../x', 'A', 'tracks:x') && !moop_jbrowse_session_file_allowed('O', 'A/B', 'tracks:x')
    && !moop_jbrowse_session_file_allowed('O', 'A', 'tracks:O/../x'), 'session check: bad organism/assembly names and .. are refused before any lookup');
 
+group('Genome browser search index (trix) exact lookup');
+require_once __DIR__ . '/../lib/gene_lookup.php';
+// A small sorted .ix with an .ixx of 3 blocks (prefix width 6 + 10 hex offset), as `jbrowse text-index`
+// writes them. The word must be found in whichever block holds it, and only as a WHOLE word.
+$_tx = sys_get_temp_dir() . '/moop_trix_' . getmypid();
+@mkdir($_tx);
+$_lines = [];
+foreach (['aaa1', 'abc', 'brca2', 'gene-x', 'loc12', 'loc123', 'loc1234', 'si:dkey-1.2', 'zzz'] as $_w) {
+    $_lines[] = $_w . ' ["c1%3A10..20"|"t"|"' . rawurlencode(strtoupper($_w)) . '"|"id-' . $_w . '"],1';
+}
+$_ix = implode("\n", $_lines) . "\n";
+$_off = []; $_pos = 0;
+foreach ($_lines as $_i => $_l) { if (in_array($_i, [0, 3, 6], true)) $_off[] = str_pad(substr(explode(' ', $_l)[0], 0, 6), 6) . sprintf('%010X', $_pos); $_pos += strlen($_l) + 1; }
+file_put_contents("$_tx/a.ix", $_ix);
+file_put_contents("$_tx/a.ixx", implode("\n", $_off) . "\n");
+ok(count(moop_trix_find("$_tx/a.ix", 'LOC123')) === 1, 'trix: a word in a middle block, case ignored');
+ok(count(moop_trix_find("$_tx/a.ix", 'zzz')) === 1 && count(moop_trix_find("$_tx/a.ix", 'aaa1')) === 1, 'trix: first and last word');
+ok(moop_trix_find("$_tx/a.ix", 'loc1') === [] && moop_trix_find("$_tx/a.ix", 'loc12345') === [], 'trix: a prefix or a longer word is not a match');
+ok(count(moop_trix_find("$_tx/a.ix", 'si:dkey-1.2')) === 1, 'trix: punctuation inside a word');
+ok(moop_trix_find("$_tx/missing.ix", 'abc') === [] && moop_trix_find("$_tx/a.ix", 'two words') === [], 'trix: no index or a phrase -> nothing');
+array_map('unlink', glob("$_tx/*")); @rmdir($_tx);
+
 // ----------------------------------------------------------------------------
 echo "\n" . str_repeat('-', 60) . "\n";
 echo "Smoke tests: $PASS passed, $FAIL failed\n";

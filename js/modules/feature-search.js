@@ -77,6 +77,21 @@
                     + `<div class="ms-2"><a href="${escapeHtml(genes[0].translator)}"${target}>${moopTh('ID Translator →')}</a></div></div>`;
             }).join('');
             if (cwHtml) { wrap.innerHTML = `<div class="small">${cwHtml}</div>`; return; }
+            // A gene of the genome browser with no gene page (lncRNA, tRNA, pseudogene...): say so and
+            // link to it, as the search page does (api/feature_search.php 'browser_only', 2026-12-17).
+            const bo = results.browserOnly || [];
+            if (bo.length) {
+                const rows = bo.map(b => '<div class="ms-2 mt-1">'
+                    + `<span class="fw-semibold font-monospace">${escapeHtml(b.id)}</span> `
+                    + `<span class="text-muted"><em>${escapeHtml(b.organism.replace(/_/g, ' '))}</em> · ${escapeHtml(b.assembly)} · ${escapeHtml(b.chr)}:${Number(b.start).toLocaleString()}&ndash;${Number(b.end).toLocaleString()}</span>`
+                    + (b.browser_url ? `<div><a href="${escapeHtml(b.browser_url)}"${target}><i class="fa fa-dna me-1" aria-hidden="true"></i>${moopTh('View in the genome browser')}</a></div>` : '')
+                    + '</div>').join('');
+                wrap.innerHTML = '<div class="small mt-2">'
+                    + moopTh('This gene has no gene page: it is in the genome browser only.') + ' '
+                    + '<span class="text-muted">' + moopTh('Gene pages are made for protein-coding genes; non-coding genes (such as lncRNA, tRNA and rRNA genes) and pseudogenes are in the genome browser only.') + '</span>'
+                    + rows + '</div>';
+                return;
+            }
             wrap.innerHTML = '<div class="small mt-2 text-muted">' + moopTh('No gene, transcript or protein has that exact ID.') + ' '
                 + (q && searchOn ? `<a href="${site}/tools/search.php?q=${encodeURIComponent(q)}">${moopTh('Search annotations for “%s” →', q)}</a>` : '')
                 + '</div>';
@@ -137,6 +152,7 @@
                 if (data.error) throw new Error(data.error);
                 const results = data.results || [];
                 results.crosswalk = data.crosswalk || [];   // only set when results is empty
+                results.browserOnly = data.browser_only || [];   // likewise
                 return results;
             });
     }

@@ -152,3 +152,96 @@ function moop_browser_only_hits(string $organism, string $term, array $pairs = [
     }
     return $out;
 }
+
+/**
+ * Exact-word lookup in a JBrowse trix (text-search) index: the genome browser's own search index,
+ * one per gene set (data/genomes/{org}/{asm}/{gs}/trix/annotations.gff3.gz.ix, 10-21). The .ix is
+ * sorted by word; the small .ixx lists every ~64 KB block's first word prefix (fixed width per
+ * file) + its byte offset in 10 hex digits. So a word is one seek and a short scan -- ~1 ms -- where
+ * moop_feature_coords_find() reads a whole coordinate file (~0.2 s for zebrafish). That is what makes
+ * a lookup across EVERY gene set affordable (the navbar ID box, 2026-12-17).
+ *
+ * @return list<string>  the word's entries, raw (["loc"|"trackId"|"name"|"id"],count)
+ */
+function moop_trix_find(string $ix_file, string $word): array {
+    $word = mb_strtolower($word);
+    if ($word === '' || preg_match('/\s/', $word)) return [];
+    $ixx = @file($ix_file . 'x', FILE_IGNORE_NEW_LINES);
+    if (!$ixx) return [];
+    // Start at the last block whose first-word prefix sorts BEFORE the word (compared at the word's
+    // length, as @gmod/trix does): the word can only be in that block or the ones after it.
+    $start = 0;
+    $wl = strlen($word);
+    foreach ($ixx as $line) {
+        if (strlen($line) <= 10) continue;
+        $prefix = rtrim(substr($line, 0, -10));
+        if (strcmp(substr($prefix, 0, $wl), $word) < 0) $start = hexdec(substr($line, -10));
+        else break;
+    }
+    if (!($fh = @fopen($ix_file, 'r'))) return [];
+    fseek($fh, $start);
+    $out = [];
+    $read = 0;
+    while (($line = fgets($fh)) !== false && $read < 1048576) {   // a block is ~64 KB; 1 MB is a hard stop
+        $read += strlen($line);
+        $sp = strpos($line, ' ');
+        if ($sp === false) continue;
+        $cmp = strcmp(substr($line, 0, $sp), $word);
+        if ($cmp < 0) continue;
+        if ($cmp > 0) break;                                        // sorted: past it
+        if (preg_match_all('/\[[^\]]*\],\d+/', substr($line, $sp + 1), $m)) $out = array_merge($out, $m[0]);
+    }
+    fclose($fh);
+    return $out;
+}
+
+/**
+ * An ID found nowhere in the gene pages may be a gene of the genome browser only (non-coding genes,
+ * pseudogenes: moop_gene_browser_only()). Look it up in the genome browser's search index of EVERY
+ * gene set this viewer may open -- for the navbar ID box, which searches all organisms at once, so the
+ * coordinate-file reader used by the search page (moop_browser_only_hits) would cost seconds.
+ * Exact ID only (any of the feature's indexed names, case ignored); one hit per gene set.
+ *
+ * @return list<array{organism:string,assembly:string,gene_set:string,id:string,chr:string,start:int,end:int,browser_url:?string}>
+ */
+function moop_browser_only_everywhere(string $term, int $max = 10): array {
+    $term = trim(trim($term), '"\'');
+    if (strlen($term) < 3 || strlen($term) > 100 || preg_match('/\s/', $term)) return [];
+    require_once __DIR__ . '/jbrowse/config_functions.php';
+    require_once __DIR__ . '/jbrowse/gene_set_functions.php';
+    $browser_on = moop_tool_on('genome_browser');
+    $want = mb_strtolower($term);
+    $out = [];
+    $checked = 0;
+    foreach (moop_jbrowse_viewer_gene_sets() as $org => $asms) {
+        foreach ($asms as $asm => $sets) {
+            foreach (array_keys($sets) as $gs) {
+                if ($gs === 'blast_only') continue;
+                [$dir] = moop_jbrowse_trix_location($org, (string) $asm, (string) $gs);
+                foreach (moop_trix_find("$dir/trix/annotations.gff3.gz.ix", $term) as $entry) {
+                    // ["NC_1.1%3A10..20"|"trackId"|"name"|"id"],1 -- fields URL-encoded.
+                    $fields = array_map('rawurldecode', explode('"|"', trim(substr($entry, 0, strrpos($entry, ']')), '["')));
+                    if (count($fields) < 3) continue;
+                    $names = array_map('mb_strtolower', array_slice($fields, 2));
+                    if (!in_array($want, $names, true)) continue;          // the word, but not as a whole ID
+                    if (!preg_match('/^(.+):(\d+)\.\.(\d+)$/', $fields[0], $m)) continue;
+                    // The index holds every gene, coding ones too, and their symbols ("brca2" matched
+                    // ~50 bats): a feature whose ID (field 4, the GFF ID = feature_uniquename) has a
+                    // gene page is NOT browser-only. Capped: a common symbol must not cost seconds.
+                    if (++$checked > 25) return $out;
+                    $gff_id = $fields[3] ?? '';
+                    if ($gff_id !== '' && (moop_gene_lookup($org, $gff_id, (string) $asm, (string) $gs)['status'] ?? '') === 'ok') break;
+                    $out[] = [
+                        'organism' => $org, 'assembly' => (string) $asm, 'gene_set' => (string) $gs,
+                        'id' => $fields[2], 'chr' => $m[1], 'start' => (int) $m[2], 'end' => (int) $m[3],
+                        'browser_url' => $browser_on ? moop_url('jbrowse2.php') . '?' . http_build_query([
+                            'organism' => $org, 'assembly' => $asm, 'loc' => "{$m[1]}:{$m[2]}-{$m[3]}"]) : null,
+                    ];
+                    if (count($out) >= $max) return $out;
+                    break;                                                  // one hit per gene set
+                }
+            }
+        }
+    }
+    return $out;
+}

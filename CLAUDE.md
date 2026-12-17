@@ -841,7 +841,7 @@ long-standing entries here had already been fixed, and one contradicted §10 of 
   worker's synchronous XHR to a blob: URL) is refused and read as "cancelled" -- big tracks stick at
   "Rendering plot", small ones draw, no error in the track. `connect-src` must hold `data: blob:`.
   Allowed outside hosts: `challenges.cloudflare.com` (Turnstile, script + frame),
-  `upload.wikimedia.org` (img fallback), the remote tracks server (connect; host in `CLAUDE_SITE.md`),
+  `upload.wikimedia.org` (img fallback), the remote tracks server (connect; host in `CLAUDE_SITE.md`; NOT needed once `tracks_server.session_auth_path` is set -- browsers then fetch through this site, 2026-12-17),
   `www.youtube-nocookie.com` (frame: content-page video, the only iframe `lib/content_pages.php` keeps),
   `www.kegg.jp` (form-action: `api/kegg_map.php` POSTs a big pathway's KOs to KEGG's map, 2026-11-14 -- a GET
   link over ~2,000 characters is refused by KEGG).

@@ -143,10 +143,12 @@ if grep -rqs --exclude=moop-headers.conf --exclude='*.bak-*' 'Content-Security-P
         /etc/nginx/nginx.conf /etc/nginx/conf.d /etc/nginx/default.d; then
     echo "already set elsewhere in nginx (nginx.conf on hosts set up before 2026-10-28) -- left alone"
 else
-    # The remote JBrowse tracks server, if configured: scheme://host[:port], nothing else.
+    # The remote JBrowse tracks server, if configured: scheme://host[:port], nothing else. Not when
+    # session_auth_path is set: then browsers fetch its files through THIS site (tracks-auth), never
+    # from the server itself, so the CSP need not allow it (2026-12-17).
     TRACKS_ORIGIN="$("$PHP" -r 'require $argv[1] . "/includes/config_init.php";
         $t = ConfigManager::getInstance()->getArray("tracks_server", []);
-        $u = !empty($t["enabled"]) ? parse_url((string) ($t["url"] ?? "")) : false;
+        $u = (!empty($t["enabled"]) && trim((string) ($t["session_auth_path"] ?? "")) === "") ? parse_url((string) ($t["url"] ?? "")) : false;
         if ($u && in_array($u["scheme"] ?? "", ["http", "https"], true) && preg_match("/^[A-Za-z0-9.-]+$/", $u["host"] ?? "")) {
             echo $u["scheme"] . "://" . $u["host"] . (isset($u["port"]) ? ":" . (int) $u["port"] : "");
         }' "$SITE")"

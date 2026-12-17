@@ -139,12 +139,8 @@ if ($assembly1 && $assembly2) {
 function generateAssemblyList($user_access_level) {
     $metadata_path = rtrim(ConfigManager::getInstance()->getPath('metadata_path'), '/') . '/jbrowse2-configs/assemblies';
     
-    if (!is_dir($metadata_path)) {
-        http_response_code(500);
-        echo json_encode(['error' => "Assembly metadata directory not found"]);
-        exit;
-    }
-    
+    // No assemblies/ folder = no assembly registered for the genome browser yet (planosphere and
+    // cuttingclass, 2026-12): an empty list, not a server error -- it was a 500 until 2026-12-17.
     $config = [
         'assemblies' => [],
         'plugins' => getJBrowse2PluginConfiguration(),
@@ -155,7 +151,7 @@ function generateAssemblyList($user_access_level) {
         'userAccessLevel' => $user_access_level
     ];
     
-    $assembly_files = glob("$metadata_path/*.json");
+    $assembly_files = is_dir($metadata_path) ? (glob("$metadata_path/*.json") ?: []) : [];
     
     foreach ($assembly_files as $file) {
         $assembly_def = loadJsonFile($file, []);

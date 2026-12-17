@@ -223,7 +223,17 @@ if (empty($results)) {
     }
 }
 
-echo json_encode(['results' => $results] + ($crosswalk ? ['crosswalk' => $crosswalk] : []));
+// Still nothing: the ID may be a gene of the genome browser with no gene page (lncRNA, tRNA,
+// pseudogene...). The search page says so (e60dc204); here too, from the genome browser's own search
+// index of every gene set this visitor may open -- one seek per gene set (moop_browser_only_everywhere).
+$browser_only = [];
+if (empty($results) && !$crosswalk) {
+    require_once __DIR__ . '/../lib/gene_lookup.php';
+    $browser_only = moop_browser_only_everywhere($q);
+}
+
+echo json_encode(['results' => $results] + ($crosswalk ? ['crosswalk' => $crosswalk] : [])
+                 + ($browser_only ? ['browser_only' => $browser_only] : []));
 
 /**
  * Lift ID-search hits to one row per gene, per organism.
