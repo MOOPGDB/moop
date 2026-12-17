@@ -18,6 +18,36 @@ require_once __DIR__ . '/../functions_access.php';  // normalize_access_level()
  * is fetched by URL from data/genomes/ exactly as a gene track is, but this block is built
  * apart from the tracks and until 2026-10-20 went out with no token at all.
  */
+/**
+ * The assembly's sequence-name aliases for JBrowse (refNameAliases), when it has an alias file:
+ * organisms/{org}/{asm}/aliases.txt beside genome.fa, linked into data/genomes/{org}/{asm}/ like
+ * reference.fasta (registration makes the link). Tab-separated, one line per sequence: the genome.fa
+ * name first, then other names for it (RefSeq NC_/NW_, GenBank...); "#" lines are comments. It lets a
+ * track whose file uses other names draw on this genome -- sea lamprey's MAKER evidence (NC_046069.1)
+ * on its chr1... genome, 2026-12-17. The address is built beside the FASTA's own, so it takes the
+ * same route (genome_file.php, token or session) as the sequence does.
+ *
+ * @return array|null  ['adapter' => RefNameAliasAdapter] or null (no alias file: send nothing)
+ */
+function moop_jbrowse_ref_name_aliases($sequence, string $organism, string $assembly): ?array {
+    $fasta_uri = (string) ($sequence['adapter']['fastaLocation']['uri'] ?? '');
+    if ($fasta_uri === '' || preg_match('#^[a-z]+://#i', $fasta_uri)) return null;
+    $file = ConfigManager::getInstance()->getPath('site_path') . "/data/genomes/$organism/$assembly/aliases.txt";
+    if (!is_file($file)) return null;
+    return ['adapter' => [
+        'type'     => 'RefNameAliasAdapter',
+        'location' => ['uri' => dirname($fasta_uri) . '/aliases.txt', 'locationType' => 'UriLocation'],
+    ]];
+}
+
+/** The same, with its address made fetchable for this viewer (token or session), as the sequence. */
+function moop_jbrowse_ref_name_aliases_for_browser($sequence, string $organism, string $assembly): ?array {
+    $aliases = moop_jbrowse_ref_name_aliases($sequence, $organism, $assembly);
+    if ($aliases === null) return null;
+    $aliases['adapter'] = addTokenToAdapterUrls($aliases['adapter'], $organism, $assembly, 'PUBLIC');
+    return $aliases;
+}
+
 function moop_jbrowse_tokenize_sequence($sequence, $organism, $assembly) {
     if (!is_array($sequence) || !isset($sequence['adapter'])) return $sequence;
     $sequence['adapter'] = addTokenToAdapterUrls($sequence['adapter'], $organism, $assembly, 'PUBLIC');

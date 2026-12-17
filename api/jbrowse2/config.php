@@ -164,13 +164,18 @@ function generateAssemblyList($user_access_level) {
             continue;
         }
         
-        $config['assemblies'][] = [
+        $entry = [
             'name' => $assembly_def['name'],
             'displayName' => $assembly_def['displayName'] ?? $assembly_def['name'],
             'aliases' => $assembly_def['aliases'] ?? [],
             'sequence' => moop_jbrowse_tokenize_sequence($assembly_def['sequence'] ?? null,
                                                          $assembly_def['organism'], $assembly_def['assemblyId'])
         ];
+        // Sequence-name aliases, only when the assembly has an alias file (never a null key).
+        $ref_aliases = moop_jbrowse_ref_name_aliases_for_browser($assembly_def['sequence'] ?? null,
+                                                                 $assembly_def['organism'], $assembly_def['assemblyId']);
+        if ($ref_aliases !== null) $entry['refNameAliases'] = $ref_aliases;
+        $config['assemblies'][] = $entry;
     }
     
     echo json_encode($config, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES);
@@ -226,6 +231,7 @@ function generateAssemblyConfig($organism, $assembly, $user_access_level) {
     }
 
     // 3. BUILD BASE CONFIG WITH PLUGINS AT TOP LEVEL
+    $ref_aliases = moop_jbrowse_ref_name_aliases_for_browser($assembly_definition['sequence'] ?? null, $organism, $assembly);
     $config = [
         'assemblies' => [
             [
@@ -233,7 +239,7 @@ function generateAssemblyConfig($organism, $assembly, $user_access_level) {
                 'displayName' => $assembly_definition['displayName'] ?? "{$organism} ({$assembly})",
                 'aliases' => $assembly_definition['aliases'] ?? [$assembly],
                 'sequence' => moop_jbrowse_tokenize_sequence($assembly_definition['sequence'] ?? null, $organism, $assembly)
-            ]
+            ] + ($ref_aliases !== null ? ['refNameAliases' => $ref_aliases] : [])
         ],
         'plugins' => getJBrowse2PluginConfiguration(),
         'configuration' => moop_jbrowse_ui_configuration(),

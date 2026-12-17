@@ -66,6 +66,9 @@ function moop_jbrowse_allowed_files_compute(string $organism, string $assembly):
     $asm_def = loadJsonFile("$meta/assemblies/{$organism}_{$assembly}.json", []);
     if (isset($asm_def['sequence']['adapter']) && is_array($asm_def['sequence']['adapter'])) {
         addTokenToAdapterUrls($asm_def['sequence']['adapter'], $organism, $assembly, 'PUBLIC', true, $claims);
+        // ...and its sequence-name alias file, when it has one (moop_jbrowse_ref_name_aliases()).
+        $ref_aliases = moop_jbrowse_ref_name_aliases($asm_def['sequence'], $organism, $assembly);
+        if ($ref_aliases !== null) addTokenToAdapterUrls($ref_aliases['adapter'], $organism, $assembly, 'PUBLIC', true, $claims);
     }
     // The tracks -- the same files, the same visibility rule as loadFilteredTracks().
     $level = get_access_level();

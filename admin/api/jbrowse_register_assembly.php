@@ -98,6 +98,15 @@ if (!file_exists($target_fasta) && !is_link($target_fasta)) {
     $log[] = 'reference.fasta already exists';
 }
 
+// ── Step 2b: Symlink aliases.txt (sequence-name aliases), when the genome has one ──
+// organisms/{org}/{asm}/aliases.txt beside genome.fa; JBrowse reads it as refNameAliases
+// (moop_jbrowse_ref_name_aliases()), so tracks naming sequences differently still draw.
+$source_aliases = dirname($source_fasta) . '/aliases.txt';
+$target_aliases = "$genomes_dir/aliases.txt";
+if (is_file($source_aliases) && !file_exists($target_aliases) && !is_link($target_aliases)) {
+    $log[] = @symlink($source_aliases, $target_aliases) ? 'Symlinked aliases.txt' : 'Could not symlink aliases.txt (sequence-name aliases will not be used)';
+}
+
 // ── Step 3: samtools faidx ───────────────────────────────────────────────────
 
 if (!file_exists("$target_fasta.fai")) {
