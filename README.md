@@ -1,5 +1,7 @@
 # MOOP: Many Organisms One Platform
 
+[![DOI](https://zenodo.org/badge/github/1499863792.svg)](https://doi.org/10.5281/zenodo.25311168)
+
 __M__ any · __O__ rganisms · __O__ ne · __P__ latform
 
 *In Scottish English `moop` is a verb meaning to keep company or associate closely.*
