@@ -47,6 +47,9 @@ if (PHP_SAPI !== 'cli') { http_response_code(403); exit("CLI only\n"); }   // ne
  *   - technique: Technique used (e.g., RNA-seq, ChIP-seq)
  *   - condition: Experimental condition
  *   - tissue: Tissue/organ type
+ *   - FEATURE_FILTER: which features of a SHARED GFF/GTF/BED file this row shows, e.g.
+ *       source=protein2genome | gene_biotype!=protein_coding | type=gene; cpc2=noncoding
+ *       (docs/JBrowse2/workflows/GOOGLE_SHEETS_WORKFLOW.md, lib/jbrowse/feature_filter.php)
  *   - #any_column: Columns starting with # are ignored
  *   - ...any other columns for your own metadata
  * 

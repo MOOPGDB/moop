@@ -36,6 +36,8 @@ class GoogleSheetsParser
         'color', 'description', 'notes',
         // synteny (MCScan) and alignment (MAF) inputs
         'assembly_1', 'assembly_2', 'assembly1', 'assembly2', 'bed1_path', 'bed2_path', 'maf',
+        // which part of a shared feature file this row shows (lib/jbrowse/feature_filter.php)
+        'feature_filter',
     ];
 
     /**
@@ -339,7 +341,9 @@ class GoogleSheetsParser
             $row['assembly'] = $assembly;
             
             // Generate browser track ID from file path (for JBrowse2 config)
-            $row['browser_track_id'] = $this->generateBrowserTrackId($row['track_path']);
+            // Rows that show different parts of ONE file (FEATURE_FILTER) need different IDs: the
+            // filter joins the hash. A row without one keeps md5(path), so saved links still work.
+            $row['browser_track_id'] = $this->generateBrowserTrackId($row['track_path'], (string) ($row['feature_filter'] ?? ''));
             
             // Clean track data
             $track = $this->cleanTrackData($row);
@@ -530,7 +534,7 @@ class GoogleSheetsParser
         // drew nothing. Sheet headers "assembly_1" are read by the builders as "assembly1".
         foreach (['maf' => 'maf', 'assembly1' => 'assembly1', 'assembly_1' => 'assembly1',
                   'assembly2' => 'assembly2', 'assembly_2' => 'assembly2',
-                  'bed1_path' => 'bed1_path', 'bed2_path' => 'bed2_path'] as $column => $key) {
+                  'bed1_path' => 'bed1_path', 'bed2_path' => 'bed2_path', 'feature_filter' => 'feature_filter'] as $column => $key) {
             $value = trim((string) ($row[$column] ?? ''));
             if ($value !== '' && !isset($track[$key])) $track[$key] = $value;
         }
@@ -596,14 +600,15 @@ class GoogleSheetsParser
      * @param string $filePath Full file path to generate ID from
      * @return string Browser track ID like "track_a7f3d2e942"
      */
-    public function generateBrowserTrackId($filePath)
+    public function generateBrowserTrackId($filePath, string $featureFilter = '')
     {
         if (empty($filePath)) {
             return '';
         }
         
-        // Create MD5 hash of the file path
-        $hash = md5($filePath);
+        // Create MD5 hash of the file path (+ the row's FEATURE_FILTER, spaces ignored, when set)
+        $filter = preg_replace('/\s+/', '', $featureFilter);
+        $hash = md5($filter === '' ? $filePath : $filePath . "\n" . $filter);
         
         // Take first 10 characters for a compact ID
         return "track_" . substr($hash, 0, 10);

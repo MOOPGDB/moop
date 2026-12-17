@@ -11,6 +11,7 @@
 
 require_once __DIR__ . '/TrackTypeInterface.php';
 require_once __DIR__ . '/BaseTrack.php';
+require_once __DIR__ . '/../feature_filter.php';   // FEATURE_FILTER column -> jexlFilters
 
 class GFFTrack extends BaseTrack implements TrackTypeInterface
 {
@@ -188,12 +189,7 @@ class GFFTrack extends BaseTrack implements TrackTypeInterface
                     'indexType' => $index['type']
                 ]
             ],
-            'displays' => [
-                [
-                    'type' => 'LinearBasicDisplay',
-                    'displayId' => "{$browserTrackId}-LinearBasicDisplay"
-                ]
-            ],
+            'displays' => [moop_jbrowse_feature_display($browserTrackId, (string) ($options['feature_filter'] ?? ''))],
             'metadata' => [
                 'management_track_id' => $trackId,
                 'description' => $description,

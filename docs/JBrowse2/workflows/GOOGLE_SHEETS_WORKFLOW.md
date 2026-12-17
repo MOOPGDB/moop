@@ -58,6 +58,25 @@ After assembly is configured, the script processes tracks from the sheet:
 - `category` - Track category
 - `TRACK_PATH` - File path or AUTO
 
+### Optional: FEATURE_FILTER (several rows, one GFF / GTF / BED file)
+
+When two or more rows point at the SAME feature file, give each row a `FEATURE_FILTER` saying which
+features it shows; without one, every row draws the whole file (and before 2026-12-17 they also shared
+one browser track ID). The filter looks at the top-level feature (a gene, a match), and all conditions
+separated by `;` must hold:
+
+| FEATURE_FILTER | Shows |
+|---|---|
+| `source=protein2genome` | features whose GFF source (column 2) is protein2genome |
+| `source=est2genome,blastn` | any of these sources |
+| `gene_biotype!=protein_coding` | genes that are not protein-coding (RefSeq: lncRNA, tRNA, snoRNA...) |
+| `type=gene; cpc2=noncoding` | genes whose `cpc2` attribute is noncoding |
+
+A field is `source`, `type`, or any column-9 attribute name. A filter that cannot be read fails the row
+("FEATURE_FILTER: ..." in the sync report) rather than showing the whole file. Changing a filter rebuilds
+that track at the next sync. Two rows left with the same file and the same filter are reported
+("the browser sees ONE track"). Code: `lib/jbrowse/feature_filter.php`.
+
 ### Special Track Types
 
 #### AUTO Tracks (Reference & Annotations)

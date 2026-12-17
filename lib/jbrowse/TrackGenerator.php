@@ -217,6 +217,20 @@ class TrackGenerator
         $forceIds = $options['force'] ?? null;
         $dryRun = !empty($options['dry_run']);
         
+        // Rows that would share one browser track ID (same file, same FEATURE_FILTER): the browser
+        // treats them as ONE track -- tick one, all tick, only one draws (found 2026-12-16).
+        $byBrowserId = [];
+        foreach ($tracks['regular'] as $track) {
+            if (($track['browser_track_id'] ?? '') !== '') $byBrowserId[$track['browser_track_id']][] = $track['track_id'];
+        }
+        foreach ($byBrowserId as $ids) {
+            if (count($ids) > 1) {
+                $results['shared_ids'][] = $ids;
+                echo "  ⚠ Same file, same filter -- the browser sees ONE track: " . implode(', ', $ids)
+                   . " (give each row its own FEATURE_FILTER, or keep one row)\n";
+            }
+        }
+
         // Process regular tracks
         foreach ($tracks['regular'] as $track) {
             $results['stats']['total']++;
@@ -236,6 +250,13 @@ class TrackGenerator
             // Check if track exists
             $trackExists = $this->trackExists($track['track_id'], $track['organism'], $track['assembly']);
             
+            // The browser track ID or the FEATURE_FILTER changed in the sheet: the JSON must be rebuilt
+            // (a skipped track would keep its old ID and draw the whole file).
+            if ($trackExists && !$shouldForce && $this->featureFilterChanged($track)) {
+                $shouldForce = true;
+                echo "  ♻ Filter or browser ID changed: " . $track['track_id'] . "\n";
+            }
+
             if ($trackExists && !$shouldForce) {
                 // Existing tracks are not regenerated -- but their ACCESS still follows the sheet.
                 // Before 2026-10-20 a changed Access cell never reached a track that already had a
@@ -291,6 +312,10 @@ class TrackGenerator
                 
                 if (!$trackType) {
                     $errorMsg = 'Unknown track type: ' . basename($track['TRACK_PATH']);
+                } elseif (($track['feature_filter'] ?? '') !== '') {
+                    require_once __DIR__ . '/feature_filter.php';
+                    [, $filterError] = moop_jbrowse_feature_filter((string) $track['feature_filter']);
+                    if ($filterError !== null) $errorMsg = 'FEATURE_FILTER: ' . $filterError;
                 }
                 
                 $results['failed'][] = [
@@ -430,6 +455,22 @@ class TrackGenerator
         );
     }
     
+    /**
+     * Does the existing JSON differ from the sheet in browser track ID or filter? (FEATURE_FILTER,
+     * lib/jbrowse/feature_filter.php). Only for feature tracks with a LinearBasicDisplay.
+     */
+    private function featureFilterChanged(array $track): bool
+    {
+        $file = $this->findTrackFile($track['track_id'], $track['organism'], $track['assembly']);
+        $json = $file ? json_decode((string) @file_get_contents($file), true) : null;
+        if (!is_array($json) || ($json['type'] ?? '') !== 'FeatureTrack') return false;
+        if (($track['browser_track_id'] ?? '') !== '' && ($json['trackId'] ?? '') !== $track['browser_track_id']) return true;
+        require_once __DIR__ . '/feature_filter.php';
+        [$want] = moop_jbrowse_feature_filter((string) ($track['feature_filter'] ?? ''));
+        $have = $json['displays'][0]['jexlFilters'] ?? [];
+        return $want !== $have;
+    }
+
     /**
      * Check if track exists
      * 

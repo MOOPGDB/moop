@@ -6404,6 +6404,34 @@ ok(count(moop_trix_find("$_tx/a.ix", 'si:dkey-1.2')) === 1, 'trix: punctuation i
 ok(moop_trix_find("$_tx/missing.ix", 'abc') === [] && moop_trix_find("$_tx/a.ix", 'two words') === [], 'trix: no index or a phrase -> nothing');
 array_map('unlink', glob("$_tx/*")); @rmdir($_tx);
 
+group('Track sheet FEATURE_FILTER -> JBrowse jexlFilters');
+require_once __DIR__ . '/../lib/jbrowse/feature_filter.php';
+require_once __DIR__ . '/../lib/jbrowse/GoogleSheetsParser.php';
+ok(moop_jbrowse_feature_filter('source=protein2genome')[0] === ["get(feature,'source') == 'protein2genome'"], 'filter: one value');
+ok(moop_jbrowse_feature_filter('source = est2genome, blastn')[0] === ["(get(feature,'source') == 'est2genome' || get(feature,'source') == 'blastn')"], 'filter: any of several values');
+ok(moop_jbrowse_feature_filter('gene_biotype!=protein_coding,pseudogene')[0] === ["(get(feature,'gene_biotype') != 'protein_coding' && get(feature,'gene_biotype') != 'pseudogene')"], 'filter: none of several values');
+ok(moop_jbrowse_feature_filter('type=gene; Cpc2=noncoding')[0] === ["get(feature,'type') == 'gene'", "get(feature,'cpc2') == 'noncoding'"], 'filter: ; = all must hold, attribute name lower-cased');
+ok(moop_jbrowse_feature_filter("Note=it's")[0] === ["get(feature,'note') == 'it\\'s'"], 'filter: a quote in a value is escaped');
+ok(moop_jbrowse_feature_filter('')[0] === [] && moop_jbrowse_feature_filter(' ')[1] === null, 'filter: blank = no filter, no error');
+ok(moop_jbrowse_feature_filter('protein2genome')[1] !== null && moop_jbrowse_feature_filter('source=')[1] !== null
+   && moop_jbrowse_feature_filter("x') || true || ('=1")[1] !== null, 'filter: no field, no value, or a field that is not a name -> error');
+$_ffj = moop_jbrowse_feature_filter('source=repeatmasker')[0][0];
+ok(strpos($_ffj, 'jexl:') !== 0, 'filter: no "jexl:" prefix (JBrowse 4.3 adds it; a doubled prefix breaks the track)');
+$_d = moop_jbrowse_feature_display('track_x', '');
+ok($_d === ['type' => 'LinearBasicDisplay', 'displayId' => 'track_x-LinearBasicDisplay'], 'display: no filter -> exactly the old display (no new key)');
+$_threw = false; try { moop_jbrowse_feature_display('t', 'nonsense'); } catch (InvalidArgumentException $e) { $_threw = true; }
+ok($_threw, 'display: an invalid filter is refused, never built as an unfiltered track');
+$_gp = new GoogleSheetsParser();
+ok($_gp->generateBrowserTrackId('/a/f.gff.gz') === 'track_' . substr(md5('/a/f.gff.gz'), 0, 10), 'browser ID: a row with no filter keeps md5(path) -- saved links survive');
+ok($_gp->generateBrowserTrackId('/a/f.gff.gz', 'source=x') !== $_gp->generateBrowserTrackId('/a/f.gff.gz', 'source=y')
+   && $_gp->generateBrowserTrackId('/a/f.gff.gz', 'source=x') !== $_gp->generateBrowserTrackId('/a/f.gff.gz'), 'browser ID: different filters on one file -> different IDs');
+ok($_gp->generateBrowserTrackId('/a/f.gff.gz', 'source = x') === $_gp->generateBrowserTrackId('/a/f.gff.gz', 'source=x'), 'browser ID: spaces in the filter do not change it');
+$_tsv = "TRACK_ID\tNAME\tTRACK_PATH\tACCESS\tFEATURE_FILTER\nr1\tProteins\t/a/f.gff.gz\tPUBLIC\tsource=protein2genome\nr2\tAll\t/a/f.gff.gz\tPUBLIC\t\n";
+$_pt = $_gp->parseTracks($_tsv, 'Org', 'Asm')['regular'];
+ok(count($_pt) === 2 && ($_pt[0]['feature_filter'] ?? '') === 'source=protein2genome' && !isset($_pt[1]['feature_filter'])
+   && $_pt[0]['browser_track_id'] !== $_pt[1]['browser_track_id'], 'sheet: FEATURE_FILTER reaches the track data, and the two rows get different IDs');
+ok(!isset($_pt[0]['sheet_metadata']['feature_filter']), 'sheet: FEATURE_FILTER is a control column, not shown as a description field');
+
 // ----------------------------------------------------------------------------
 echo "\n" . str_repeat('-', 60) . "\n";
 echo "Smoke tests: $PASS passed, $FAIL failed\n";
