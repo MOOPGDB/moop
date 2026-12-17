@@ -196,6 +196,11 @@ changes. Confirm first that no deployment has its own controller for them.
 
 ## 6. Tools page styling is consistent by hand, not by stylesheet
 
+> **2026-12-17: largely DONE by the site-colours work (2026-11-05, lib/theme_colors.php).** The main colour
+> (#0891b2 / #0f766e) no longer appears in tools/pages/; it comes from the palette variables. Left: about 25
+> literals that are not the main colour -- the gene-set rose #e11d48 header, amber #d97706 (should become
+> --moop-attention-*), Bootstrap greys -- a quiet-week tidy-up, not a defect.
+
 The tools pages DO look consistent — solid teal header with white text — but that consistency is
 maintained by copied literals rather than enforced anywhere:
 

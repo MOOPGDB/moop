@@ -11,7 +11,8 @@ authors' app (their figure + abstract as they have them, cited); gene-page card 
 `js/modules/spatial-atlas.js` for both; data via `api/spatial_atlas.php`; plotly.js 2.35.2 gl3d bundle vendored
 (works under the site CSP, no eval -- tested); access kind `atlas` + a row on Access overview; EndoAtlas content
 page in the Research menu with Lbx/Uncx links. The atlas's own logo/figure/abstract are in the file (`asset`
-table, atlas.json `paper_title`/`abstract`/`default_gene`). Not done: smoke tests (step 3), docs (step 5).
+table, atlas.json `paper_title`/`abstract`/`default_gene`). Tests: DONE (tests/smoke_tests.php, "Spatial atlas": encode/decode, bundle checks, access kind 'atlas'
+fails closed). Docs: this plan + docs/security/DATA_ACCESS_RULES.md (checked 2026-12-17).
 The 3-D drawing could not be checked on the server (headless Chrome's software WebGL lacks a framebuffer
 plotly needs); everything around it renders without WebGL. Check in a real browser.
 

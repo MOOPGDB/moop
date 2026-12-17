@@ -61,8 +61,17 @@ function updateDatabaseList() {
         protein:    moopT('Protein'),
     };
 
+    // Which database starts ticked: the kind the visitor already ticked (switching program or
+    // organism keeps it), else the GENOME (a user request, 2026-12-17: most nucleotide searches
+    // are against the genome), else the first. It used to be always the first in the list.
+    const ticked = dbBadges.querySelector('input[name="blast_db"]:checked');
+    const keepType = ticked ? ticked.dataset.seqType : '';
+    const chosen = compatibleDbs.find(db => keepType && db.seq_type === keepType)
+        || compatibleDbs.find(db => db.seq_type === 'genome')
+        || compatibleDbs[0];
+
     let html = '';
-    compatibleDbs.forEach((db, index) => {
+    compatibleDbs.forEach((db) => {
         const isProtein = db.type === 'protein';
         const name = DB_NAMES[db.seq_type] || db.name;
         // The badge says what KIND of sequence the database holds ("DNA" over CDS /
@@ -83,7 +92,7 @@ function updateDatabaseList() {
                     name="blast_db"
                     value="${escapeHtml(dbValue)}"
                     data-seq-type="${escapeHtml(db.seq_type)}"
-                    ${index === 0 ? 'checked' : ''}
+                    ${db === chosen ? 'checked' : ''}
                     id="${dbId}"
                 >
                 ${badgeHtml}

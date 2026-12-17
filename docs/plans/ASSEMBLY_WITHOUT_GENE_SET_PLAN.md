@@ -1,6 +1,11 @@
 # Assemblies with no gene set — design a real path instead of inventing `v1`
 
-Status: **partly built.** BLAST-only genomes (an assembly shown for BLAST with no gene pages) were built
+Status (2026-12-17): **DONE for its real use** (Sofia): BLAST-only genomes are live (SmedSxl_v3.1,
+smed_chr_ref_v1). One small leftover, not blocking: the public organism page lists gene sets only, so a
+BLAST-only genome is not shown there (decide if it should be). The invented-`v1` defaults are all gone
+(a smoke test, item 9, keeps them out).
+
+Earlier status: **partly built.** BLAST-only genomes (an assembly shown for BLAST with no gene pages) were built
 with the permissions work, 2026-11-13/14 (`blast_only` marker; `docs/security/DATA_ACCESS_RULES.md` step 6). The core
 question below -- a real path instead of inventing `v1` -- is still open; do not start it without the user.
 (Original status, 2026-07-20: note only, nothing implemented.) Raised by the user 2026-07-20 during the manage_groups audit: *"we should make a

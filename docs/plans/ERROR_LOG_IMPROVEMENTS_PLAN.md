@@ -1,6 +1,11 @@
 # Error Log Viewer — Improvements Plan
 
-Status: **item 9 DONE (2026-07-20, commit ddc293d); items 1–8 not started.** Based on a live
+Status: **CLOSED 2026-12-17 -- superseded.** Item 9 done 2026-07-20 (ddc293d); the rest was replaced by the
+2026-10-29 redesign (80204d4d: one row per problem with a count, crash vs reported, 30-day retention,
+lib/functions_errorlog.php moop_error_log_groups()/_prune()). The severity/category scheme below was not
+built and is not needed: server failures are counted by Admin -> System Monitor. Kept for history.
+
+Original status: item 9 DONE; items 1–8 not started. Based on a live
 admin review of `admin/manage_error_log.php` + `admin/pages/error_log.php` +
 `lib/functions_errorlog.php`.
 

@@ -1,6 +1,8 @@
 # User-facing page audit — is the help good, and is the page clear?
 
-Status: **not started.** Raised again by the user 2026-07-24 at the end of the pipeline
+Status (2026-12-17): **much done since** (per-page help, page_purpose(), req_info, help section narrowed
+26513d80); a fresh page-by-page audit + more help pages are on the January 2027 wish list.
+Original status: not started. Raised again by the user 2026-07-24 at the end of the pipeline
 session: *"we still need to go through all the pages to make sure the help is good. and the
 pages are clear."*
 

@@ -10,6 +10,8 @@ authors:
   - given-names: "Sofia M. C."
     family-names: Robb
     orcid: "https://orcid.org/0000-0002-3528-5267"
+version: "2026.12.16"
+date-released: "2026-12-16"
 doi: "10.5281/zenodo.25311168"
 repository-code: "https://github.com/MOOPGDB/moop"
 license: MIT
