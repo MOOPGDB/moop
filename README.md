@@ -229,30 +229,53 @@ Hardware sizing and capacity planning:
 logo, sequence types. Saved to `config/config_editable.json`, effective immediately.
 
 **Add your first organism** — Admin → Organism Checklist walks you through it step by step,
-linking to the right management tool at each stage. The short version:
+linking to the right management tool at each stage.
+
+The quickest way to make an organism folder from your own files is
+[moop-dbtools](https://github.com/MOOPGDB/moop-dbtools). Give it a GFF3 and a protein FASTA (optionally the
+genome, CDS and transcript FASTAs, and DIAMOND/BLAST and InterProScan results). One command builds the whole
+folder, on any machine, not the web server:
+
+```bash
+conda env create -f environment.yml && conda activate moop-dbtools
+cp organism.conf.example organism.conf    # fill in names and file paths
+bash build_organism.sh -c organism.conf
+```
+
+Copy the folder it writes into `organisms/`, then add the organism to a group. What it builds:
 
 ```
 organisms/
 └── Genus_species/
-    ├── organism.json          organism metadata
-    ├── organism.sqlite        the database
-    └── assembly_name/
-        ├── genome.fa          reference genome
-        ├── genome.fa.fai      index — samtools faidx genome.fa
-        ├── cds.nt.fa
-        ├── protein.aa.fa
-        └── transcript.nt.fa
+    ├── organism.sqlite                 genes, annotations, search index
+    ├── organism.json                   organism metadata
+    ├── annotation_sources_cache.json   annotation counts per source
+    └── assembly/
+        ├── genome.json
+        ├── genome.fa (+ .fai, BLAST index)
+        └── gene_set/
+            ├── geneset.json
+            ├── genes.gff                    gene models: the genome browser's gene track and name search
+            ├── protein.aa.fa (+ .fai, BLAST index)
+            ├── cds.nt.fa
+            └── transcript.nt.fa
 ```
 
-Build the `.fai` index once per assembly (`samtools faidx genome.fa`) — the SVG gene-model
-sequence viewer needs it. Creating the SQLite database is a separate toolkit:
-[moop-dbtools](https://github.com/MOOPGDB/moop-dbtools).
+The genome sits in the assembly folder; the gene models and their sequences sit in a folder per gene set,
+so one assembly can carry more than one gene set. Without `genes.gff` the gene set still has search,
+BLAST and sequences, but no gene track in the genome browser.
 
-**Decide what is public.** Access is per assembly, via
-`metadata/organism_assembly_groups.json`, managed in Admin → Manage Groups. The group name
-`PUBLIC` is what makes an assembly visible to visitors who are not logged in. **Nothing is
-public until you say so** — a fresh install shows an anonymous visitor an empty site, which
-looks like a broken one.
+moop-dbtools checks the site's search index SQL and column list (`scripts/sql/`) before it builds, so its
+databases match the current site. The Stowers installation builds with
+[moop-pipeline](https://github.com/MOOPGDB/moop-pipeline), which adds gene naming, OMA orthologs, GO transfer and
+more; both use the same database code.
+
+**Decide what is public.** Access is per gene set, managed in Admin → Manage Groups
+(stored in `metadata/organism_assembly_groups.json`). A gene set is visible to visitors who are
+not logged in when its **public** switch is on; an assembly or organism shows publicly when any
+of its gene sets is public. Groups only decide which logged-in collaborators see what. (The
+older way, a group named `PUBLIC`, still works.) **Nothing is public until you say so** — a
+fresh install shows an anonymous visitor an empty site, which looks like a broken one.
 
 To check what a visitor actually sees, use **View as public** in the navbar. On a host
 reached from a trusted IP range you are auto-logged-in on every request, so this is the
@@ -270,7 +293,8 @@ repo, committing stays manual by design.
 | Task | Where |
 |---|---|
 | Add an organism | Admin → Organism Checklist |
-| Make an assembly public | Admin → Manage Groups (add the `PUBLIC` group) |
+| Build an organism from GFF3/FASTA/BLAST/InterProScan files | [moop-dbtools](https://github.com/MOOPGDB/moop-dbtools): `build_organism.sh` |
+| Make a gene set public | Admin → Manage Groups (the gene set's public switch) |
 | Add a user or change access | Admin → Manage Users |
 | Change site title / logo / favicon | Admin → Manage Site Configuration |
 | Rebuild BLAST indexes | Admin → Organism Checklist → Build BLAST Index |
