@@ -157,11 +157,18 @@ $basename = basename($file_path);
 //
 // The original stem is kept as the {what}, so a file the user recognises by name stays
 // recognisable; scope and date are appended around it.
-$download_name = moop_download_filename(
-    pathinfo($basename, PATHINFO_FILENAME),
-    array_filter([$organism, $assembly, $gene_set]),
-    pathinfo($basename, PATHINFO_EXTENSION) ?: 'txt'
-);
+// A compressed file keeps its inner extension: "x.nt.gz" -> "x_..._date.nt.gz", not
+// "x.nt_..._date.gz", which hid what the file holds (2026-12-17). The inner part must contain
+// a letter, so "genome_v3.1.gz" stays "genome_v3.1" + "gz".
+$dl_stem = pathinfo($basename, PATHINFO_FILENAME);
+$dl_ext  = pathinfo($basename, PATHINFO_EXTENSION) ?: 'txt';
+$dl_inner = pathinfo($dl_stem, PATHINFO_EXTENSION);
+if (in_array(strtolower($dl_ext), ['gz', 'bz2', 'xz', 'zip'], true)
+        && preg_match('/^(?=.*[A-Za-z])[A-Za-z0-9_]{1,8}$/', $dl_inner)) {
+    $dl_stem = pathinfo($dl_stem, PATHINFO_FILENAME);
+    $dl_ext  = "$dl_inner.$dl_ext";
+}
+$download_name = moop_download_filename($dl_stem, array_filter([$organism, $assembly, $gene_set]), $dl_ext);
 
 header('Content-Type: ' . $mime);
 header('Content-Disposition: attachment; filename="' . str_replace('"', '\\"', $download_name) . '"');
