@@ -926,13 +926,7 @@ function getOrganismOverallStatus($organism, $data, $groups_data, $taxonomy_tree
     }
     
     // 9. Is the organism found in the tree? (use pre-computed value from cache if available)
-    // Only for an organism with data: the tree feeds the homepage organism selector, which lists
-    // organisms visitors can open. A folder holding just organism.json (Planosphere's
-    // Schmidtea_mediterranea, whose data lives on SIMRbase) can never be in that selector, so
-    // "not in the tree" there is not a problem -- it was a standing dashboard warning (2026-12-18).
-    if ($checks['has_database'] || $checks['has_assemblies']) {
-        $checks['in_taxonomy_tree'] = $data['in_taxonomy_tree'] ?? isAssemblyInTaxonomyTree($organism, '', $taxonomy_tree_file);
-    }
+    $checks['in_taxonomy_tree'] = $data['in_taxonomy_tree'] ?? isAssemblyInTaxonomyTree($organism, '', $taxonomy_tree_file);
 
     // 10. Is metadata complete?
     if (!empty($data['json_validation'])) {
@@ -1459,6 +1453,11 @@ function getOrganismsNotInTree(array $cache_data): array {
     $out = [];
     foreach ($cache_data as $org_name => $org_data) {
         $checks = $org_data['overall_status']['checks'] ?? [];
+        // Only an organism with data: the tree feeds the homepage organism selector, which lists
+        // organisms visitors can open. A folder holding just organism.json (Planosphere's
+        // Schmidtea_mediterranea, whose data lives on SIMRbase) can never be there, so it is not
+        // "missing" -- it was a standing dashboard warning until 2026-12-18.
+        if (empty($org_data['has_db']) && empty($org_data['assemblies'])) continue;
         if (isset($checks['in_taxonomy_tree']) && !$checks['in_taxonomy_tree']) $out[] = $org_name;
     }
     sort($out);

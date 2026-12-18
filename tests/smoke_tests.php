@@ -6442,6 +6442,16 @@ ok($_hp !== '' && preg_match('#(access_control|tool_init|admin_init|session_init
    'health.php loads no login/session/human-check code');
 ok(strpos($_hp, 'http_response_code(503)') !== false && strpos($_hp, '"ok\n"') !== false, 'health.php answers ok, or 503 when a check fails');
 
+// Data health 'not in the taxonomy tree' (2026-12-18): only organisms with data count. A folder with
+// just organism.json (Planosphere's Smed) is never in the homepage selector, so it is not "missing".
+group('Not-in-tree warning skips organisms with no data');
+$_nt = getOrganismsNotInTree([
+    'Info_only' => ['has_db' => false, 'assemblies' => [],     'overall_status' => ['checks' => ['in_taxonomy_tree' => false]]],
+    'Has_data'  => ['has_db' => true,  'assemblies' => ['A1'], 'overall_status' => ['checks' => ['in_taxonomy_tree' => false]]],
+    'In_tree'   => ['has_db' => true,  'assemblies' => ['A1'], 'overall_status' => ['checks' => ['in_taxonomy_tree' => true]]],
+]);
+ok($_nt === ['Has_data'], 'only the organism WITH data and not in the tree is reported');
+
 // ----------------------------------------------------------------------------
 echo "\n" . str_repeat('-', 60) . "\n";
 echo "Smoke tests: $PASS passed, $FAIL failed\n";
