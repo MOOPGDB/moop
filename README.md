@@ -293,6 +293,7 @@ repo, committing stays manual by design.
 | Task | Where |
 |---|---|
 | Add an organism | Admin → Organism Checklist |
+| Fix permissions after copying organism data in | `scripts/fix_organism_permissions.sh <Organism>` (as the repo owner; `--check`, `--all`) |
 | Build an organism from GFF3/FASTA/BLAST/InterProScan files | [moop-dbtools](https://github.com/MOOPGDB/moop-dbtools): `build_organism.sh` |
 | Make a gene set public | Admin → Manage Groups (the gene set's public switch) |
 | Add a user or change access | Admin → Manage Users |
