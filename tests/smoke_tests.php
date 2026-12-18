@@ -6433,6 +6433,16 @@ ok(count($_pt) === 2 && ($_pt[0]['feature_filter'] ?? '') === 'source=protein2ge
 ok(!isset($_pt[0]['sheet_metadata']['feature_filter']), 'sheet: FEATURE_FILTER is a control column, not shown as a description field');
 
 // ----------------------------------------------------------------------------
+// health.php — the outside uptime monitor's address (2026-12-18). It must never be gated: loading
+// access_control.php (directly or via tool_init/admin_init) would put it behind the human check, and
+// every monitor check would end in a 403 again — as every UptimeRobot check did until today.
+group('health.php is never gated');
+$_hp = (string) file_get_contents(__DIR__ . '/../health.php');
+ok($_hp !== '' && preg_match('#(access_control|tool_init|admin_init|session_init)\.php#', preg_replace('#/\*.*?\*/#s', '', $_hp)) === 0,
+   'health.php loads no login/session/human-check code');
+ok(strpos($_hp, 'http_response_code(503)') !== false && strpos($_hp, '"ok\n"') !== false, 'health.php answers ok, or 503 when a check fails');
+
+// ----------------------------------------------------------------------------
 echo "\n" . str_repeat('-', 60) . "\n";
 echo "Smoke tests: $PASS passed, $FAIL failed\n";
 if ($FAIL > 0) {

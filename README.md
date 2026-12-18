@@ -302,6 +302,7 @@ repo, committing stays manual by design.
 | Link BLAST hits to JBrowse or an external site | Admin → Manage BLAST Linkouts ([guide](docs/BLAST_LINKOUTS.md)) |
 | See what a public visitor sees | "View as public" in the navbar |
 | Check the health of an install | `php setup-check.php` |
+| Watch the site from outside (uptime monitor) | Point the monitor at `<site address>/health.php`: `200 ok`, or `503 fail: database/cache/disk`. Never behind the human check, not in the request log |
 | Warm the organism cache | `php scripts/warm_organism_cache.php` (`--force` to rescan) |
 | Upgrade JBrowse2 | [Upgrading JBrowse2](docs/JBrowse2/UPGRADING.md) |
 | Add or upgrade a front-end library (JS/CSS) | Add or edit its line in `scripts/vendor_assets.txt`, run `scripts/fetch_vendor_assets.sh --force` — see below |

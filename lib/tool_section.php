@@ -118,7 +118,7 @@ $use_onclick_handler = !empty($context['use_onclick_handler']);
                       <span><?= htmlspecialchars(t_plain($tool['name'])) ?></span>
                     </button>
                 <?php else: ?>
-                    <a href="<?= htmlspecialchars($tool['url']) ?>"
+                    <a href="<?= htmlspecialchars($tool['url']) ?>"<?php if (($tool['target'] ?? '') === '_blank'): /* tools_config 'target' (genome browser): was ignored here until 2026-12-18 */ ?> target="_blank" rel="noopener"<?php endif; ?>
                        class="btn <?= htmlspecialchars($tool['btn_class']) ?> btn-sm"
                        title="<?= htmlspecialchars(t_plain($tool['description'])) ?>">
                         <span><?= htmlspecialchars(t_plain($tool['name'])) ?></span>
