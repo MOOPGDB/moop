@@ -12,9 +12,13 @@
  *
  * Checks, in the order a visitor depends on them:
  *   php       — this file ran at all (php-fpm up, files readable)
- *   database  — one organism database opens read-only and answers a query
+ *   database  — the organism folder can be listed, and one organism database (if the site has any)
+ *               opens read-only and answers a query
  *   cache     — the cache directory exists and the web server can write to it
  *   disk      — the cache disk has at least 1 GB free
+ *
+ * Note: nginx's php.conf replaces a PHP 503 with /50x.html, so where that file is missing a monitor
+ * sees 404 instead of "fail: <check>". Either way it is not 200 "ok", which is what a monitor tests.
  */
 
 include_once __DIR__ . '/includes/config_init.php';
@@ -30,14 +34,17 @@ function moop_health_failure(): ?string {
     $config = ConfigManager::getInstance();
 
     // database: the first organism with a database stands for all of them (same disk, same SQLite).
+    // A site may hold no organism databases at all (Planosphere's data lives on SIMRbase), so "none
+    // found" is not a failure -- but an organism folder we cannot even list is.
     $db_file = null;
     $org_dir = $config->getPath('organism_data');
-    foreach ((array) @scandir($org_dir) as $name) {
+    $names   = @scandir($org_dir);
+    if ($names === false) return 'database';
+    foreach ($names as $name) {
         if ($name === '' || $name[0] === '.') continue;
         if (is_file(organism_db_path($name))) { $db_file = organism_db_path($name); break; }
     }
-    if ($db_file === null) return 'database';
-    try {
+    if ($db_file !== null) try {
         $dbh = new PDO('sqlite:' . $db_file, null, null, [
             PDO::SQLITE_ATTR_OPEN_FLAGS => PDO::SQLITE_OPEN_READONLY,
             PDO::ATTR_ERRMODE           => PDO::ERRMODE_EXCEPTION,
