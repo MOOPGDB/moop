@@ -1233,14 +1233,14 @@
                             <thead><tr><th><?= t('Organism') ?></th><th><?= t('Orthologs of this gene') ?></th></tr></thead>
                             <tbody>
                             <?php foreach ($__others as $__org => $__o):
-                                // A /2 file: orthologs without sequence support (weak, no match) fold away under the supported ones.
+                                // A /2 file: orthologs with weak support (weak or no protein match) fold away under the supported ones.
                                 $__sup = array_values(array_filter($__o['orthologs'], 'moop_clade_supported'));
                                 $__uns = array_values(array_filter($__o['orthologs'], fn($g) => !moop_clade_supported($g)));
                                 $__no = count($__sup); $__nu = count($__uns); ?>
                                 <tr>
                                     <td class="text-nowrap"><?= $__cl_org($__org, $__o) ?></td>
-                                    <td><?= ($__no ? $__cl_list($__org, $__o, $__sup, 10, t_plain('Show %d more orthologs', $__no - 10)) : '<span class="text-muted">' . ($__nu ? t('none with sequence support') : t('none')) . '</span>')
-                                          . ($__nu ? '<details class="compgen-unsupported"><summary>' . ($__nu !== 1 ? t('%d without sequence support', $__nu) : t('%d without sequence support', 1)) . '</summary>'
+                                    <td><?= ($__no ? $__cl_list($__org, $__o, $__sup, 10, t_plain('Show %d more orthologs', $__no - 10)) : '<span class="text-muted">' . ($__nu ? t('no well-supported orthologs') : t('none')) . '</span>')
+                                          . ($__nu ? '<details class="compgen-unsupported"><summary>' . ($__nu !== 1 ? t('%d with weak support', $__nu) : t('1 with weak support')) . '</summary>'
                                                      . $__cl_list($__org, $__o, $__uns, 200, '') . '</details>' : '') ?></td>
                                 </tr>
                             <?php endforeach; ?>
@@ -1889,7 +1889,7 @@ if (!empty($compgen_section)) echo help_modal('compgen-help', 'Orthologs in rela
         ['label' => 'Orthologs', 'text' => 'Genes in other species that descend from the same ancestral gene, separated when the species split.'],
         ['label' => '1:1, 1:many, many:many', 'text' => '1:1 is one gene on each side, the clearest ortholog. 1:many means the gene was duplicated in the other species, many:1 in this one, many:many in both.'],
         ['label' => 'Reciprocal best, co-ortholog', 'text' => 'Where shown, each ortholog is checked against the protein sequences. Reciprocal best: the two proteins match well and are each other\'s best match. Co-ortholog: they match well, but a duplicated copy matches better. Hover a badge for the E-value, identity and coverage.'],
-        ['label' => 'Without sequence support', 'text' => 'Orthologs whose proteins match weakly or not at all are folded away under each species. Gene trees can group genes loosely in large families; these are the least certain.'],
+        ['label' => 'Weak support', 'text' => 'The gene tree pairs these genes, but comparing the two proteins directly gives only a partial match (weak match) or none at all (no match). They may still be true orthologs: fast-evolving genes, families that share only one conserved domain, and incomplete gene models all look like this. Treat them as the least certain. They are folded away under each species; open the list to see them, and hover a badge for the E-value, identity and coverage.'],
     ]],
     ['heading' => 'Not the same as', 'cards' => [
         ['label' => 'Gene family', 'text' => 'Paralogs and the rest of the gene family are in the next card.'],
