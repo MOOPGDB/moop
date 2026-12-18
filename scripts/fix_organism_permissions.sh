@@ -13,7 +13,8 @@
 #   directories  group = the organisms/ tree's group (apache), g+rwx + setgid (the web server
 #                builds BLAST/.fai indexes in place and renames assembly folders), never o+w
 #   files        same group, g+r, never executable (data is never run), never o+w;
-#                organism.json also g+w (Manage Organisms edits it in place). Index files need
+#                organism.json also g+w (Manage Organisms edits it in place) unless the web
+#                user owns it already. Index files need
 #                no g+w: copy2moop sends fresh ones, and a web rebuild writes new files.
 # Other bits are left as they are, so a file that is 640 (not world-readable) stays that way.
 #
@@ -35,6 +36,9 @@ fi
 # The tree's own group is the web group (organisms/ is setgid apache); asking PHP from the
 # command line would answer for you, not for the web server.
 WEB_GROUP=$(stat -c %G "$ORG_ROOT")
+# The web user, for "owns organism.json, so can save it": named like its group on RHEL (apache)
+# and Debian (www-data); MOOP_WEB_USER overrides.
+WEB_USER=${MOOP_WEB_USER:-$WEB_GROUP}
 ME=$(id -un)
 
 CHECK=0
@@ -73,7 +77,7 @@ for org in "${ORGS[@]}"; do
     # Wrong = wrong group, missing the group bits the web needs, executable file, world-writable,
     # or an organism.json the admin pages cannot save.
     bad_dirs=$(find "$dir" -type d \( ! -group "$WEB_GROUP" -o ! -perm -2070 -o -perm -0002 \) | wc -l)
-    bad_files=$(find "$dir" -type f \( ! -group "$WEB_GROUP" -o ! -perm -0040 -o -perm /0111 -o -perm -0002 -o \( -name organism.json ! -perm -0060 \) \) | wc -l)
+    bad_files=$(find "$dir" -type f \( ! -group "$WEB_GROUP" -o ! -perm -0040 -o -perm /0111 -o -perm -0002 -o \( -name organism.json ! -perm -0060 ! -user "$WEB_USER" \) \) | wc -l)
 
     if [ "$CHECK" = 0 ] && [ $((bad_dirs + bad_files)) -gt 0 ]; then
         # Only what you own: chgrp/chmod on someone else's file fails without sudo.
@@ -82,7 +86,7 @@ for org in "${ORGS[@]}"; do
         find "$dir" -user "$ME" -type f \( ! -perm -0040 -o -perm /0111 -o -perm -0002 \) -exec chmod g+r,a-x,o-w {} +
         find "$dir" -user "$ME" -type f -name organism.json ! -perm -0060 -exec chmod g+rw {} +
         left_dirs=$(find "$dir" -type d \( ! -group "$WEB_GROUP" -o ! -perm -2070 -o -perm -0002 \) | wc -l)
-        left_files=$(find "$dir" -type f \( ! -group "$WEB_GROUP" -o ! -perm -0040 -o -perm /0111 -o -perm -0002 -o \( -name organism.json ! -perm -0060 \) \) | wc -l)
+        left_files=$(find "$dir" -type f \( ! -group "$WEB_GROUP" -o ! -perm -0040 -o -perm /0111 -o -perm -0002 -o \( -name organism.json ! -perm -0060 ! -user "$WEB_USER" \) \) | wc -l)
         fixed=$(( bad_dirs + bad_files - left_dirs - left_files ))
         left=$(( left_dirs + left_files ))
         if [ "$left" -eq 0 ]; then
@@ -90,7 +94,7 @@ for org in "${ORGS[@]}"; do
         else
             echo "PART  $org  -- $fixed corrected; $left not yours to change (owned by another user):"
             find "$dir" \( -type d \( ! -group "$WEB_GROUP" -o ! -perm -2070 -o -perm -0002 \) -o \
-                           -type f \( ! -group "$WEB_GROUP" -o ! -perm -0040 -o -perm /0111 -o -perm -0002 -o \( -name organism.json ! -perm -0060 \) \) \) \
+                           -type f \( ! -group "$WEB_GROUP" -o ! -perm -0040 -o -perm /0111 -o -perm -0002 -o \( -name organism.json ! -perm -0060 ! -user "$WEB_USER" \) \) \) \
                  -printf '        %u:%g %m %p\n' | head -5
             echo "      fix with: sudo chgrp -R $WEB_GROUP '$dir' && sudo find '$dir' -type d -exec chmod g+rwxs,o-w {} + && sudo find '$dir' -type f -exec chmod g+r,a-x,o-w {} + && sudo chmod g+rw '$dir/organism.json'"
             others_total=$((others_total + left))
@@ -98,7 +102,7 @@ for org in "${ORGS[@]}"; do
     elif [ $((bad_dirs + bad_files)) -gt 0 ]; then
         echo "WRONG $org  -- $bad_dirs folder(s), $bad_files file(s); e.g.:"
         find "$dir" \( -type d \( ! -group "$WEB_GROUP" -o ! -perm -2070 -o -perm -0002 \) -o \
-                       -type f \( ! -group "$WEB_GROUP" -o ! -perm -0040 -o -perm /0111 -o -perm -0002 -o \( -name organism.json ! -perm -0060 \) \) \) \
+                       -type f \( ! -group "$WEB_GROUP" -o ! -perm -0040 -o -perm /0111 -o -perm -0002 -o \( -name organism.json ! -perm -0060 ! -user "$WEB_USER" \) \) \) \
              -printf '        %u:%g %m %p\n' | head -5
         bad_total=$((bad_total + bad_dirs + bad_files))
     else
