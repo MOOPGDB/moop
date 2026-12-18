@@ -926,7 +926,13 @@ function getOrganismOverallStatus($organism, $data, $groups_data, $taxonomy_tree
     }
     
     // 9. Is the organism found in the tree? (use pre-computed value from cache if available)
-    $checks['in_taxonomy_tree'] = $data['in_taxonomy_tree'] ?? isAssemblyInTaxonomyTree($organism, '', $taxonomy_tree_file);
+    // Only for an organism with data: the tree feeds the homepage organism selector, which lists
+    // organisms visitors can open. A folder holding just organism.json (Planosphere's
+    // Schmidtea_mediterranea, whose data lives on SIMRbase) can never be in that selector, so
+    // "not in the tree" there is not a problem -- it was a standing dashboard warning (2026-12-18).
+    if ($checks['has_database'] || $checks['has_assemblies']) {
+        $checks['in_taxonomy_tree'] = $data['in_taxonomy_tree'] ?? isAssemblyInTaxonomyTree($organism, '', $taxonomy_tree_file);
+    }
 
     // 10. Is metadata complete?
     if (!empty($data['json_validation'])) {
